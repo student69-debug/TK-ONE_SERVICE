@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210q` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210r` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -672,3 +672,21 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - **Site:** `mfaScreen`, the boot aal check, sessionStorage `tk-mfa-skip` (and the unused `ss` helper), the "การยืนยันสองขั้นตอน" card on `#/me`, the `.tk-mfa` CSS
   and the "(ยืนยันสองขั้นตอน)" words of the report lock are gone. Student Life never asked for MFA (unchanged).
 - Admin accounts now rely on the password only (+ Supabase's leaked-password check). The entry "TK-ONE" in an admin's authenticator app can be deleted.
+
+## Round 24 (14 Dec 2026, ?v=20261210r): a service switched off is hidden from the site
+
+- Owner (screenshot of จัดการระบบ): "ปรับหน้าจัดการระบบ ให้ปิดการรับข้อมูล และหน้าต่างซ่อนจากเว็บไปเลย และเปิดใหม่ถึงแสดงขึ้นมา".
+- **Database** (`db/migrations/20261214100000_tk_service_off_hides.sql`, applied as tk_service_off_hides): `private.tk_gate` now runs BEFORE INSERT OR UPDATE (any column)
+  on repair_requests / svc_bookings / veh_requests and, while that service is off, refuses EVERY change by a signed-in non-admin ("งาน… ปิดให้บริการชั่วคราว"):
+  new requests and steps on requests already in the flow. TK-ONE (repair) admins pass; work without a signed-in user (cron / service role) passes.
+  Maintenance keeps the old rule (only new requests refused). Rolled-back test 7 / 7 PASS (teacher refused while off, allowed while on; other service unaffected;
+  admin allowed; system allowed; maintenance in-flow allowed; definer + search_path '' + no execute for anon / authenticated).
+  Note: an executive account with a repair admin row is still refused by Student Life's read-only guard (not related).
+- **Site:** `hid(k)` (repair.js) = service k is off and the person is not a TK-ONE admin. Hidden for them: its sidebar group, its report link / tab (report.js TABS),
+  home apps, carousel slide, "รอคุณดำเนินการ" lines, the home cards (ห้องประชุมวันนี้ / คำร้องแจ้งซ่อมล่าสุดของฉัน; the other one spans the row),
+  bell lines and its notices (by tag repair… / svc… / veh…, also no toast), search results; every route of it (also `#/r/<id>` from an old notice) shows
+  "งาน… ปิดให้บริการชั่วคราว" + the admin's note. Its data is not loaded at all (Svc / Veh init, repair dashboard). When a switch changes, a user's open page
+  reloads within 1 minute (not while a dialog is open) so the service disappears / comes back. Admins still see everything; the sidebar group says "(ปิดอยู่)".
+  จัดการระบบ wording: "การให้บริการ (แสดง / ซ่อนจากเว็บ)", badges เปิดให้บริการ / ปิด · ซ่อนจากเว็บ, confirm texts say what users will see.
+- The inventory menu (คลังพัสดุ) is NOT hidden with repair (own menu). Checked headless at 375 / 768 / 1280 (user with repair off, user with rooms off, admin):
+  no JS error, nothing wider than the screen.

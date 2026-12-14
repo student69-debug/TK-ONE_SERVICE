@@ -255,7 +255,7 @@
     const okd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
     const from = okd(q.get('from')) ? q.get('from') : fiscalStart(), to = okd(q.get('to')) ? q.get('to') : today();
     const href = (o) => '#/report?' + new URLSearchParams({ t, from, to, ...o }).toString();
-    const TABS = [['repair', 'งานแจ้งซ่อม · งบประมาณ'], ['veh', 'การใช้รถ · เบี้ยเลี้ยง'], ['svc', 'ห้องประชุม · แผนบำรุงรักษา']];
+    const TABS = [['repair', 'งานแจ้งซ่อม · งบประมาณ'], ['veh', 'การใช้รถ · เบี้ยเลี้ยง'], ['svc', 'ห้องประชุม · แผนบำรุงรักษา']].filter(([k]) => !(T().hid && T().hid(k)));
     const m0 = today().slice(0, 8) + '01';
     if (R.range !== from + to) { R.range = from + to; Object.values(LIST).forEach((L) => { L.off = 0; }); }
     T().setPage('รายงานข้อมูล', `<div class="tabs">${TABS.map(([k, l]) => `<button type="button" class="tab ${t === k ? 'active' : ''}" data-href="${esc('#/report?' + new URLSearchParams({ t: k, from, to }).toString())}">${esc(l)}</button>`).join('')}</div>

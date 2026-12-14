@@ -172,20 +172,22 @@
     const a = (href, ic, label) => `<a href="#/${href}" class="${is(href) ? 'active' : ''}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`;
     // one folding group per service (owner, 8 Dec 2026: the sidebar folds, ready for room booking, vehicle requests and safety later)
     const fold = navFold();
-    const grp = (id, ic, label, html) => (html ? `<div class="nav-grp${fold.has(id) ? ' folded' : ''}"><button type="button" class="nav-gh" data-fold="${id}" aria-expanded="${!fold.has(id)}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span>${icon('chevron-down', 'i16 nav-chev')}</button><div class="nav-gb">${html}</div></div>` : '');
+    // a service switched off on จัดการระบบ: gone for users; admins still see it, marked "(ปิดอยู่)"
+    const offL = (k) => (Store.isAdmin() && Store.tk && Store.tk[k] === false ? ' (ปิดอยู่)' : '');
+    const grp = (id, ic, label, html) => (html && !hid(id) ? `<div class="nav-grp${fold.has(id) ? ' folded' : ''}"><button type="button" class="nav-gh" data-fold="${id}" aria-expanded="${!fold.has(id)}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span>${icon('chevron-down', 'i16 nav-chev')}</button><div class="nav-gb">${html}</div></div>` : '');
     const hb = $('.home-btn'); if (hb) { hb.classList.toggle('on', route === '' || route.startsWith('?')); if (hb.classList.contains('on')) hb.setAttribute('aria-current', 'page'); else hb.removeAttribute('aria-current'); }
     // the word "หน้าแรก" left the menu: the round home button in the top bar takes its place (owner, 10 Dec 2026)
     $('#nav').innerHTML = ''
-      + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่', a('board', 'layout-dashboard', 'ภาพรวมงานซ่อม') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
+      + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), a('board', 'layout-dashboard', 'ภาพรวมงานซ่อม') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
         + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
-      + grp('svc', 'calendar-check', 'จองห้องประชุม', a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
+      + grp('svc', 'calendar-check', 'จองห้องประชุม' + offL('svc'), a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
         + (window.Svc && Svc.loaded && Svc.waiting().length ? a('svc/inbox', 'inbox', `รอฉันดำเนินการ (${Svc.waiting().length})`) : a('svc/inbox', 'inbox', 'รอฉันดำเนินการ'))
         + a('svc/cal', 'calendar-days', 'ปฏิทินรายสัปดาห์') + (Store.isAdmin() || (window.Svc && Svc.canSettings && Svc.canSettings()) ? a('svc/admin', 'settings-2', Store.isAdmin() ? 'ตั้งค่าห้องประชุม' : 'อุปกรณ์ที่ให้ยืม') : ''))
-      + grp('veh', 'car', 'ขอใช้รถโรงเรียน', a('veh', 'layout-dashboard', 'คิวการใช้รถ') + a('veh/new', 'car-front', 'ขอใช้รถ') + a('veh/mine', 'list-checks', 'คำขอของฉัน')
+      + grp('veh', 'car', 'ขอใช้รถโรงเรียน' + offL('veh'), a('veh', 'layout-dashboard', 'คิวการใช้รถ') + a('veh/new', 'car-front', 'ขอใช้รถ') + a('veh/mine', 'list-checks', 'คำขอของฉัน')
         + a('veh/inbox', 'inbox', window.Veh && Veh.loaded && Veh.waiting().length ? `รอฉันดำเนินการ (${Veh.waiting().length})` : 'รอฉันดำเนินการ')
         + (window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin')) ? a('veh/admin', 'settings-2', 'ตั้งค่ารถ') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
-      + grp('rep', 'table-2', 'รายงานข้อมูล', Store.reportOk ? a('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ') + a('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง') + a('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา') : '')
+      + grp('rep', 'table-2', 'รายงานข้อมูล', Store.reportOk ? (hid('repair') ? '' : a('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ')) + (hid('veh') ? '' : a('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง')) + (hid('svc') ? '' : a('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา')) : '')
       + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('sys', 'sliders-horizontal', 'จัดการระบบ') + a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
     // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
     const bn = $('#bnav');
@@ -341,8 +343,8 @@
     tr.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur() - 1); } });
   }
   function home() {
-    if (Store.dash === undefined) Store.loadDash().then(() => { if (isHome()) home(); });
-    const svcOn = !!(window.Svc && Svc.loaded);
+    if (Store.dash === undefined && !hid('repair')) Store.loadDash().then(() => { if (isHome()) home(); });
+    const svcOn = !!(window.Svc && Svc.loaded) && !hid('svc'), repOn = !hid('repair');
     const td = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
     if (svcOn && (!homeCal || homeCal.day !== td || Date.now() - homeCalAt > 55000)) {
       homeCalAt = Date.now();
@@ -353,10 +355,10 @@
     // everything waiting on me, all services together
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
     const svcWait = svcOn ? Svc.waiting() : [];
-    const vehOn = !!(window.Veh && Veh.loaded), vehWait = vehOn ? Veh.waiting() : [];
+    const vehOn = !!(window.Veh && Veh.loaded) && !hid('veh'), vehWait = vehOn ? Veh.waiting() : [];
     const vehSoon = vehOn ? Veh.list.filter((x) => ['approved', 'pending_director', 'pending_deputy'].includes(x.status) && x.ends_at && new Date(x.ends_at) > now) : [];
     const waits = [
-      ...L.filter(waitsOnMe).map((x) => ({ href: '#/r/' + x.id, ic: 'wrench', mod: 'แจ้งซ่อม', text: `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, st: ST[x.status][0] })),
+      ...(repOn ? L : []).filter(waitsOnMe).map((x) => ({ href: '#/r/' + x.id, ic: 'wrench', mod: 'แจ้งซ่อม', text: `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, st: ST[x.status][0] })),
       ...svcWait.map((x) => ({ href: '#/svc/r/' + x.id, ic: 'calendar-check', mod: 'ห้องประชุม', text: `${x.doc_no || ''} · ${x.title}`, st: x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย' })),
       ...vehWait.map((x) => ({ href: '#/veh/r/' + x.id, ic: 'car-front', mod: 'ขอใช้รถ', text: `${x.doc_no || ''} · ${x.destination || ''}`, st: Veh.waitText(x) })),
       ...(low.length ? [{ href: '#/inv?low=1', ic: 'package', mod: 'คลังพัสดุ', text: `พัสดุใกล้หมด / หมด ${low.length} รายการ`, st: 'ควรสั่งซื้อ' }] : []),
@@ -379,44 +381,45 @@
       ['s1', `<div class="cr-main"><span class="cr-kicker">${icon('sparkles', 'i16')}${esc(hi)}</span><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
         <div class="cr-nums">${num(waits.length, 'รอคุณดำเนินการ')}</div>
         <div class="cr-acts"><a class="btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a><a class="btn out" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a></div>`],
-      ['s2', `<div class="cr-main"><span class="cr-kicker">${icon('wrench', 'i16')}แจ้งซ่อมอาคารสถานที่</span><h2>งานซ่อมที่กำลังดำเนินการ</h2><p>คิวงานทั้งโรงเรียน เรียงตามความเร่งด่วน</p></div>
+      ...(repOn ? [['s2', `<div class="cr-main"><span class="cr-kicker">${icon('wrench', 'i16')}แจ้งซ่อมอาคารสถานที่</span><h2>งานซ่อมที่กำลังดำเนินการ</h2><p>คิวงานทั้งโรงเรียน เรียงตามความเร่งด่วน</p></div>
         <div class="cr-nums">${num(openQ, 'งานกำลังซ่อม')}${num(mine.filter((x) => OPEN.includes(x.status)).length, 'ของฉันที่ยังไม่เสร็จ')}</div>
-        <div class="cr-acts"><a class="btn" href="#/board">${icon('layout-dashboard')}ภาพรวมงานซ่อม</a><a class="btn out" href="#/mine">${icon('list')}คำร้องของฉัน</a></div>`],
+        <div class="cr-acts"><a class="btn" href="#/board">${icon('layout-dashboard')}ภาพรวมงานซ่อม</a><a class="btn out" href="#/mine">${icon('list')}คำร้องของฉัน</a></div>`]] : []),
       ...(svcOn ? [['s3', `<div class="cr-main"><span class="cr-kicker">${icon('calendar-check', 'i16')}จองห้องประชุม</span><h2>${nextEv ? `ถัดไป ${esc(t0(nextEv.starts_at))} น. · ${esc(nextEv.title)}` : 'วันนี้ไม่มีการจองห้องที่เหลือ'}</h2><p>${nextEv ? esc(nextEv.room_name || 'สถานที่อื่น') : 'จองห้องได้ตั้งแต่วันนี้'}</p></div>
         <div class="cr-nums">${num(cal ? cal.length : null, 'การจองวันนี้')}${num(cal ? rooms.filter((r) => !busy.has(r.id)).length : null, `ห้องว่างตอนนี้ / ${rooms.length}`)}</div>
         <div class="cr-acts"><a class="btn" href="#/svc">${icon('calendar-days')}ตารางห้อง</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้อง</a></div>`]] : []),
-      ['s4', `<div class="cr-main"><span class="cr-kicker">${icon('car-front', 'i16')}ขอใช้รถโรงเรียน</span><h2>ขอใช้รถไปราชการ</h2><p>จองล่วงหน้า 3–30 วัน แนบบันทึกข้อความที่ผู้อำนวยการอนุมัติ ลงนามบนจอ พิมพ์ใบขออนุญาตเป็น PDF</p></div>
+      ...(!hid('veh') ? [['s4', `<div class="cr-main"><span class="cr-kicker">${icon('car-front', 'i16')}ขอใช้รถโรงเรียน</span><h2>ขอใช้รถไปราชการ</h2><p>จองล่วงหน้า 3–30 วัน แนบบันทึกข้อความที่ผู้อำนวยการอนุมัติ ลงนามบนจอ พิมพ์ใบขออนุญาตเป็น PDF</p></div>
         <div class="cr-nums">${num(vehOn ? vehWait.length : null, 'รอคุณดำเนินการ')}${num(vehOn ? vehSoon.length : null, 'เที่ยวรถที่จะถึง')}</div>
-        <div class="cr-acts"><a class="btn" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a><a class="btn out" href="#/veh">${icon('calendar-days')}คิวการใช้รถ</a></div>`],
+        <div class="cr-acts"><a class="btn" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a><a class="btn out" href="#/veh">${icon('calendar-days')}คิวการใช้รถ</a></div>`]] : []),
     ];
     // top of the home page like the owner's phone picture (11 Dec 2026): greeting · new-notice card · "แอปของฉัน" icon grid
     const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false }).format(now);
     const hello = hr < 12 ? 'สวัสดีตอนเช้า' : hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
     const app = (c, ic, label, href, n0) => `<a class="hm-app ${c}" href="${href}"><span class="hm-app-ic">${icon(ic)}${n0 ? `<em>${n0 > 99 ? '99+' : n0}</em>` : ''}</span><span>${esc(label)}</span></a>`;
+    const repT = ['repair', 'veh', 'svc'].find((k) => !hid(k));
     const apps = [
-      app('a1', 'square-pen', 'แจ้งซ่อม', '#/new'),
-      app('a2', 'layout-dashboard', 'ภาพรวมงานซ่อม', '#/board'),
-      app('a3', 'calendar-plus', 'จองห้องประชุม', '#/svc/new'),
-      app('a4', 'calendar-days', 'ตารางห้องประชุม', '#/svc'),
-      app('a5', 'car-front', 'ขอใช้รถ', '#/veh/new'),
-      app('a6', 'bus', 'คิวการใช้รถ', '#/veh'),
-      app('a7', 'list', 'คำร้องแจ้งซ่อมของฉัน', '#/mine'),
-      Store.has('approver') ? app('a8', 'stamp', 'รออนุมัติ', '#/approve', L.filter(canApprove).length) : '',
-      Store.has('technician') ? app('a2', 'hammer', 'งานของช่าง', '#/work', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress'].includes(x.status)).length) : '',
+      repOn && app('a1', 'square-pen', 'แจ้งซ่อม', '#/new'),
+      repOn && app('a2', 'layout-dashboard', 'ภาพรวมงานซ่อม', '#/board'),
+      !hid('svc') && app('a3', 'calendar-plus', 'จองห้องประชุม', '#/svc/new'),
+      !hid('svc') && app('a4', 'calendar-days', 'ตารางห้องประชุม', '#/svc'),
+      !hid('veh') && app('a5', 'car-front', 'ขอใช้รถ', '#/veh/new'),
+      !hid('veh') && app('a6', 'bus', 'คิวการใช้รถ', '#/veh'),
+      repOn && app('a7', 'list', 'คำร้องแจ้งซ่อมของฉัน', '#/mine'),
+      repOn && Store.has('approver') ? app('a8', 'stamp', 'รออนุมัติ', '#/approve', L.filter(canApprove).length) : '',
+      repOn && Store.has('technician') ? app('a2', 'hammer', 'งานของช่าง', '#/work', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress'].includes(x.status)).length) : '',
       Store.staff() ? app('a4', 'package', 'คลังพัสดุ', '#/inv', low.length) : '',
       Store.isAdmin() ? app('a8', 'sliders-horizontal', 'จัดการระบบ', '#/sys') : '',
-      Store.reportOk ? app('a2', 'table-2', 'รายงานข้อมูล', '#/report?t=repair') : '',
-    ].join('');
+      Store.reportOk && repT ? app('a2', 'table-2', 'รายงานข้อมูล', '#/report?t=' + repT) : '',
+    ].filter(Boolean).join('');
     setPage('TK-ONE SERVICE', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
       <button type="button" class="hm-notif" data-action="bell"><span><b>แจ้งเตือนใหม่ <span class="hm-notif-n">0</span> รายการ</b><small>กดเพื่อดูรายการใหม่</small></span><span class="hm-notif-ic">${icon('bell')}</span></button>
       <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps">${apps}</div>
       ${window.Push ? Push.slot() : ''}
-      ${carousel('hm-cr', slides.slice(1))}
+      ${slides.length > 1 ? carousel('hm-cr', slides.slice(1)) : ''}
       <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
           + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
-      <div class="hm-two"><div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>
-        <div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div></div>`);
+      ${!hid('svc') || repOn ? `<div class="hm-two">${!hid('svc') ? `<div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>` : ''}
+        ${repOn ? `<div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div>` : ''}</div>` : ''}`);
     bindCarousel('hm-cr');
   }
   /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026).
@@ -1149,13 +1152,15 @@
   // when the bell was last opened (per person, per device): notices after it count in the red number
   const seenKey = () => 'rp-bell-seen:' + (Store.profile ? Store.profile.id : '');
   const seenAt = () => ls.get(seenKey()) || '';
+  // notices of a service switched off are not shown (by tag: repair… / svc… / veh…)
+  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh'].some((k) => tg.startsWith(k) && hid(k)); };
   function bell() {
-    const items = Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
+    const items = hid('repair') ? [] : Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
-    const seen = seenAt(), unread = Store.notices.filter((x) => x.at > seen);
+    const seen = seenAt(), notes = Store.notices.filter(noteShown), unread = notes.filter((x) => x.at > seen);
     // จองห้องประชุม: requests waiting on my unit's opinion or my approval (loaded with the module)
-    const svcWait = window.Svc && Svc.loaded ? Svc.waiting() : [];
-    const vehWait = window.Veh && Veh.loaded ? Veh.waiting() : [];
+    const svcWait = window.Svc && Svc.loaded && !hid('svc') ? Svc.waiting() : [];
+    const vehWait = window.Veh && Veh.loaded && !hid('veh') ? Veh.waiting() : [];
     const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
     document.querySelectorAll('.hm-notif-n').forEach((el) => { el.textContent = String(n); });
@@ -1166,7 +1171,7 @@
       ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
       ${vehWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/veh/r/${esc(x.id)}">${icon('car-front', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(Veh.waitText(x))} · ${esc(x.destination || '')}</span></a>`).join('')}
       ${items.length || low.length || svcWait.length || vehWait.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
-      ${Store.notices.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${Store.notices.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
+      ${notes.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${notes.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }
   // new notices since the last check pop up as a toast (the device's own push does the same when the page is closed)
   let lastNotice = null;
@@ -1174,8 +1179,8 @@
     try { await Store.loadNotices(); } catch (e) { return; }
     const top = Store.notices[0];
     if (lastNotice !== null && top && top.at > lastNotice) {
-      const fresh = Store.notices.filter((x) => x.at > lastNotice);
-      UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
+      const fresh = Store.notices.filter((x) => x.at > lastNotice && noteShown(x));
+      if (fresh.length) UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
     }
     lastNotice = top ? top.at : (lastNotice || '');
     bell(); UI.refreshIcons();
@@ -1188,17 +1193,19 @@
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
+  // owner, 14 Dec 2026: a service switched off is HIDDEN from everyone but TK-ONE admins (menu, home apps, waiting lists, bell, search, pages); switched on = shown again
+  const hid = (k) => !!(Store.tk && Store.tk[k] === false) && !Store.isAdmin();
   function tkBanner() {
     const s = Store.tk;
     if (!s || !Store.isAdmin()) return '';
     const off = Object.keys(TKS).filter((k) => s[k] === false).map((k) => TKS[k][0]);
     if (!s.maintenance && !off.length) return '';
-    return `<div class="notice warn tk-banner">${icon('construction', 'i16')}<span>${s.maintenance ? '<b>โหมดปิดปรับปรุงเปิดอยู่</b> · ผู้ใช้อื่นเห็นหน้าปิดปรับปรุง คุณ (ผู้ดูแล) ใช้และทดสอบได้ตามปกติ' : ''}${s.maintenance && off.length ? ' · ' : ''}${off.length ? `ปิดรับคำขอ: ${esc(off.join(', '))}` : ''} · <a href="#/sys">จัดการระบบ</a></span></div>`;
+    return `<div class="notice warn tk-banner">${icon('construction', 'i16')}<span>${s.maintenance ? '<b>โหมดปิดปรับปรุงเปิดอยู่</b> · ผู้ใช้อื่นเห็นหน้าปิดปรับปรุง คุณ (ผู้ดูแล) ใช้และทดสอบได้ตามปกติ' : ''}${s.maintenance && off.length ? ' · ' : ''}${off.length ? `ปิดให้บริการ (ซ่อนจากผู้ใช้): ${esc(off.join(', '))}` : ''} · <a href="#/sys">จัดการระบบ</a></span></div>`;
   }
   function closedPage(k) {
     const s = Store.tk || {};
     setPage(TKS[k][0], `<div class="card tk-closed"><div class="card-body"><span class="tk-closed-ic">${icon(s.maintenance ? 'construction' : 'circle-pause')}</span>
-      <h2>${s.maintenance ? 'ระบบปิดปรับปรุงชั่วคราว' : `งาน${esc(TKS[k][0])} ปิดรับคำขอชั่วคราว`}</h2>
+      <h2>${s.maintenance ? 'ระบบปิดปรับปรุงชั่วคราว' : `งาน${esc(TKS[k][0])} ปิดให้บริการชั่วคราว`}</h2>
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
   async function sysPage() {
@@ -1208,11 +1215,11 @@
     const s = Store.tk;
     if (!s) return setPage('จัดการระบบ', '<div class="notice warn">โหลดสถานะระบบไม่สำเร็จ (ต้องติดตั้ง tk_status ในฐานข้อมูลก่อน)</div>');
     const sw = (k, label, sub, ic, on, danger) => `<div class="tk-sw${danger ? ' danger' : ''}"><span class="tk-sw-ic">${icon(ic)}</span><div class="grow"><b>${esc(label)}</b><small>${esc(sub)}</small></div>
-      <span class="badge ${on ? (danger ? 'b-danger' : 'b-success') : (danger ? 'b-neutral' : 'b-danger')}">${danger ? (on ? 'เปิดอยู่' : 'ปิดอยู่') : (on ? 'เปิดรับคำขอ' : 'ปิดรับคำขอ')}</span>
+      <span class="badge ${on ? (danger ? 'b-danger' : 'b-success') : (danger ? 'b-neutral' : 'b-danger')}">${danger ? (on ? 'เปิดอยู่' : 'ปิดอยู่') : (on ? 'เปิดให้บริการ' : 'ปิด · ซ่อนจากเว็บ')}</span>
       <label class="switch"><input type="checkbox" data-tk="${k}" ${on ? 'checked' : ''} aria-label="${esc(label)}"><span></span></label></div>`;
     setPage('จัดการระบบ', `<div class="svc-dh"><div><h2>จัดการระบบ</h2><p class="muted">เปิด / ปิดการรับคำขอของแต่ละบริการ และปิดปรับปรุงทั้งระบบชั่วคราว</p></div></div>
-      <div class="card"><div class="card-head"><h3>${icon('toggle-right')} การรับคำขอใช้บริการ</h3></div><div class="card-body tk-sws">
-        ${Object.entries(TKS).map(([k, [l, ic]]) => sw(k, l, s[k] ? 'ทุกคนยื่นคำขอใหม่ได้' : 'ผู้ใช้ยื่นคำขอใหม่ไม่ได้ (คำขอเดิมยังดำเนินการต่อได้) · ผู้ดูแลยังทดสอบได้', ic, s[k], false)).join('')}
+      <div class="card"><div class="card-head"><h3>${icon('toggle-right')} การให้บริการ (แสดง / ซ่อนจากเว็บ)</h3></div><div class="card-body tk-sws">
+        ${Object.entries(TKS).map(([k, [l, ic]]) => sw(k, l, s[k] ? 'แสดงบนเว็บ ทุกคนใช้งานและยื่นคำขอใหม่ได้' : 'ซ่อนจากเว็บ: ผู้ใช้ไม่เห็นเมนู หน้า รายการ และการแจ้งเตือนของบริการนี้ และส่งข้อมูลใหม่ไม่ได้ · ผู้ดูแลยังเห็นและทดสอบได้', ic, s[k], false)).join('')}
       </div></div>
       <div class="card"><div class="card-head"><h3>${icon('construction')} ปิดปรับปรุงระบบชั่วคราว</h3></div><div class="card-body tk-sws">
         ${sw('maintenance', 'โหมดปิดปรับปรุง (Maintenance)', 'เปิดแล้วผู้ใช้ทุกคนเห็นหน้า "ปิดปรับปรุงชั่วคราว" และยื่นคำขอไม่ได้ · เฉพาะผู้ดูแลระบบ TK-ONE เข้าใช้และทดสอบได้', 'construction', s.maintenance, true)}
@@ -1229,7 +1236,7 @@
     document.querySelectorAll('[data-tk]').forEach((cb) => cb.addEventListener('change', async () => {
       const k = cb.dataset.tk, on = cb.checked;
       const text = k === 'maintenance' ? (on ? 'เปิดโหมดปิดปรับปรุง? ผู้ใช้ที่เปิดเว็บอยู่จะเห็นหน้าปิดปรับปรุงภายใน 1 นาที' : 'ปิดโหมดปิดปรับปรุง? ผู้ใช้ทุกคนกลับมาใช้ระบบได้')
-        : (on ? `เปิดรับคำขอ${TKS[k][0]}อีกครั้ง?` : `ปิดรับคำขอ${TKS[k][0]}ชั่วคราว? ผู้ใช้จะยื่นคำขอใหม่ไม่ได้ (ผู้ดูแลยังทดสอบได้)`);
+        : (on ? `เปิด${TKS[k][0]}อีกครั้ง? เมนูและหน้าของบริการนี้จะกลับมาแสดงให้ผู้ใช้ภายใน 1 นาที` : `ปิด${TKS[k][0]}ชั่วคราว? บริการนี้จะหายจากเว็บของผู้ใช้ภายใน 1 นาที และส่งข้อมูลใหม่ไม่ได้ (ผู้ดูแลยังเห็นและทดสอบได้)`);
       if (!(await UI.confirm(text, { title: 'จัดการระบบ', ok: 'ยืนยัน', tone: on === (k === 'maintenance') ? 'warn' : 'info' }))) { cb.checked = !on; return; }
       save({ [k]: on }, 'บันทึกแล้ว');
     }));
@@ -1258,9 +1265,9 @@
       if (s.length < 2) { box.innerHTML = '<p class="muted">พิมพ์อย่างน้อย 2 ตัวอักษร</p>'; return; }
       const hit = (...v) => v.filter(Boolean).join(' ').toLowerCase().includes(s);
       const rows = [
-        ...Store.list.filter((x) => hit(x.doc_no, x.item, x.building, x.room, x.place, x.requester_name, x.symptom)).map((x) => [`#/r/${x.id}`, 'wrench', 'แจ้งซ่อม', `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, ST[x.status] ? ST[x.status][0] : '']),
-        ...(window.Svc && Svc.loaded ? Svc.list : []).filter((x) => hit(x.doc_no, x.title, x.requester_name)).map((x) => [`#/svc/r/${x.id}`, 'calendar-check', 'ห้องประชุม', `${x.doc_no || 'ร่าง'} · ${x.title || ''}`, '']),
-        ...(window.Veh && Veh.loaded ? Veh.list : []).filter((x) => hit(x.doc_no, x.destination, x.purpose, x.requester_name)).map((x) => [`#/veh/r/${x.id}`, 'car-front', 'ขอใช้รถ', `${x.doc_no || 'ร่าง'} · ${x.destination || ''}`, '']),
+        ...(hid('repair') ? [] : Store.list).filter((x) => hit(x.doc_no, x.item, x.building, x.room, x.place, x.requester_name, x.symptom)).map((x) => [`#/r/${x.id}`, 'wrench', 'แจ้งซ่อม', `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, ST[x.status] ? ST[x.status][0] : '']),
+        ...(window.Svc && Svc.loaded && !hid('svc') ? Svc.list : []).filter((x) => hit(x.doc_no, x.title, x.requester_name)).map((x) => [`#/svc/r/${x.id}`, 'calendar-check', 'ห้องประชุม', `${x.doc_no || 'ร่าง'} · ${x.title || ''}`, '']),
+        ...(window.Veh && Veh.loaded && !hid('veh') ? Veh.list : []).filter((x) => hit(x.doc_no, x.destination, x.purpose, x.requester_name)).map((x) => [`#/veh/r/${x.id}`, 'car-front', 'ขอใช้รถ', `${x.doc_no || 'ร่าง'} · ${x.destination || ''}`, '']),
       ];
       box.innerHTML = rows.length ? rows.slice(0, 60).map(([h, ic, m, t, st]) => `<a class="hm-row" href="${esc(h)}"><span class="hm-mod">${icon(ic, 'i16')}${esc(m)}</span><span class="grow">${esc(t)}</span>${st ? `<span class="badge b-neutral">${esc(st)}</span>` : ''}</a>`).join('')
         + (rows.length > 60 ? `<p class="muted small">แสดง 60 จาก ${rows.length} รายการ · พิมพ์ให้ละเอียดขึ้น</p>` : '') : UI.empty('ไม่พบรายการ', 'search-x');
@@ -1292,6 +1299,10 @@
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
     $('#bell-box').hidden = true;
+    // a service switched off: every page of it is closed for users (a link from an old notice lands here too)
+    const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
+      : path === 'report' ? (q.get('t') || 'repair') : '';
+    if (offKey && hid(offKey)) return closedPage(offKey);
     if (path.startsWith('r/')) return detail(path.slice(2));
     if (path.startsWith('edit/')) { const x = Store.list.find((r) => r.id === path.slice(5) && r.status === 'draft' && r.requester_id === me()); return x ? form(x) : detail(path.slice(5)); }
     // a service switched off (or maintenance): its request forms are closed for everyone but TK-ONE admins; the database refuses too (private.tk_gate)
@@ -1439,8 +1450,8 @@
       if (Store.tk && Store.tk.maintenance && !Store.isAdmin()) return maintenanceScreen();
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
-        window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
-        window.Veh ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null,
+        window.Svc && !hid('svc') ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
+        window.Veh && !hid('veh') ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null,
         // รายงานข้อมูล: TK-ONE admins and deputy directors only — the database decides (tk_report_access)
         sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; })]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
@@ -1493,6 +1504,9 @@
     if (!Store.isAdmin() && maint) { if ($('#gate').hidden && !$('#dialog-root').innerHTML && !/^#\/(new|edit|svc\/(new|edit)|veh\/(new|edit))/.test(location.hash)) maintenanceScreen(); return; }
     if (!Store.isAdmin() && wasMaint && !maint) return location.reload();
     const tkChanged = JSON.stringify(Store.tk) !== tkBefore;
+    // a service switched off / on again: start again, so its menu, data and pages disappear / come back (users; admins see everything anyway)
+    const svcFlags = (s) => JSON.stringify(s ? Object.keys(TKS).map((k) => s[k] !== false) : null);
+    if (!Store.isAdmin() && tkChanged && svcFlags(Store.tk) !== svcFlags(JSON.parse(tkBefore || 'null')) && !$('#dialog-root').innerHTML) return location.reload();
     if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin)/)) return;
     const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at]),
       window.Veh && Veh.loaded ? Veh.list.map((x) => [x.id, x.status, x.updated_at]) : 0]);
@@ -1502,7 +1516,7 @@
     // the dashboard only while the home page is shown
     const onHome = isHome() || /^#\/board/.test(location.hash);
     const dashKey = () => JSON.stringify(Store.dash ? { ...Store.dash, at: 0 } : null), dashBefore = dashKey();
-    try { await Promise.all([Store.loadNew(), inv ? Store.loadItems() : null, checkNotices(), onHome ? Store.loadDash() : null,
+    try { await Promise.all([Store.loadNew(), inv ? Store.loadItems() : null, checkNotices(), onHome && !hid('repair') ? Store.loadDash() : null,
       window.Veh && Veh.loaded ? (Veh.loadNew || Veh.loadList)().catch(() => {}) : null]); } catch (e) { return; }
     if (onHome && dashKey() !== dashBefore) return render();
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
@@ -1512,7 +1526,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce };
+  window.TK = { Store, setPage, me, DEPTS, render, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce, hid };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

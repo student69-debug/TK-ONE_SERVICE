@@ -321,3 +321,4 @@ i.lg.wait{background:#fcd9a0;border:1px solid #f0b45a}i.lg.mine{background:#fff;
 .tbl th.n,.tbl td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tbl.rpt-pv tfoot td,.tbl.rpt-pv tr.tot td{font-weight:600;background:var(--navy-50)}
 @media (max-width:640px){.rpt-pv-ctl .field,.rpt-range .field{flex:1 1 100%;min-width:0}.rpt-pv-ctl .btn{width:100%}}
+.hm-two>.card:only-child{grid-column:1/-1}
