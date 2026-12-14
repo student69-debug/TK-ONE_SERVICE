@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210p` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210q` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -530,7 +530,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
     base-uri / form-action self) + a referrer policy. **A new CDN or service must be added to that CSP or it will not load.** The harness strips the CSP
     (file:// pages).
   - advisors: only the accepted kinds (anon list = Student Life's allowlist; no TK function on it).
-  - **Not fixed (owner / dashboard decisions):** "Confirm email" is off (`mailer_autoconfirm` true; staff are approved by hand in Student Life); MFA now required for TK-ONE admins (round 17);
+  - **Not fixed (owner / dashboard decisions):** "Confirm email" is off (`mailer_autoconfirm` true; staff are approved by hand in Student Life); MFA was required for TK-ONE admins in round 17 and removed again in round 23 (password only);
     there is no alert on unusual sign-ins (Supabase Auth logs exist, but nothing watches them); a backup restore was never tried (Pro daily backups, 7 days);
     CORS on the Supabase API is `*` (normal for Supabase: protection is RLS + the key, not the origin); GitHub Pages cannot send headers
     such as X-Frame-Options (a meta CSP cannot set frame-ancestors).
@@ -541,7 +541,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   To check the live page, use CDP `Runtime.evaluate` after ~12 s of real time (a PowerShell ClientWebSocket snippet is in the 10 Dec transcript),
   or load a local copy with `<base href="https://student69-debug.github.io/THK-Repair/">` from file://.
 
-## Round 17 (10 Dec 2026, ?v=20261210j): two-step sign-in (TOTP MFA) for admins
+## Round 17 (10 Dec 2026, ?v=20261210j): two-step sign-in (TOTP MFA) for admins — UNDONE in round 23
 
 - Owner: "เปิด MFA ให้บัญชีผู้ดูแลระบบ".
 - **Database** (migration `20261210210000_tk_admin_mfa.sql`, applied as tk_admin_mfa): `private.repair_has` counts a repair_roles `admin` row, and `private.veh_has('admin')`
@@ -661,3 +661,14 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   room / roles / rules / tk switches refused; a plain teacher refused on equipment).
 - **Site:** svc.js `S.canSettings()` (admin or av lead) opens `#/svc/admin`; `eqOnly()` (av lead, not admin) = one tab "อุปกรณ์ที่ให้ยืม" whatever `?tab=` says;
   sidebar link reads "อุปกรณ์ที่ให้ยืม" for them (repair.js nav), the ตั้งค่า button on the room pages too. Checked headless at 375 / 768 / 1280.
+
+## Round 23 (14 Dec 2026, ?v=20261210q): admin MFA removed
+
+- Owner: "ตัดการตั้งค่าของ MFA ของผู้ดูแลระบบออกให้หมด" — round 17 is undone.
+- **Database** (`db/migrations/20261214090000_tk_admin_mfa_off.sql`, applied as tk_admin_mfa_off + tk_admin_mfa_off_leftover): `private.repair_has` /
+  `private.veh_has` no longer look at the JWT `aal` claim — an admin row counts in any signed-in session (so tk_report_ok, svc_admin, veh_admin, tk_status.admin
+  work at aal1). Every authenticator factor of repair / vehicle role holders was deleted from auth.mfa_factors (none left). Rolled-back test: repair admin and
+  veh admin at aal1 = admin everywhere; a teacher = nothing, tk_set_status refused; definer + search_path '' + no anon unchanged.
+- **Site:** `mfaScreen`, the boot aal check, sessionStorage `tk-mfa-skip` (and the unused `ss` helper), the "การยืนยันสองขั้นตอน" card on `#/me`, the `.tk-mfa` CSS
+  and the "(ยืนยันสองขั้นตอน)" words of the report lock are gone. Student Life never asked for MFA (unchanged).
+- Admin accounts now rely on the password only (+ Supabase's leaked-password check). The entry "TK-ONE" in an admin's authenticator app can be deleted.

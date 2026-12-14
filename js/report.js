@@ -1,7 +1,7 @@
 /* รายงานข้อมูล (owner, 11 Dec 2026): data tables + pivot tables for
    1) แจ้งซ่อม — budget for spare parts and procurement, 2) ขอใช้รถ — trip statistics and allowance days on weekends / public holidays,
    3) ห้องประชุม — use per room and free weekdays for a maintenance plan.
-   Only TK-ONE admins (two-step sign-in) and deputy directors: the database refuses everyone else (private.tk_report_ok).
+   Only TK-ONE admins and deputy directors: the database refuses everyone else (private.tk_report_ok).
    Totals are made in the database (owner: "ทำข้อรวม pivot ในฐานข้อมูลเลย"): tk_report_sum = cards + small side tables,
    tk_report_pivot = cells {r, c, v}, tk_report_list = one page of 25 rows (search in the database, ≤ 5000 for CSV).
    The database sends codes; this page puts the Thai labels on. Answers are kept 60 s per set of arguments. */
@@ -250,7 +250,7 @@
   /* ---- page ---- */
   R.page = function (q) {
     const S = T().Store;
-    if (!S.reportOk) return T().setPage('รายงานข้อมูล', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ (ยืนยันสองขั้นตอน) และรองผู้อำนวยการ', 'lock')}</div></div>`);
+    if (!S.reportOk) return T().setPage('รายงานข้อมูล', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบและรองผู้อำนวยการ', 'lock')}</div></div>`);
     const t = ['repair', 'veh', 'svc'].includes(q.get('t')) ? q.get('t') : 'repair';
     const okd = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
     const from = okd(q.get('from')) ? q.get('from') : fiscalStart(), to = okd(q.get('to')) ? q.get('to') : today();

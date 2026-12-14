@@ -5,7 +5,6 @@
 
   /* ---- sign-in: the same storage as Student Life, so a person signed in there is signed in here (same github.io origin) ---- */
   const ls = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* */ } } };
-  const ss = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* */ } } };
   const remembers = () => ls.get('sa-remember') !== '0';
   const authStorage = {
     getItem(k) { try { return (remembers() ? localStorage : sessionStorage).getItem(k); } catch (e) { return null; } },
@@ -1246,53 +1245,6 @@
     $('#tk-out').addEventListener('click', () => sb.auth.signOut().then(() => location.reload()));
   }
 
-  // admins: authenticator-app code (TOTP). No verified factor yet → enrol (QR + secret) then verify; otherwise a 6-digit challenge.
-  // "use without admin rights" keeps this tab going as an ordinary user (the database refuses admin work at aal1 anyway).
-  async function mfaScreen(err = '') {
-    redraw = null;
-    let fac = null, enrol = null, msg = err;
-    try {
-      const { data, error } = await sb.auth.mfa.listFactors();
-      if (error) throw error;
-      fac = (data.totp || []).find((f) => f.status === 'verified') || null;
-      if (!fac) {
-        for (const f of (data.all || []).filter((f) => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id }).catch(() => null);
-        const r = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'TK-ONE ' + new Date().toISOString().slice(0, 16) });
-        if (r.error) throw r.error;
-        enrol = r.data;
-      }
-    } catch (e) { msg = 'เปิดการยืนยันสองขั้นตอนไม่สำเร็จ: ' + (e.message || e); }
-    const qr = enrol && enrol.totp ? enrol.totp.qr_code : '', secret = enrol && enrol.totp ? enrol.totp.secret : '';
-    const factorId = fac ? fac.id : enrol ? enrol.id : '';
-    authPage(`<form class="login auth-form tk-mfa" id="mfa" novalidate>${welcomeHtml(enrol ? 'ตั้งค่าการยืนยันสองขั้นตอน' : 'ยืนยันสองขั้นตอน', 'บัญชีผู้ดูแลระบบ TK-ONE SERVICE')}
-      ${msg ? noticeHtml('alert-triangle', esc(msg), 'warn') : ''}
-      ${enrol ? `${noticeHtml('smartphone', 'ติดตั้งแอป <b>Google Authenticator</b> หรือ <b>Microsoft Authenticator</b> ในมือถือ → กด + → สแกน QR นี้ → กรอกรหัส 6 หลักที่แอปแสดง (ทำครั้งเดียว)')}
-        <div class="tk-mfa-qr">${qr ? `<img src="${esc(qr)}" alt="QR สำหรับแอปยืนยันตัวตน" width="200" height="200">` : ''}</div>
-        <details class="tk-mfa-key"><summary>สแกนไม่ได้? กรอกรหัสลับเอง</summary><code>${esc(secret)}</code></details>`
-        : fac ? noticeHtml('smartphone', 'เปิดแอปยืนยันตัวตนในมือถือ แล้วกรอกรหัส 6 หลักของ <b>TK-ONE</b> (เปลี่ยนทุก 30 วินาที)') : ''}
-      ${factorId ? `<div class="field"><label>รหัส 6 หลัก <span class="req">*</span></label>${fieldIc('key-round', '<input class="input" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456">')}</div>
-      ${submitBtn('ยืนยัน')}` : ''}
-      <div class="tk-mt-acts"><button type="button" class="btn secondary" id="mfa-skip">${icon('user', 'i16')}ใช้งานต่อโดยไม่ใช้สิทธิ์ผู้ดูแล</button><button type="button" class="btn secondary" id="mfa-out">${icon('log-out', 'i16')}ออกจากระบบ</button></div>
-      <p class="muted small">มือถือหาย / ลบแอปไปแล้ว: ให้ผู้ดูแล Supabase ลบปัจจัยยืนยัน (Authentication → Users → บัญชีนี้ → MFA) แล้วเข้าระบบเพื่อตั้งค่าใหม่</p>
-    </form>`);
-    $('#mfa-skip').addEventListener('click', () => { ss.set('tk-mfa-skip', '1'); boot(); });
-    $('#mfa-out').addEventListener('click', () => sb.auth.signOut().then(() => location.reload()));
-    const f = $('#mfa');
-    if (!factorId) return;
-    f.code.addEventListener('input', () => { f.code.value = f.code.value.replace(/\D/g, '').slice(0, 6); });
-    f.code.focus();
-    f.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!/^[0-9]{6}$/.test(f.code.value)) { f.code.setCustomValidity('กรอกตัวเลข 6 หลัก'); f.reportValidity(); f.code.setCustomValidity(''); return; }
-      const b = f.querySelector('button[type=submit]');
-      busy(b, true);
-      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: f.code.value });
-      if (error) { busy(b, false, 'ยืนยัน'); f.code.value = ''; f.code.focus(); return UI.toast(/invalid|expired/i.test(error.message) ? 'รหัสไม่ถูกต้องหรือหมดเวลา ลองรหัสใหม่จากแอป' : 'ยืนยันไม่สำเร็จ: ' + error.message, 'error'); }
-      if (enrol) UI.toast('เปิดการยืนยันสองขั้นตอนแล้ว', 'success');
-      boot();
-    });
-  }
-
   /* ค้นหา (phone bar, 11 Dec 2026): over what is already loaded (repair 500 newest, bookings / vehicle trips of 60 days + open) — no new request */
   function searchPage(q) {
     const s0 = q.get('q') || '';
@@ -1317,7 +1269,7 @@
     let tm; inp.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(draw, 200); });
     draw(); inp.focus();
   }
-  /* ฉัน: own account, roles, notifications, two-step sign-in, sign out */
+  /* ฉัน: own account, roles, notifications, sign out */
   function mePage() {
     const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', admin: 'ผู้ดูแลระบบ TK-ONE' };
     const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
@@ -1331,15 +1283,8 @@
       <div class="card"><div class="card-head"><h3>${icon('shield-check')} บทบาทในระบบ</h3></div><div class="card-body">
         ${roles.length ? `<div class="chips">${roles.map((r) => `<span class="badge b-info">${esc(r)}</span>`).join(' ')}</div>` : '<p class="muted">ผู้ใช้ทั่วไป · แจ้งซ่อม จองห้อง ขอใช้รถได้</p>'}</div></div>
       ${window.Push ? Push.slot() : ''}
-      <div class="card"><div class="card-head"><h3>${icon('key-round')} การยืนยันสองขั้นตอน</h3></div><div class="card-body" id="me-mfa"><p class="muted">กำลังตรวจ…</p></div></div>
       <div class="card"><div class="card-body me-acts"><a class="btn secondary" href="../Student-Affairs---Thk/">${icon('external-link')}ไปที่ Student Life</a>
         <button type="button" class="btn accent" data-action="logout">${icon('log-out')}ออกจากระบบ</button></div></div>`);
-    sb.auth.mfa.listFactors().then(({ data }) => {
-      const el = $('#me-mfa'); if (!el) return;
-      const on = data && (data.totp || []).some((f) => f.status === 'verified');
-      el.innerHTML = on ? `<p>${icon('circle-check', 'i16')} เปิดแล้ว (แอปยืนยันตัวตน)</p>` : '<p class="muted">ยังไม่เปิด · ผู้ดูแลระบบต้องเปิดเมื่อเข้าระบบ</p>';
-      UI.refreshIcons();
-    }).catch(() => { const el = $('#me-mfa'); if (el) el.innerHTML = '<p class="muted">ตรวจไม่ได้</p>'; });
     if (window.Push) Push.fillAll($('#content'));
   }
 
@@ -1489,12 +1434,6 @@
       if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)');
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
-      // admins need a second factor (TOTP): the database counts an admin row only in an aal2 session (private.repair_has / veh_has)
-      const { data: va } = await sb.from('veh_roles').select('role').eq('user_id', session.user.id).eq('role', 'admin').limit(1);
-      if (Store.roles.has('admin') || (va && va.length)) {
-        if (ss.get('tk-mfa-skip') === '1') Store.roles.delete('admin');
-        else { const { data: l } = await sb.auth.mfa.getAuthenticatorAssuranceLevel(); if (!l || l.currentLevel !== 'aal2') return mfaScreen(); }
-      }
       // maintenance mode: only TK-ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
       await Store.loadTk().catch(() => null);
       if (Store.tk && Store.tk.maintenance && !Store.isAdmin()) return maintenanceScreen();
@@ -1502,7 +1441,7 @@
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
         window.Svc ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
         window.Veh ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null,
-        // รายงานข้อมูล: TK-ONE admins (two-step sign-in) and deputy directors only — the database decides (tk_report_access)
+        // รายงานข้อมูล: TK-ONE admins and deputy directors only — the database decides (tk_report_access)
         sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; })]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       if (ls.get('tk-nav-mini') === '1') document.querySelector('.shell').classList.add('nav-mini');
