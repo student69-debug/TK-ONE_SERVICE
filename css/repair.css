@@ -214,7 +214,7 @@ i.lg.wait{background:#fcd9a0;border:1px solid #f0b45a}i.lg.mine{background:#fff;
   .svc-dh .actions .btn{height:44px}.svc-tl-row{grid-template-columns:110px minmax(0,1fr)}.svc-tl{min-width:640px}
   .svc-tl-room{position:sticky;left:0;background:#fff;z-index:2}.svc-up{grid-template-columns:56px minmax(0,1fr)}.svc-up .badge{grid-column:2;justify-self:start}}
 
-/* TK-ONE SERVICE home portal (9 Dec 2026) */
+/* TK ONE SERVICES home portal (9 Dec 2026) */
 .hm-sec{font-family:'Kanit',sans-serif;font-size:18px;margin:18px 0 10px;color:var(--navy-800)}
 .hm-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--ink-100,#eef0f4);color:inherit;text-decoration:none}
 .hm-row:last-child{border-bottom:0}a.hm-row:hover{background:var(--navy-50,#f4f6ff)}.hm-row .grow{flex:1;min-width:0;overflow-wrap:anywhere}

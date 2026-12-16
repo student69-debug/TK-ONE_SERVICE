@@ -1,6 +1,6 @@
 /* งานรักษาความปลอดภัย (16 Dec 2026). Design: docs/specs/2026-12-16-security-gate-emergency-design.md.
    ① Vehicles: staff register their cars (head approves → sticker number), the gate PC asks api_gate_check, move-car requests, online pass while a gate is closed.
-   ③ Emergency: report → declare (head / admin / executive) → red banner on every open TK-ONE page (Realtime + 60 s fallback) → teachers check in → command board → end.
+   ③ Emergency: report → declare (head / admin / executive) → red banner on every open TK ONE page (Realtime + 60 s fallback) → teachers check in → command board → end.
    The page only reads (RLS) and calls sec_* functions; every rule is checked in the database. Guard tablets are paired like the Student Life gate TV. */
 (function () {
   const T = () => window.TK;
@@ -91,7 +91,7 @@
     return out;
   };
 
-  /* ---- emergency banner: every TK-ONE page while an incident is declared ---- */
+  /* ---- emergency banner: every TK ONE page while an incident is declared ---- */
   let channel = null;
   S.checkActive = async () => {
     try { S.active = await rpc('sec_active'); } catch (e) { return; }
@@ -504,7 +504,7 @@
     const people = list.filter((r) => !r.device);
     const by = {}; people.forEach((r) => { (by[r.user_id] = by[r.user_id] || { name: r.name, email: r.email, roles: [] }).roles.push(r.role); });
     shell(`<div class="card"><div class="card-head"><h3>${icon('users')} หัวหน้างาน / ผู้ดูแลงานรักษาความปลอดภัย</h3></div><div class="card-body">
-      <p class="muted small">หัวหน้างาน: อนุมัติรถ ประกาศ / ยุติเหตุ ปิดประตู จับคู่แท็บเล็ต · ผู้ดูแล: + สิทธิ์ นำเข้า กุญแจ API · ผู้ดูแลระบบ TK-ONE เป็นผู้ดูแลอยู่แล้ว · ผู้บริหารประกาศ / ยุติเหตุได้</p>
+      <p class="muted small">หัวหน้างาน: อนุมัติรถ ประกาศ / ยุติเหตุ ปิดประตู จับคู่แท็บเล็ต · ผู้ดูแล: + สิทธิ์ นำเข้า กุญแจ API · ผู้ดูแลระบบ TK ONE เป็นผู้ดูแลอยู่แล้ว · ผู้บริหารประกาศ / ยุติเหตุได้</p>
       <div class="form-grid"><div class="field"><label>บุคลากร</label><select class="input" id="sr-u"><option value="">เลือก</option>${staff.map((p) => `<option value="${esc(p.id)}">${esc(p.name || p.email)}</option>`).join('')}</select></div>
       <div class="field"><label>บทบาท</label><div class="chips"><label class="chip"><input type="checkbox" id="sr-h"> หัวหน้างาน</label><label class="chip"><input type="checkbox" id="sr-a"> ผู้ดูแล</label></div></div>
       <div class="field"><button type="button" class="btn primary" id="sr-s">${icon('save', 'i16')}บันทึกสิทธิ์</button></div></div>
@@ -657,7 +657,7 @@
       const { data, error } = await sbc.rpc('tv_pair_start', { p_hash: hash });
       if (error || !data || data.state !== 'ok') { show(`<p>${icon('wifi-off')}<br>ยังเชื่อมต่อไม่ได้ จะลองใหม่ใน 30 วินาที</p>`); setTimeout(fresh, 30000); return; }
       code = data.code;
-      show(`<h1>แท็บเล็ตป้อมยาม</h1><p>หัวหน้างานรักษาความปลอดภัย: TK-ONE → งานรักษาความปลอดภัย → ตั้งค่า → <b>แท็บเล็ตป้อมยาม</b> แล้วใส่รหัสนี้</p>
+      show(`<h1>แท็บเล็ตป้อมยาม</h1><p>หัวหน้างานรักษาความปลอดภัย: TK ONE → งานรักษาความปลอดภัย → ตั้งค่า → <b>แท็บเล็ตป้อมยาม</b> แล้วใส่รหัสนี้</p>
         <div class="dev-code">${esc(code.slice(0, 3))}-${esc(code.slice(3))}</div><p class="muted">รหัสใช้ได้ 15 นาที หมดแล้วสร้างใหม่ให้เอง · ไม่ต้องใส่รหัสผ่านบนเครื่องนี้</p>`);
     };
     const poll = async () => {

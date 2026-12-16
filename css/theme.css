@@ -1,4 +1,4 @@
-/* TK-ONE SERVICE theme (owner, 9 Dec 2026: "ปรับอารมณ์ tabs, card, sidebar, dropdown, modal, toast, switch … อิงตามแบบที่ให้" — a Fernly-style dashboard).
+/* TK ONE SERVICES theme (owner, 9 Dec 2026: "ปรับอารมณ์ tabs, card, sidebar, dropdown, modal, toast, switch … อิงตามแบบที่ให้" — a Fernly-style dashboard).
    10 Dec 2026 (owner: "ปรับโทนสีของแอพให้เหมือนรูปภาพที่ 2" = Pantone 14-4812 Aqua Splash): the navy scale of styles.css is re-pointed to deep teal,
    with Aqua Splash (#85CED1) as the light accent. Every page that uses var(--navy-*) follows. Red stays for danger only.
    Loaded after styles.css + repair.css; only looks change. */

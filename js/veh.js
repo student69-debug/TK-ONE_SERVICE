@@ -607,7 +607,7 @@
     window.print();
   }
 
-  /* ---- settings (TK-ONE admin): vehicles, people with a role, rules + names printed on the form ---- */
+  /* ---- settings (TK ONE admin): vehicles, people with a role, rules + names printed on the form ---- */
   const ROLE = { head: 'หัวหน้ากลุ่มฯ / งาน', officer: 'งานยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ (รับแจ้งเตือน)', admin: 'ผู้ดูแลระบบขอใช้รถ' };
   async function adminPage(q) {
     const tab = q.get('tab') || 'cars';

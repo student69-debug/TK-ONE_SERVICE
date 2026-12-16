@@ -322,7 +322,7 @@
   }
 
   /* ---- pages ---- */
-  /* ---- home = TK-ONE SERVICE portal (owner, 9 Dec 2026: "ออกแบบหน้าแรกให้ที ควรจะแสดงผลอะไร"): who I am, what waits on me across
+  /* ---- home = TK ONE SERVICES portal (owner, 9 Dec 2026: "ออกแบบหน้าแรกให้ที ควรจะแสดงผลอะไร"): who I am, what waits on me across
      every service, one tile per service with its key numbers, today's meeting rooms and my latest repair requests ---- */
   const isHome = () => /^#?\/?$/.test(location.hash);
   let homeCal = null, homeCalAt = 0;
@@ -388,7 +388,7 @@
     const nextEv = (cal || []).filter((e) => new Date(e.span_to) > now).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at))[0];
     const num = (v, l) => `<div class="cr-num"><strong>${esc(n(v))}</strong><span>${esc(l)}</span></div>`;
     const slides = [
-      ['s1', `<div class="cr-main"><span class="cr-kicker">${icon('sparkles', 'i16')}${esc(hi)}</span><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
+      ['s1', `<div class="cr-main"><span class="cr-kicker">${icon('sparkles', 'i16')}${esc(hi)}</span><h2>สวัสดี ${esc(Store.profile.name || '')}</h2><p>TK ONE SERVICES · กลุ่มบริหารงานทั่วไป · ทุกบริการในที่เดียว</p></div>
         <div class="cr-nums">${num(waits.length, 'รอคุณดำเนินการ')}</div>
         <div class="cr-acts"><a class="btn" href="#/new">${icon('square-pen')}แจ้งซ่อม</a><a class="btn out" href="#/svc/new">${icon('calendar-plus')}จองห้องประชุม</a><a class="btn out" href="#/veh/new">${icon('car-front')}ขอใช้รถ</a></div>`],
       ...(repOn ? [['s2', `<div class="cr-main"><span class="cr-kicker">${icon('wrench', 'i16')}แจ้งซ่อมอาคารสถานที่</span><h2>งานซ่อมที่กำลังดำเนินการ</h2><p>คิวงานทั้งโรงเรียน เรียงตามความเร่งด่วน</p></div>
@@ -423,7 +423,7 @@
       Store.isAdmin() ? app('a8', 'sliders-horizontal', 'จัดการระบบ', '#/sys') : '',
       Store.reportOk && repT ? app('a2', 'table-2', 'รายงานข้อมูล', '#/report?t=' + repT) : '',
     ].filter(Boolean).join('');
-    setPage('TK-ONE SERVICE', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
+    setPage('TK ONE SERVICES', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
       <button type="button" class="hm-notif" data-action="bell"><span><b>แจ้งเตือนใหม่ <span class="hm-notif-n">0</span> รายการ</b><small>กดเพื่อดูรายการใหม่</small></span><span class="hm-notif-ic">${icon('bell')}</span></button>
       <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps">${apps}</div>
       ${window.Push ? Push.slot() : ''}
@@ -1203,13 +1203,13 @@
   }
 
   /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
-     TK-ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
+     TK ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
      new requests in the database (admins may still test). ---- */
   const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'] };
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
-  // owner, 14 Dec 2026: a service switched off is HIDDEN from everyone but TK-ONE admins (menu, home apps, waiting lists, bell, search, pages); switched on = shown again
+  // owner, 14 Dec 2026: a service switched off is HIDDEN from everyone but TK ONE admins (menu, home apps, waiting lists, bell, search, pages); switched on = shown again
   const hid = (k) => !!(Store.tk && Store.tk[k] === false) && !Store.isAdmin();
   function tkBanner() {
     const s = Store.tk;
@@ -1224,7 +1224,7 @@
       <h2>${s.maintenance ? 'ระบบปิดปรับปรุงชั่วคราว' : `งาน${esc(TKS[k][0])} ปิดให้บริการชั่วคราว`}</h2>
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
-  /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK-ONE admins only; the database decides (tk_audit) ---- */
+  /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK ONE admins only; the database decides (tk_audit) ---- */
   const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], sys: ['ระบบ', 'settings'] };
   const INV_ACT = { inv_in: 'รับพัสดุเข้า', inv_out: 'เบิกพัสดุ', inv_return: 'คืนพัสดุ', inv_adjust: 'ปรับยอดพัสดุ' };
   const MORE_ACT = { admin_equipment: 'ตั้งค่าอุปกรณ์', admin_roles: 'ตั้งค่าสิทธิ์', admin_room: 'ตั้งค่าห้อง', admin_rules: 'ตั้งค่าเงื่อนไข', layout_set: 'แนบผังการจัด', gate_pass: 'ผ่านด่านตรวจ', override: 'อนุมัติแบบยกเว้น' };
@@ -1243,7 +1243,7 @@
   }
   async function logPage(q) {
     const T = 'ประวัติการใช้งาน';
-    if (!Store.isAdmin()) return setPage(T, `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK-ONE', 'lock')}</div></div>`);
+    if (!Store.isAdmin()) return setPage(T, `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK ONE', 'lock')}</div></div>`);
     const today = bkkDay(new Date()), d30 = bkkDay(new Date(Date.now() - 30 * 864e5));
     const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
     let from = ok(q.get('from')) ? q.get('from') : d30, to = ok(q.get('to')) ? q.get('to') : today;
@@ -1279,7 +1279,7 @@
     bind();
   }
   async function sysPage() {
-    if (!Store.isAdmin()) return setPage('จัดการระบบ', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK-ONE', 'lock')}</div></div>`);
+    if (!Store.isAdmin()) return setPage('จัดการระบบ', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK ONE', 'lock')}</div></div>`);
     setPage('จัดการระบบ', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
     await Store.loadTk();
     const s = Store.tk;
@@ -1292,7 +1292,7 @@
         ${Object.entries(TKS).map(([k, [l, ic]]) => sw(k, l, s[k] ? 'แสดงบนเว็บ ทุกคนใช้งานและยื่นคำขอใหม่ได้' : 'ซ่อนจากเว็บ: ผู้ใช้ไม่เห็นเมนู หน้า รายการ และการแจ้งเตือนของบริการนี้ และส่งข้อมูลใหม่ไม่ได้ · ผู้ดูแลยังเห็นและทดสอบได้', ic, s[k], false)).join('')}
       </div></div>
       <div class="card"><div class="card-head"><h3>${icon('construction')} ปิดปรับปรุงระบบชั่วคราว</h3></div><div class="card-body tk-sws">
-        ${sw('maintenance', 'โหมดปิดปรับปรุง (Maintenance)', 'เปิดแล้วผู้ใช้ทุกคนเห็นหน้า "ปิดปรับปรุงชั่วคราว" และยื่นคำขอไม่ได้ · เฉพาะผู้ดูแลระบบ TK-ONE เข้าใช้และทดสอบได้', 'construction', s.maintenance, true)}
+        ${sw('maintenance', 'โหมดปิดปรับปรุง (Maintenance)', 'เปิดแล้วผู้ใช้ทุกคนเห็นหน้า "ปิดปรับปรุงชั่วคราว" และยื่นคำขอไม่ได้ · เฉพาะผู้ดูแลระบบ TK ONE เข้าใช้และทดสอบได้', 'construction', s.maintenance, true)}
         <label class="field"><span class="label">ข้อความถึงผู้ใช้ (แสดงในหน้าปิดปรับปรุง / ปิดรับคำขอ)</span>
           <div class="tk-note"><input class="input" id="tk-note" maxlength="300" value="${esc(s.note || '')}" placeholder="เช่น ปรับปรุงระบบ เปิดใช้อีกครั้ง 14:00 น."><button type="button" class="btn secondary" id="tk-note-save">${icon('save', 'i16')}บันทึกข้อความ</button></div></label>
         <div class="notice info">${icon('info', 'i16')}<span>การแก้หน้าเว็บขึ้นออนไลน์ทันทีที่ส่งขึ้น GitHub จึงใช้โหมดนี้แทนการหยุด deploy: เปิดโหมดก่อนแก้ ทดสอบด้วยบัญชีผู้ดูแล แล้วปิดเมื่อพร้อม</span></div>
@@ -1315,7 +1315,7 @@
   function maintenanceScreen() {
     const s = Store.tk || {};
     redraw = null;
-    authPage(`<div class="tk-mt">${welcomeHtml('ปิดปรับปรุงระบบชั่วคราว', 'TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป')}
+    authPage(`<div class="tk-mt">${welcomeHtml('ปิดปรับปรุงระบบชั่วคราว', 'TK ONE SERVICES · กลุ่มบริหารงานทั่วไป')}
       ${noticeHtml('construction', s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง', 'warn')}
       <div class="tk-mt-acts"><button type="button" class="btn primary" id="tk-retry">${icon('refresh-cw', 'i16')}ลองอีกครั้ง</button><button type="button" class="btn secondary" id="tk-out">${icon('log-out', 'i16')}ออกจากระบบ</button></div></div>`);
     $('#tk-retry').addEventListener('click', () => location.reload());
@@ -1348,7 +1348,7 @@
   }
   /* ฉัน: own account, roles, notifications, sign out */
   function mePage() {
-    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', admin: 'ผู้ดูแลระบบ TK-ONE' };
+    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', admin: 'ผู้ดูแลระบบ TK ONE' };
     const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
     const SR = { staff: 'เจ้าหน้าที่ฝ่าย', lead: 'หัวหน้าฝ่าย', approver: 'ผู้อนุมัติ', override: 'อนุมัติข้ามเงื่อนไข' };
     const roles = [...new Set([...Store.roles].map((r) => RL[r] || r)
@@ -1378,7 +1378,7 @@
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (path.startsWith('r/')) return detail(path.slice(2));
     if (path.startsWith('edit/')) { const x = Store.list.find((r) => r.id === path.slice(5) && r.status === 'draft' && r.requester_id === me()); return x ? form(x) : detail(path.slice(5)); }
-    // a service switched off (or maintenance): its request forms are closed for everyone but TK-ONE admins; the database refuses too (private.tk_gate)
+    // a service switched off (or maintenance): its request forms are closed for everyone but TK ONE admins; the database refuses too (private.tk_gate)
     const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
     if (path === 'sys') return sysPage();
@@ -1408,16 +1408,16 @@
       email: 'อีเมล', password: 'รหัสผ่าน', forgot: 'ลืมรหัสผ่าน?', remember: 'จดจำฉัน 30 วัน', rememberHint: 'ถ้าปิด ระบบจะออกจากระบบเมื่อปิดเบราว์เซอร์ (เหมาะกับเครื่องที่ใช้ร่วมกัน)',
       signIn: 'เข้าสู่ระบบ', working: 'กำลังดำเนินการ…', or: 'หรือ', google: 'เข้าสู่ระบบด้วยบัญชี Google', googleGo: 'กำลังเปิด Google…',
       slAlt: 'ไปที่ Student Life (ระบบกิจการนักเรียน)', noAcct: 'ยังไม่มีบัญชี?', signUp: 'สมัครใช้งาน', approveNote: 'สมัครที่ Student Life แล้วรอผู้ดูแลอนุมัติ',
-      showPw: 'แสดงรหัสผ่าน', hidePw: 'ซ่อนรหัสผ่าน', foot: '© 2569 TK-ONE SERVICE · กลุ่มบริหารงานทั่วไป · ' + SCHOOL_TH, langLabel: 'ภาษา',
+      showPw: 'แสดงรหัสผ่าน', hidePw: 'ซ่อนรหัสผ่าน', foot: '© 2569 TK ONE SERVICES · กลุ่มบริหารงานทั่วไป · ' + SCHOOL_TH, langLabel: 'ภาษา',
       forgotT: 'ตั้งรหัสผ่านใหม่', forgotSub: 'กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ (ตั้งรหัสที่หน้า Student Life แล้วกลับมาเข้าที่นี่)',
       sendLink: 'ส่งลิงก์ตั้งรหัสผ่าน', back: 'กลับไปหน้าเข้าสู่ระบบ',
       sent: (m) => `ถ้า <b>${m}</b> มีบัญชีอยู่ ระบบส่งลิงก์ไปแล้ว เปิดอีเมลแล้วกดลิงก์ภายใน 1 ชั่วโมง · ถ้าไม่เจอ ให้ดูในโฟลเดอร์จดหมายขยะ`,
       errLogin: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', errNet: 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่', errRate: 'มีการส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่', errOther: 'ดำเนินการไม่สำเร็จ: ' },
-    en: { secure: 'Encrypted · you see only what your role allows', welcome: 'Welcome back', welcomeSub: 'Sign in to TK-ONE SERVICE · ' + SCHOOL_EN,
+    en: { secure: 'Encrypted · you see only what your role allows', welcome: 'Welcome back', welcomeSub: 'Sign in to TK ONE SERVICES · ' + SCHOOL_EN,
       email: 'Email', password: 'Password', forgot: 'Forgot password?', remember: 'Remember me for 30 days', rememberHint: 'If off, you are signed out when the browser closes (good for shared computers)',
       signIn: 'Sign in', working: 'Working…', or: 'or', google: 'Sign in with Google', googleGo: 'Opening Google…',
       slAlt: 'Go to Student Life', noAcct: 'No account yet?', signUp: 'Sign up', approveNote: 'sign up at Student Life, an administrator approves it',
-      showPw: 'Show password', hidePw: 'Hide password', foot: '© 2026 TK-ONE SERVICE · ' + SCHOOL_EN, langLabel: 'Language',
+      showPw: 'Show password', hidePw: 'Hide password', foot: '© 2026 TK ONE SERVICES · ' + SCHOOL_EN, langLabel: 'Language',
       forgotT: 'Reset your password', forgotSub: 'Enter the email you signed up with. We send a link to set a new password (set it on Student Life, then sign in here).',
       sendLink: 'Send reset link', back: 'Back to sign in',
       sent: (m) => `If <b>${m}</b> has an account, a reset link is on its way. Use it within 1 hour · look in Junk if you cannot find it.`,
@@ -1522,9 +1522,9 @@
       const [{ data: p, error }, { data: rr }, , , svcOk, vehOk, secOk] = await Promise.all([
         sb.from('profiles').select('id,name,email,role').eq('id', session.user.id).maybeSingle(),
         sb.from('repair_roles').select('role').eq('user_id', session.user.id),
-        // maintenance mode: only TK-ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
+        // maintenance mode: only TK ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
         Store.loadTk().catch(() => null),
-        // รายงานข้อมูล: TK-ONE admins and deputy directors only — the database decides (tk_report_access)
+        // รายงานข้อมูล: TK ONE admins and deputy directors only — the database decides (tk_report_access)
         sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; }),
         okInit(window.Svc), okInit(window.Veh), okInit(window.Sec)]);
       if (error) throw error;
