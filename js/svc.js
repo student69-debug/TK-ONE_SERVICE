@@ -110,6 +110,9 @@
     let title = 'คำขอของฉัน', list = mine;
     if (sub === 'inbox') { title = 'รอฉันดำเนินการ (ให้ความเห็น / อนุมัติ)'; list = wait; }
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = S.list.filter((b) => b.status !== 'draft' || b.requester_id === me()); }
+    // every tab, every role: the newest request on top = the highest number (owner, 16 Dec 2026); drafts (no number yet) first, newest draft first
+    const num = (b) => { const m = String(b.doc_no || '').match(/(\d+)-(\d+)$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) : Infinity; };
+    list = [...list].sort((x, y) => num(y) - num(x) || String(y.created_at || '').localeCompare(String(x.created_at || '')));
     T().setPage('จองห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a>
         <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${S.canSettings() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
       <div class="notice info">${icon('info', 'i16')}<span>${esc(leadText())} · ครูและบุคลากรเท่านั้น · ห้องเดียวกันจองซ้อนเวลาไม่ได้ · ระบบตรวจห้อง อุปกรณ์ และบุคลากรก่อนเสนออนุมัติ</span></div>
