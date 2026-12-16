@@ -11,16 +11,10 @@
   };
   const RES = { AVAILABLE: ['พร้อม', 'b-success'], CONFLICT: ['ทับซ้อน', 'b-danger'], INSUFFICIENT: ['ไม่เพียงพอ', 'b-danger'], PENDING_CHECK: ['รอตรวจสอบ', 'b-warning'],
     ALTERNATIVE_AVAILABLE: ['มีทางเลือก', 'b-info'], UNAVAILABLE: ['ให้บริการไม่ได้', 'b-danger'] };
+  // an opinion is พร้อม / ไม่พร้อม only (owner, 16 Dec 2026); ready_if stays for old opinions
   const READY = { ready: ['พร้อม', 'b-success'], ready_if: ['พร้อมแบบมีเงื่อนไข', 'b-warning'], not_ready: ['ไม่พร้อม', 'b-danger'] };
-  // the pre-approval checklist each unit answers (stored as answers jsonb)
-  const CHK = {
-    room: [['cap', 'ความจุห้องรองรับจำนวนผู้เข้าร่วม'], ['free', 'ห้องพร้อมใช้ ไม่มีงานอื่นในช่วงจัด/เก็บ'], ['power', 'ไฟฟ้าและเครื่องปรับอากาศพร้อม'], ['photo', 'มีภาพสถานที่ / ตัวอย่างการจัด']],
-    facility: [['furniture', 'โต๊ะ เก้าอี้ เวที มีพอ'], ['clean', 'ต้องทำความสะอาด / ปรับพื้นที่'], ['electric', 'ต้องติดตั้งไฟฟ้าหรืออุปกรณ์เพิ่ม'], ['staff', 'บุคลากรพอ']],
-    av: [['equip', 'อุปกรณ์พร้อมใช้งาน'], ['test', 'ทดสอบระบบก่อนวันงานได้'], ['staff', 'มีเจ้าหน้าที่ควบคุมระหว่างงาน']],
-    media: [['staff', 'มีผู้ถ่ายภาพ / วิดีโอว่าง'], ['equip', 'กล้องและอุปกรณ์พร้อม']],
-    reception: [['guest', 'ข้อมูลแขก / วิทยากรครบ'], ['place', 'จุดรับรองพร้อม']],
-    catering: [['menu', 'รายการอาหารชัดเจน'], ['budget', 'มีงบประมาณ / ผู้เบิกจ่าย'], ['lead', 'สั่งได้ทันกำหนด']],
-  };
+  // the services shown in the form, by unit; old kinds (active false) show only on bookings that already have them
+  const activeKinds = (keep) => Object.entries(S.kinds).filter(([k, d]) => d.active !== false || keep.includes(k)).sort((a, z) => (a[1].sort || 99) - (z[1].sort || 99));
   const badge = (m, k) => `<span class="badge ${(m[k] || ['', 'b-neutral'])[1]}">${esc((m[k] || [k])[0])}</span>`;
   const sb = () => T().Store.sb;
   const me = () => T().me();
@@ -39,7 +33,8 @@
   // people a room takes: "20–40 คน" (owner, 16 Dec 2026: min–max per room; over max refused in the database, under min a note)
   const rng = (r) => (r && r.capacity ? (r.cap_min ? `${r.cap_min}–${r.capacity} คน` : `${r.capacity} คน`) : '');
   const roomName = (b) => (b.room_id ? (S.rooms.find((r) => r.id === b.room_id) || {}).name || 'ห้อง' : b.place_text || '-');
-  const unitsOf = (b) => [...new Set([b.room_id ? 'room' : null, ...S.services.filter((s) => s.booking_id === b.id).map((s) => (S.kinds[s.kind] || {}).unit)].filter(Boolean))].sort();
+  // units that give an opinion = the units of the chosen services (the room unit gives none since 16 Dec 2026)
+  const unitsOf = (b) => [...new Set(S.services.filter((s) => s.booking_id === b.id).map((s) => (S.kinds[s.kind] || {}).unit).filter(Boolean))].sort();
   const reviewOf = (b, u) => S.reviews.find((r) => r.booking_id === b.id && r.unit === u && r.check_version === b.check_version);
   const small = (b) => !S.services.some((s) => s.booking_id === b.id) && (b.attendees || 0) <= (S.rules.small_max_people || 40);
   const canDecide = (b) => (approver() || (small(b) && has('lead', 'room'))) && (b.requester_id !== me() || isAdmin());
@@ -264,10 +259,14 @@
       <div class="field full"><label>ช่วงเวลา ${R}</label><div class="chips">${Object.entries(PERIODS).map(([k, p]) => `<label class="chip"><input type="radio" name="period" value="${k}" ${per === k ? 'checked' : ''}> ${esc(p[0])}${p[1] ? ` <span class="muted small">${p[1]}–${p[2]}</span>` : ''}</label>`).join('')}</div></div>
       <div class="field"><label>เวลาเริ่ม – สิ้นสุด ${R} <span class="muted small">(ทีละ 30 นาที)</span></label><div class="svc-times">${sel('t0', t0)}<span>ถึง</span>${sel('t1', t1)}</div></div>
       <div class="field"><label>จำนวนผู้เข้าร่วม ${R}</label><input class="input" type="number" name="attendees" min="1" max="5000" value="${v('attendees')}"></div>
-      <div class="field full"><label>บริการเสริม</label><div class="svc-kinds">${Object.entries(S.kinds).map(([k, d]) => { const x = sv(k); return `<div class="svc-kind ${x ? 'on' : ''}">
-          <label class="chip"><input type="checkbox" data-kind="${esc(k)}" ${x ? 'checked' : ''}> ${esc(d.label)}</label>
+      <div class="field full"><label>บริการเสริม <span class="muted small">(ฝ่ายที่เลือกให้ความเห็น พร้อมครบ = อนุมัติอัตโนมัติ · ไม่เลือก = อนุมัติทันทีถ้าห้องว่าง)</span></label>${(() => {
+        const keep = b ? S.services.filter((s) => s.booking_id === b.id).map((s) => s.kind) : [];
+        const groups = [...new Set(activeKinds(keep).map(([, d]) => d.unit))];
+        return groups.map((u) => `<div class="svc-grp"><div class="svc-grp-h">${esc(S.units[u] || u)}</div><div class="svc-kinds">${activeKinds(keep).filter(([, d]) => d.unit === u).map(([k, d]) => { const x = sv(k); return `<div class="svc-kind ${x ? 'on' : ''}">
+          <label class="chip"><input type="checkbox" data-kind="${esc(k)}" ${x ? 'checked' : ''}> ${esc(d.label)}${d.active === false ? ' <span class="muted small">(ยกเลิกแล้ว)</span>' : ''}</label>
           <div class="svc-kd"><input class="input" type="number" min="1" max="1000" data-qty="${esc(k)}" value="${esc(x ? x.qty : 1)}" aria-label="จำนวน ${esc(d.label)}" title="จำนวน">
-          <input class="input" maxlength="500" data-det="${esc(k)}" value="${esc(x ? x.detail || '' : '')}" placeholder="รายละเอียด เช่น ผังการจัด เมนู"></div>${k === 'tables' ? layoutField(b) : ''}</div>`; }).join('')}</div></div>
+          <input class="input" maxlength="500" data-det="${esc(k)}" value="${esc(x ? x.detail || '' : '')}" placeholder="รายละเอียด"></div>${k === 'tables' ? layoutField(b) : ''}</div>`; }).join('')}</div></div>`).join('');
+      })()}</div>
       <div class="field full"><label>รายละเอียดกิจกรรม</label><textarea class="input" name="detail" rows="3" maxlength="2000">${v('detail')}</textarea></div>
       <div class="field full"><label>หมายเหตุ</label><textarea class="input" name="note" rows="2" maxlength="1000">${v('note')}</textarea></div>
       <div class="field full"><div class="notice" id="sf-hint" aria-live="polite"></div></div>
@@ -363,7 +362,7 @@
     })();
     const reviewRows = units.map((u) => { const r = reviewOf(b, u); const can = (myUnits().includes(u) || isAdmin()) && ['pending_review', 'ready_for_approval'].includes(b.status);
       return `<tr><td>${esc(S.units[u] || u)}</td><td>${r ? badge(READY, r.readiness) : '<span class="badge b-warning">รอความเห็น</span>'}</td>
-        <td>${r ? `${esc(r.staff_needed)} คน${r.prep_min != null ? ` · ${esc(r.prep_min)} นาที` : ''}` : '-'}</td><td>${r ? esc(r.note || '') + `<div class="muted small">${esc(r.by_name || '')}</div>` : ''}</td>
+        <td>${r ? esc(r.note || '') + `<div class="muted small">${esc(r.by_name || '')}</div>` : ''}</td>
         <td>${can ? `<button class="btn ${r ? 'secondary' : 'primary'} sm" data-rv="${esc(u)}">${icon('clipboard-check', 'i16')}${r ? 'แก้ความเห็น' : 'ให้ความเห็น'}</button>` : ''}</td></tr>`; }).join('');
     const kv = (k, val) => (val ? `<div>${esc(k)}</div><div>${val}</div>` : '');
     T().setPage(b.doc_no || 'ร่างคำขอ', `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
@@ -375,7 +374,7 @@
         ${kv('บริการเสริม', svc.map((s) => esc(`${(S.kinds[s.kind] || {}).label || s.kind} × ${s.qty}${s.detail ? ' · ' + s.detail : ''}`)).join('<br>'))}
         ${kv('ผังการจัดโต๊ะ', b.layout_file ? `<button type="button" class="btn secondary sm" id="sv-layout">${icon('file-text', 'i16')}${esc(b.layout_name || 'เปิดไฟล์ผัง')}</button>` : '')}
         ${kv('รายละเอียด', esc(b.detail || ''))}${kv('หมายเหตุ', esc(b.note || ''))}
-        ${kv('ผลการพิจารณา', b.decided_at ? `${esc(b.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(b.decided_name)} · ${fmt(b.decided_at)}${b.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''}${b.decision_note ? '<br>' + esc(b.decision_note) : ''}` : '')}
+        ${kv('ผลการพิจารณา', b.decided_at ? `${!b.decided_by && b.status !== 'rejected' ? esc(b.decided_name || 'อนุมัติอัตโนมัติ') : `${esc(b.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(b.decided_name)}`} · ${fmt(b.decided_at)}${b.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''}${b.decision_note ? '<br>' + esc(b.decision_note) : ''}` : '')}
         ${kv('ยกเลิก', esc(b.status === 'cancelled' ? b.cancel_note || 'ผู้จองยกเลิก' : ''))}
       </div></div></div>
       ${b.status !== 'draft' ? `<div class="grid g2 svc-two">
@@ -388,7 +387,8 @@
         <div class="card"><div class="card-head"><h3>${icon('door-open')} ห้องวันนั้น</h3></div><div class="card-body">${bar || '<p class="muted">สถานที่นอกระบบ ไม่มีปฏิทินห้อง</p>'}</div></div>
       </div>
       <div class="card"><div class="card-head"><h3>${icon('users')} ความเห็นฝ่าย (ครั้งที่ ${esc(b.check_version)})</h3></div><div class="card-body">
-        ${units.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ฝ่าย</th><th>ความพร้อม</th><th>คน / เวลาเตรียม</th><th>ความเห็น</th><th></th></tr></thead><tbody>${reviewRows}</tbody></table></div>` : '<p class="muted">ไม่มีฝ่ายที่ต้องให้ความเห็น</p>'}
+        ${units.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ฝ่าย</th><th>ความพร้อม</th><th>ความเห็น</th><th></th></tr></thead><tbody>${reviewRows}</tbody></table></div>` : '<p class="muted">ไม่มีบริการเสริม ไม่ต้องรอความเห็นฝ่าย (ห้องว่าง = อนุมัติอัตโนมัติ)</p>'}
+        ${units.length && ['pending_review', 'ready_for_approval'].includes(b.status) ? '<p class="muted small">ทุกฝ่ายแจ้ง "พร้อม" และด่านตรวจผ่าน = ระบบอนุมัติอัตโนมัติ · ฝ่ายใดแจ้ง "ไม่พร้อม" = ส่งกลับให้ผู้จองแก้ไข</p>' : ''}
       </div></div>` : '<div class="notice info">ร่างนี้ยังไม่ได้ส่ง กด "แก้ไข / ส่ง" เพื่อส่งให้ฝ่ายต่างๆ ตรวจ</div>'}
       <div class="card"><div class="card-head"><h3>${icon('history')} ประวัติ</h3></div><div class="card-body"><ul class="rp-log">
         ${audit.map((a) => `<li><b>${esc(ACT[a.action] || a.action)}</b>${a.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''} · ${esc(a.actor_name || '')} · <span class="muted small">${fmt(a.at)}</span>${a.reason ? `<div class="muted">${esc(a.reason)}</div>` : ''}</li>`).join('')}</ul></div></div>`);
@@ -397,23 +397,23 @@
     document.querySelectorAll('[data-rv]').forEach((x) => x.addEventListener('click', () => review(b, x.dataset.rv)));
   }
   const fmt = (iso) => UI.fmtDate(iso, true);
-  const ACT = { create: 'สร้างร่าง', submit: 'ส่งคำขอ', edit: 'แก้ไข', edit_key: 'แก้ข้อมูลสำคัญ (ตรวจใหม่)', review: 'ฝ่ายให้ความเห็น', gate_pass: 'ผ่านด่านตรวจ · เสนออนุมัติ', gate_fail: 'ผลตรวจเปลี่ยน · กลับไปรอตรวจ',
+  const ACT = { auto_approve: 'อนุมัติอัตโนมัติ (ทุกฝ่ายพร้อม)', auto_revise: 'ส่งกลับแก้ไขอัตโนมัติ (ฝ่ายแจ้งว่าไม่พร้อม)', create: 'สร้างร่าง', submit: 'ส่งคำขอ', edit: 'แก้ไข', edit_key: 'แก้ข้อมูลสำคัญ (ตรวจใหม่)', review: 'ฝ่ายให้ความเห็น', gate_pass: 'ผ่านด่านตรวจ · เสนออนุมัติ', gate_fail: 'ผลตรวจเปลี่ยน · กลับไปรอตรวจ',
     approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', revise: 'ส่งกลับแก้ไข', info: 'ขอข้อมูลเพิ่มเติม', modify: 'เปลี่ยนเงื่อนไขบริการ', cancel: 'ยกเลิก' };
+  S.ACT = ACT;
 
   function review(b, u) {
-    const r = reviewOf(b, u) || {}, a = r.answers || {};
-    UI.dialog({ title: `ความเห็น ${S.units[u] || u} · ${b.doc_no}`, submitLabel: 'บันทึกความเห็น', size: 'lg',
-      body: `<div class="form-grid"><div class="field full"><label>ความพร้อม <span class="req">*</span></label><div class="chips">${Object.entries(READY).map(([k, l]) => `<label class="chip"><input type="radio" name="readiness" value="${k}" ${r.readiness === k ? 'checked' : ''} required> ${esc(l[0])}</label>`).join('')}</div></div>
-        <div class="field full"><label>รายการตรวจก่อนอนุมัติ</label>${(CHK[u] || []).map(([k, l]) => `<label class="chip" style="margin:3px 4px 3px 0"><input type="checkbox" name="a_${k}" ${a[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
-        <div class="field"><label>เจ้าหน้าที่ที่ต้องใช้ (คน)</label><input class="input" type="number" min="0" max="100" name="staff_needed" value="${esc(r.staff_needed ?? 0)}"></div>
-        <div class="field"><label>เวลาเตรียม (นาที)</label><input class="input" type="number" min="0" max="600" name="prep_min" value="${esc(r.prep_min ?? '')}"></div>
-        ${u === 'room' ? `<div class="field"><label>เวลาจัดสถานที่ก่อนงาน (นาที)</label><input class="input" type="number" min="0" max="600" name="setup_min" value="${esc(b.setup_min)}"></div>
-          <div class="field"><label>เวลาเก็บหลังงาน (นาที)</label><input class="input" type="number" min="0" max="600" name="teardown_min" value="${esc(b.teardown_min)}"></div>` : ''}
-        <div class="field full"><label>ความเห็น / เงื่อนไข / ความเสี่ยง (บังคับถ้าไม่ "พร้อม")</label><textarea class="input" name="note" rows="3" maxlength="1000">${esc(r.note || '')}</textarea></div></div>`,
+    const r = reviewOf(b, u) || {};
+    const svcs = S.services.filter((s) => s.booking_id === b.id && (S.kinds[s.kind] || {}).unit === u);
+    UI.dialog({ title: `ความเห็น ${S.units[u] || u} · ${b.doc_no}`, submitLabel: 'บันทึกความเห็น',
+      body: `<div class="form-grid">${svcs.length ? `<div class="field full"><p class="muted small">ขอ: ${svcs.map((s) => esc(`${(S.kinds[s.kind] || {}).label || s.kind} × ${s.qty}${s.detail ? ' · ' + s.detail : ''}`)).join(' · ')}</p></div>` : ''}
+        <div class="field full"><label>ความพร้อม <span class="req">*</span></label><div class="chips">${['ready', 'not_ready'].map((k) => `<label class="chip"><input type="radio" name="readiness" value="${k}" ${r.readiness === k ? 'checked' : ''} required> ${esc(READY[k][0])}</label>`).join('')}</div></div>
+        <div class="field full"><label>ความเห็น / เงื่อนไข / ความเสี่ยง (บังคับถ้าไม่ "พร้อม")</label><textarea class="input" name="note" rows="3" maxlength="1000">${esc(r.note || '')}</textarea></div>
+        <div class="field full"><p class="muted small">ไม่พร้อม = ระบบส่งคำขอกลับให้ผู้จองแก้ไขพร้อมความเห็นนี้ · ทุกฝ่ายพร้อม = อนุมัติอัตโนมัติ</p></div></div>`,
       onSubmit: async (v) => {
-        const answers = Object.fromEntries((CHK[u] || []).map(([k]) => [k, v['a_' + k] === 'on']));
-        await rpc('svc_review', { p_id: b.id, p_unit: u, p: { readiness: v.readiness, staff_needed: v.staff_needed || '0', prep_min: v.prep_min || '', note: v.note, answers, setup_min: v.setup_min || '', teardown_min: v.teardown_min || '' } });
-        UI.toast('บันทึกความเห็นแล้ว', 'success'); await S.one(b.id); detail(b.id);
+        if (v.readiness === 'not_ready' && (v.note || '').trim().length < 3) throw new Error('ระบุความเห็น / เงื่อนไข / ความเสี่ยง เมื่อไม่พร้อม');
+        const st = await rpc('svc_review', { p_id: b.id, p_unit: u, p: { readiness: v.readiness, note: v.note } });
+        UI.toast(st === 'approved' ? 'บันทึกแล้ว · ทุกฝ่ายพร้อม ระบบอนุมัติอัตโนมัติ' : st === 'needs_revision' ? 'บันทึกแล้ว · ส่งกลับให้ผู้จองแก้ไข' : 'บันทึกความเห็นแล้ว', 'success');
+        await S.one(b.id); detail(b.id);
       } });
   }
 

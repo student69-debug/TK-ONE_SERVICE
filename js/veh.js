@@ -17,9 +17,10 @@
   const FUEL = { full: 'เต็มถัง', '3q': '3/4 ถัง', half: 'ครึ่งถัง', '1q': '1/4 ถัง', low: 'ใกล้หมด' };
   const WANT = ['ให้งานยานพาหนะเลือก', 'รถตู้โดยสาร', 'รถบรรทุก', 'รถกระบะ'];
   const POSITIONS = ['ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร', 'พนักงานราชการ', 'ครูอัตราจ้าง'];
-  const ACT = { submit: 'ยื่นคำขอ', edit: 'แก้ไข', edit_key: 'แก้ข้อมูลสำคัญ (ลงนามใหม่)', head_ok: 'หัวหน้ากลุ่มฯ/งาน เห็นชอบ', head_no: 'หัวหน้าส่งกลับแก้ไข',
+  const ACT = { no_car: 'งานยานพาหนะจัดรถไม่ได้', host_left: 'เที่ยวรถที่รวมไว้ออกจากคิว · รอจัดรถใหม่', submit: 'ยื่นคำขอ', edit: 'แก้ไข', edit_key: 'แก้ข้อมูลสำคัญ (ลงนามใหม่)', head_ok: 'หัวหน้ากลุ่มฯ/งาน เห็นชอบ', head_no: 'หัวหน้าส่งกลับแก้ไข',
     officer: 'งานยานพาหนะจัดรถ', deputy_ok: 'รองผู้อำนวยการเห็นควรอนุญาต', deputy_no: 'รองผู้อำนวยการไม่อนุญาต', director_ok: 'ผู้อำนวยการอนุญาต (บันทึกจากเอกสาร)',
     director_no: 'ผู้อำนวยการไม่อนุญาต (บันทึกจากเอกสาร)', revise: 'ส่งกลับแก้ไข', cancel: 'ยกเลิก', return: 'คืนรถ', return_ok: 'ตรวจรับรถคืน · ปิดงาน' };
+  V.ACT = ACT;
   const OPEN = ['pending_head', 'pending_officer', 'pending_deputy', 'pending_director', 'approved', 'returned'];
   const HOLD = ['pending_deputy', 'pending_director', 'approved', 'returned', 'done'];
   const badge = (k) => `<span class="badge ${(ST[k] || ['', 'b-neutral'])[1]}">${esc((ST[k] || [k])[0])}</span>`;
@@ -289,7 +290,27 @@
       if (!f.date2.value && f.t1.value <= f.t0.value) msgs.push('<span class="badge b-danger">เวลาไม่ถูกต้อง</span> เวลากลับต้องหลังเวลาออก');
       const n = (Number(f.staff_n.value) || 0) + (Number(f.student_n.value) || 0);
       if (n) { const fit = V.vehicles.filter((c) => c.active && c.seats >= n); msgs.push(`<span class="badge ${fit.length ? 'b-success' : 'b-warning'}">${n} คน</span> ${fit.length ? `รถที่นั่งพอ: ${esc(fit.map((c) => c.kind + ' ' + c.plate).join(', '))}` : 'เกินที่นั่งรถโรงเรียน งานยานพาหนะจะจัดจ้างรถให้'}`); }
-      f.querySelector('#vf-hint').innerHTML = msgs.length ? msgs.join('<br>') : 'เลือกวันที่และจำนวนผู้เดินทาง ระบบจะบอกความพร้อมเบื้องต้น';
+      f.querySelector('#vf-hint').innerHTML = (msgs.length ? msgs.join('<br>') : 'เลือกวันที่และจำนวนผู้เดินทาง ระบบจะบอกความพร้อมเบื้องต้น') + '<div id="vf-busy"></div>';
+      busyCheck();
+    };
+    // owner, 16 Dec 2026: tell the requester early when every school vehicle already has a trip in that time (one veh_calendar call per date range, cached)
+    const calCache = new Map(); let busyT = 0;
+    const busyCheck = () => {
+      clearTimeout(busyT);
+      busyT = setTimeout(async () => {
+        const el = f.querySelector('#vf-busy'), d0v = f.date.value, d1v = f.date2.value || f.date.value;
+        if (!el || !d0v || d1v < d0v) return;
+        const s = new Date(`${d0v}T${f.t0.value}:00+07:00`), z = new Date(`${d1v}T${f.t1.value}:00+07:00`);
+        if (!(z > s)) return;
+        const key = d0v + '|' + d1v;
+        if (!calCache.has(key)) { try { calCache.set(key, await rpc('veh_calendar', { p_from: d0v, p_to: d1v })); } catch (e) { return; } }
+        const over = (calCache.get(key) || []).filter((e) => (!x || e.id !== x.id) && !e.share_of && e.mode === 'school' && HOLD.includes(e.status) && new Date(e.starts_at) < z && new Date(e.ends_at) > s);
+        const cars = V.vehicles.filter((c) => c.active), free = cars.filter((c) => !over.some((e) => e.vehicle_id === c.id));
+        if (!f.isConnected || f.querySelector('#vf-busy') !== el) return;
+        el.innerHTML = !cars.length ? '' : free.length
+          ? `<span class="badge b-success">รถว่าง ${free.length} คัน</span> ${esc(free.map((c) => c.kind + ' ' + c.plate).join(', '))} <span class="muted small">(ยังไม่จอง ขึ้นกับงานยานพาหนะ)</span>`
+          : `<span class="badge b-warning">รถโรงเรียนมีงานครบทุกคันในช่วงนี้</span> ยื่นได้ งานยานพาหนะจะพิจารณารวมกับเที่ยวรถที่ไปทางเดียวกัน หรือจัดจ้างรถ ถ้าจัดไม่ได้จะแจ้งกลับให้เปลี่ยนวันเวลา`;
+      }, 400);
     };
     f.addEventListener('input', hint); hint();
     const payload = () => {
@@ -351,6 +372,7 @@
     if (x.status === 'pending_head' && x.head_id === me()) btns.push(b('head_ok', 'ลงนามเห็นชอบ', 'primary', 'pen-line'), b('head_no', 'ส่งกลับแก้ไข', 'amber', 'undo-2'));
     if (officer() && ['pending_officer', 'pending_deputy'].includes(x.status)) btns.push(b('officer', x.status === 'pending_officer' ? 'จัดรถ / ลงนาม' : 'เปลี่ยนการจัดรถ', x.status === 'pending_officer' ? 'primary' : 'secondary', 'car-front'));
     if (officer() && x.status === 'pending_officer') btns.push(b('revise', 'ส่งกลับแก้ไข', 'amber', 'undo-2'));
+    if (officer() && ['pending_officer', 'pending_deputy'].includes(x.status)) btns.push(b('no_car', 'จัดรถไม่ได้', 'accent', 'circle-slash'));
     if (deputyOk() && x.status === 'pending_deputy') btns.push(b('deputy_ok', 'เห็นควรอนุญาต', 'green', 'stamp'), b('deputy_no', 'ไม่อนุญาต', 'accent', 'x'), b('revise', 'ส่งกลับแก้ไข', 'amber', 'undo-2'));
     if (officer() && x.status === 'pending_director') btns.push(b('director', 'บันทึกผลผู้อำนวยการ', 'primary', 'file-signature'));
     if (x.status === 'approved' && ['school', 'shared'].includes(x.mode) && started(x) && ((mine && pickup) || x.driver_user === me() || officer())) btns.push(b('return', 'บันทึกคืนรถ', 'green', 'key-round'));
@@ -367,7 +389,7 @@
       : x.mode === 'shared' ? `ทางผ่าน ร่วมกับ ${esc(host ? host.doc_no : 'เที่ยวรถอื่น')} · ${esc(vehName(car))}<br>พนักงานขับรถ ${esc(x.driver_name || '-')}`
       : esc(MODE[x.mode] + (x.mode_detail ? ' · ' + x.mode_detail : ''))) : '';
     T().setPage(x.doc_no || 'ร่างคำขอใช้รถ', `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
-      ${x.message && ['needs_revision'].includes(x.status) ? `<div class="notice warn">${icon('message-square', 'i16')}<span><b>สิ่งที่ต้องแก้:</b> ${esc(x.message)}</span></div>` : ''}
+      ${x.message && ['needs_revision', 'pending_officer'].includes(x.status) ? `<div class="notice warn">${icon('message-square', 'i16')}<span><b>สิ่งที่ต้องแก้:</b> ${esc(x.message)}</span></div>` : ''}
       ${x.status === 'pending_director' && officer() ? `<div class="notice info">${icon('printer', 'i16')}<span>พิมพ์ใบขออนุญาตเสนอผู้อำนวยการลงนามบนเอกสาร แล้วกด "บันทึกผลผู้อำนวยการ" ระบบแจ้งผู้ขอและผู้เกี่ยวข้องทันที</span></div>` : ''}
       <div class="card"><div class="card-head"><h3>${icon('car-front')} ${esc(x.destination || 'คำขอใช้รถ')}</h3>${stBadge(x)}</div><div class="card-body">${stepHtml}<div class="rp-kv">
         ${kv('เลขที่', esc(x.doc_no || 'ร่าง (ยังไม่ยื่น)'))}${kv('วันเวลา', esc(when(x)))}
@@ -422,7 +444,8 @@
     }
     if (a === 'return') return returnDialog(x);
     if (a === 'return_ok') return UI.confirm(`ตรวจรับรถคืน และปิดงาน ${x.doc_no}?`, { title: 'ตรวจรับรถคืน', ok: 'ปิดงาน', run: () => go('return_ok', {}, 'ปิดงานแล้ว') });
-    const L = { head_no: ['ส่งกลับแก้ไข', 'สิ่งที่ต้องแก้', 'amber'], revise: ['ส่งกลับแก้ไข', 'สิ่งที่ต้องแก้', 'amber'], cancel: ['ยกเลิกคำขอ', x.requester_id === me() ? 'เหตุผล (ไม่บังคับ)' : 'เหตุผลที่ยกเลิก', 'accent'] }[a];
+    const L = { head_no: ['ส่งกลับแก้ไข', 'สิ่งที่ต้องแก้', 'amber'], revise: ['ส่งกลับแก้ไข', 'สิ่งที่ต้องแก้', 'amber'],
+      no_car: ['จัดรถไม่ได้', 'เหตุผล เช่น รถทุกคันมีงาน / ไม่มีเที่ยวรถรวมได้ (ผู้ขอได้รับแจ้ง แก้วันเวลาหรือวิธีเดินทางแล้วยื่นใหม่)', 'accent'], cancel: ['ยกเลิกคำขอ', x.requester_id === me() ? 'เหตุผล (ไม่บังคับ)' : 'เหตุผลที่ยกเลิก', 'accent'] }[a];
     if (!L) return;
     const need = a !== 'cancel' || x.requester_id !== me();
     UI.dialog({ title: `${L[0]} ${x.doc_no || ''}`, submitLabel: L[0], submitClass: L[2], cancelLabel: 'ปิด',
@@ -441,10 +464,16 @@
     const taken = (vid) => over.find((e) => e.vehicle_id === vid && !e.share_of && HOLD.includes(e.status) && e.mode === 'school');
     const earlier = over.filter((e) => ['pending_head', 'pending_officer'].includes(e.status) && e.submitted_at && x.submitted_at && e.submitted_at < x.submitted_at);
     const n = people(x);
+    // trips this request can ride with (owner, 16 Dec 2026): the trip must cover this request's whole time and have seats left;
+    // same province first, then same district, then the earliest start (the database checks time and seats again)
+    const norm = (t) => String(t || '').replace(/^(จังหวัด|จ\.|อำเภอ|อ\.|เขต)\s*/, '').trim();
     const hosts = over.filter((e) => e.mode === 'school' && !e.share_of && ['pending_deputy', 'pending_director', 'approved'].includes(e.status)).map((e) => {
       const c = veh(e.vehicle_id), used = e.people + over.filter((o) => o.share_of === e.id).reduce((t, o) => t + o.people, 0);
-      return { e, c, left: c ? c.seats - used : 0 };
-    });
+      const inside = new Date(e.starts_at) <= s && new Date(e.ends_at) >= z;
+      const prov = !!x.province && norm(e.province) === norm(x.province), dist = prov && !!x.district && norm(e.district) === norm(x.district);
+      return { e, c, left: c ? c.seats - used : 0, inside, prov, dist };
+    }).sort((a, z2) => (z2.prov - a.prov) || (z2.dist - a.dist) || (new Date(a.e.starts_at) - new Date(z2.e.starts_at)));
+    const hostOk = (h) => h.inside && h.left >= n;
     const cars = V.vehicles.filter((c) => c.active);
     const d = UI.dialog({ title: 'จัดรถ ' + x.doc_no, size: 'lg', submitLabel: 'ลงนามและส่งรองผู้อำนวยการ',
       body: `<div class="form-grid">
@@ -459,8 +488,10 @@
         <div class="field full veh-m" data-m="school" id="vo-driver" hidden><label>พนักงานขับรถ (รถไม่มีคนขับประจำ) <span class="req">*</span></label><select class="select" name="driver_user"><option value="">— เลือกบุคลากร —</option>
           ${(V.staff || []).map((p) => `<option value="${esc(p.id)}" ${x.driver_user === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
         <div class="field full veh-m" data-m="school"><label>ลักษณะการรับ-ส่ง</label><div class="chips">${Object.entries(TRIP).map(([k, l]) => `<label class="chip"><input type="radio" name="trip_mode" value="${k}" ${k === (x.trip_mode || 'send_wait') ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>
-        <div class="field full veh-m" data-m="shared"><label>รวมไปกับเที่ยวรถ (ทางผ่าน)</label>${hosts.length ? `<div class="veh-pick">${hosts.map((h) => `<label class="veh-opt${h.left < n ? ' off' : ''}"><input type="radio" name="share_of" value="${esc(h.e.id)}" ${h.left < n ? 'disabled' : ''}>
-            <span><b>${esc(h.e.destination || '')}</b><small>${esc(vehName(h.c))} · ${esc(bkkTime(h.e.starts_at))}–${esc(bkkTime(h.e.ends_at))}</small><small class="${h.left < n ? 'bad' : 'good'}">ที่นั่งเหลือ ${esc(h.left)} (ต้องการ ${esc(n)})</small></span></label>`).join('')}</div>` : '<p class="muted">ไม่มีเที่ยวรถในช่วงเวลานี้ที่รวมได้</p>'}</div>
+        <div class="field full veh-m" data-m="shared"><label>รวมไปกับเที่ยวรถ (ทางผ่าน / ไปทางเดียวกัน)</label><p class="muted small">รวมได้เมื่อเที่ยวรถครอบคลุมเวลาทั้งหมดของคำขอนี้ และที่นั่งพอ · เรียงจังหวัดเดียวกัน → อำเภอเดียวกัน → เวลาออก</p>${hosts.length ? `<div class="veh-pick">${hosts.map((h) => `<label class="veh-opt${hostOk(h) ? '' : ' off'}"><input type="radio" name="share_of" value="${esc(h.e.id)}" ${hostOk(h) ? '' : 'disabled'}>
+            <span><b>${esc(h.e.destination || '')}</b><small>${esc([h.e.district, h.e.province].filter(Boolean).join(' · '))}</small><small>${esc(vehName(h.c))} · ${esc(bkkTime(h.e.starts_at))}–${esc(bkkTime(h.e.ends_at))}</small>
+            ${h.dist ? '<small class="good">อำเภอเดียวกัน</small>' : h.prov ? '<small class="good">จังหวัดเดียวกัน</small>' : ''}
+            ${!h.inside ? '<small class="bad">เวลาไม่ครอบคลุมคำขอนี้</small>' : `<small class="${h.left < n ? 'bad' : 'good'}">ที่นั่งเหลือ ${esc(h.left)} (ต้องการ ${esc(n)})</small>`}</span></label>`).join('')}</div>` : '<p class="muted">ไม่มีเที่ยวรถในช่วงเวลานี้ที่รวมได้</p>'}</div>
         <div class="field full veh-m" data-m="hire,other"><label>รายละเอียด (จ้างเหมารถ / อื่น ๆ) <span class="req">*</span></label><input class="input" name="detail" maxlength="500" value="${esc(x.mode_detail || '')}" placeholder="เช่น จ้างเหมารถตู้ 1 คัน หรือรถบัส 40 ที่นั่ง"></div>
         ${T().signField('งานยานพาหนะ')}</div>`,
       onSubmit: async (v) => {

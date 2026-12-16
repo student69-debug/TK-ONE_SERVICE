@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261216a` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261216b` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -704,3 +704,28 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   vehicle roles through the request's read policy).
 - Site: required marks + checks in the vehicle form; calendar / upcoming show where + who; rooms show "min–max คน" (form, timeline, week, admin), the form hint
   warns under min and blocks over max; room dialog has จำนวนคนขั้นต่ำ.
+
+## Round 25b–e (16 Dec 2026, ?v=20261216b): room services + auto-approve, vehicle allocation, history page, faster start
+
+- **25b room services** (migration `20261216100000_svc_auto_approve.sql`, applied as svc_auto_approve; rolled-back test PASS): services are only
+  งานโสตทัศนูปกรณ์ (ไมโครโฟนและเครื่องเสียง, จอภาพ, เจ้าหน้าที่ถ่ายภาพ) and งานสถานที่ (จัดโต๊ะเก้าอี้ + seating-plan file); old kinds kept `active:false`
+  (an old booking still shows them as "(ยกเลิกแล้ว)"). The room unit gives no opinion any more. Opinion = พร้อม / ไม่พร้อม + note (required for ไม่พร้อม);
+  no checklist. **All opinions พร้อม → approved automatically** (decided_name 'อนุมัติอัตโนมัติ (ความเห็นครบ)', holds confirmed under the same locks / rechecks as a
+  manual approval; a booking without services is approved at once). **Any ไม่พร้อม → needs_revision** with the unit's note, holds released, requester told
+  (owner: "ส่งกลับให้ผู้จองแก้"). Approvers keep reject / override for edge cases.
+- **25c vehicle allocation** (migration `20261216110000_veh_allocation.sql`, applied as veh_allocation; rolled-back test PASS): a vehicle with a trip in the
+  slot cannot be given again (exclusion constraint, as before); a shared ride only when the rider's whole time lies inside the host trip's time and seats are left;
+  the officer's list sorts hosts by same อำเภอ → same จังหวัด → start time; new action `no_car` (officer / admin, reason) = "จัดรถให้ไม่ได้" → back to the requester;
+  when a host trip is cancelled / rejected / sent back, its riders return to "รองานยานพาหนะจัดรถ" (trigger `veh_host_left`). The form shows which vehicles are free
+  in the chosen time (one veh_calendar call per range, cached).
+- **25d ประวัติการใช้งาน** (migration `20261216120000_tk_audit.sql`, applied as tk_audit; rolled-back test PASS: teacher 42501, range > 62 days refused,
+  role save dedupe, search, anon no execute): `#/log`, sidebar ระบบ → ประวัติการใช้งาน, TK-ONE admins only. `tk_audit(from, to, service, q, offset)` (definer,
+  repair admin) merges repair log, vehicle log, svc_audit, stock moves and the new `private.tk_admin_log` (trigger `private.tk_admin_audit` on the role / room /
+  equipment / vehicle / settings / switch tables: who gave or removed which right, changed a room, turned a service off…; a role removed and given back in the same save
+  is not logged). 100 rows a page, ≤ 62 days, filters date / service / text; a document number links to its request. Not redrawn by the 60 s refresh.
+- **25e speed:** boot = two rounds of requests instead of five (profile, roles, switches, report access and the room / vehicle settings at once, then the lists and
+  notices at once); sw.js caches stamped program files (`tk-static`, cache-first, older stamp deleted, localhost skipped, no data) — a second visit downloads
+  ~0 KB of js / css / fonts. **Limits told to the owner:** the first visit still downloads everything; the database answers in ~0.1–0.3 s per round, the rest
+  is the phone's network; Supabase compute / region and GitHub Pages are not ours to speed up; the repair list still loads the 500 newest rows at start.
+- Checked: Edge syntax parse of svc / veh / repair / sw = OK; the history page layout at 375 / 768 / 1280 (nothing wider than the screen, buttons 44 px).
+  **Not tried with real accounts:** auto-approve with real unit staff, no_car, the history page with live data, the service-worker cache on a real phone.

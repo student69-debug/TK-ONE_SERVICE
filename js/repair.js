@@ -188,7 +188,7 @@
         + (window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin')) ? a('veh/admin', 'settings-2', 'ตั้งค่ารถ') : ''))
       + grp('store', 'package', 'คลังพัสดุ', Store.staff() ? a('inv', 'boxes', 'รายการพัสดุ') : '')
       + grp('rep', 'table-2', 'รายงานข้อมูล', Store.reportOk ? (hid('repair') ? '' : a('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ')) + (hid('veh') ? '' : a('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง')) + (hid('svc') ? '' : a('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา')) : '')
-      + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('sys', 'sliders-horizontal', 'จัดการระบบ') + a('roles', 'users', 'ผู้ใช้และสิทธิ์') : '');
+      + grp('sys', 'settings', 'ระบบ', Store.isAdmin() ? a('sys', 'sliders-horizontal', 'จัดการระบบ') + a('roles', 'users', 'ผู้ใช้และสิทธิ์') + a('log', 'history', 'ประวัติการใช้งาน') : '');
     // phones: floating pill bar like the reference; the full menu stays behind "เมนู"
     const bn = $('#bnav');
     if (bn) {
@@ -1208,6 +1208,60 @@
       <h2>${s.maintenance ? 'ระบบปิดปรับปรุงชั่วคราว' : `งาน${esc(TKS[k][0])} ปิดให้บริการชั่วคราว`}</h2>
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
+  /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK-ONE admins only; the database decides (tk_audit) ---- */
+  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], sys: ['ระบบ', 'settings'] };
+  const INV_ACT = { inv_in: 'รับพัสดุเข้า', inv_out: 'เบิกพัสดุ', inv_return: 'คืนพัสดุ', inv_adjust: 'ปรับยอดพัสดุ' };
+  const MORE_ACT = { admin_equipment: 'ตั้งค่าอุปกรณ์', admin_roles: 'ตั้งค่าสิทธิ์', admin_room: 'ตั้งค่าห้อง', admin_rules: 'ตั้งค่าเงื่อนไข', layout_set: 'แนบผังการจัด', gate_pass: 'ผ่านด่านตรวจ', override: 'อนุมัติแบบยกเว้น' };
+  const bkkDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
+  function logAction(x) {
+    const a = String(x.action || '');
+    if (a.startsWith('admin:')) return a.slice(6);
+    const m = x.service === 'svc' ? (window.Svc && Svc.ACT) : x.service === 'veh' ? (window.Veh && Veh.ACT) : x.service === 'inv' ? INV_ACT : ACT;
+    return (m && m[a]) || INV_ACT[a] || MORE_ACT[a] || a || '-';
+  }
+  function logHref(x) {
+    if (!x.ref) return '';
+    if (x.service === 'svc') return '#/svc/r/' + x.ref;
+    if (x.service === 'veh') return '#/veh/r/' + x.ref;
+    return '#/r/' + x.ref;   // repair, and stock moves of a job
+  }
+  async function logPage(q) {
+    const T = 'ประวัติการใช้งาน';
+    if (!Store.isAdmin()) return setPage(T, `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK-ONE', 'lock')}</div></div>`);
+    const today = bkkDay(new Date()), d30 = bkkDay(new Date(Date.now() - 30 * 864e5));
+    const ok = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+    let from = ok(q.get('from')) ? q.get('from') : d30, to = ok(q.get('to')) ? q.get('to') : today;
+    const s = LOG_SVC[q.get('s')] ? q.get('s') : '', text = (q.get('q') || '').slice(0, 100), off = Math.max(0, parseInt(q.get('o'), 10) || 0);
+    const go = (p) => { const n = new URLSearchParams({ from, to, ...(s ? { s } : {}), ...(text ? { q: text } : {}), ...p }); for (const [k, v] of [...n]) if (v === '' || v === '0') n.delete(k); location.hash = '#/log?' + n.toString(); };
+    const head = `<div class="svc-dh"><div><h2>${T}</h2><p class="muted">สิ่งที่ผู้ใช้และหัวหน้างานทำในทุกบริการ (ยื่น อนุมัติ มอบหมาย ปิดงาน ตั้งค่า สิทธิ์) · ช่วงละไม่เกิน 62 วัน</p></div></div>
+      <div class="card"><div class="card-body"><form id="lg-f" class="lg-f">
+        <label class="field"><span class="label">ตั้งแต่</span><input class="input" type="date" name="from" value="${esc(from)}" max="${esc(today)}"></label>
+        <label class="field"><span class="label">ถึง</span><input class="input" type="date" name="to" value="${esc(to)}" max="${esc(today)}"></label>
+        <label class="field"><span class="label">บริการ</span><select class="input" name="s"><option value="">ทุกบริการ</option>${Object.entries(LOG_SVC).map(([k, [l]]) => `<option value="${k}" ${k === s ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        <label class="field lg-q"><span class="label">ค้นหา</span><input class="input" name="q" maxlength="100" value="${esc(text)}" placeholder="ชื่อ เลขที่เอกสาร การทำงาน"></label>
+        <button class="btn primary" type="submit">${icon('search', 'i16')}แสดง</button></form></div></div>`;
+    setPage(T, head + '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    const bind = () => {
+      const f = $('#lg-f'); if (!f) return;
+      f.addEventListener('submit', (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(f)); from = v.from; to = v.to; go({ s: v.s, q: String(v.q || '').trim(), o: '' }); });
+      document.querySelectorAll('[data-lg-o]').forEach((b) => b.addEventListener('click', () => go({ o: b.dataset.lgO })));
+    };
+    if (to < from || (new Date(to) - new Date(from)) / 864e5 > 62) { setPage(T, head + '<div class="notice warn">ช่วงวันที่ไม่ถูกต้อง: เลือกไม่เกิน 62 วัน และวันเริ่มต้องไม่หลังวันสิ้นสุด</div>'); return bind(); }
+    const { data, error } = await Store.sb.rpc('tk_audit', { p_from: from, p_to: to, p_service: s || null, p_q: text || null, p_offset: off });
+    if (!location.hash.startsWith('#/log')) return;
+    if (error) { setPage(T, head + `<div class="notice warn">โหลดประวัติไม่สำเร็จ: ${esc(error.message)}</div>`); return bind(); }
+    const rows = (data && data.rows) || [], total = (data && data.total) || 0;
+    const pager = total > 100 ? `<div class="pager lg-pg"><span class="muted small">แสดง ${off + 1}–${Math.min(off + 100, total)} จาก ${total} รายการ</span>
+      <button class="btn secondary sm" type="button" data-lg-o="${Math.max(0, off - 100)}" ${off ? '' : 'disabled'}>‹ ก่อนหน้า</button>
+      <button class="btn secondary sm" type="button" data-lg-o="${off + 100}" ${off + 100 < total ? '' : 'disabled'}>ถัดไป ›</button></div>` : '';
+    const body = rows.length ? `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>เวลา</th><th>ผู้ทำ</th><th>บริการ</th><th>การทำงาน</th><th>รายละเอียด</th></tr></thead><tbody>
+      ${rows.map((x) => { const sv = LOG_SVC[x.service] || [x.service, 'circle']; const h = logHref(x);
+        return `<tr><td class="nowrap">${esc(fmtDate(x.at, true))}</td><td>${esc(x.who || '-')}</td><td class="nowrap">${icon(sv[1], 'i16')} ${esc(sv[0])}</td>
+          <td>${esc(logAction(x))}${x.doc_no ? `<div class="muted small">${h ? `<a href="${esc(h)}">${esc(x.doc_no)}</a>` : esc(x.doc_no)}</div>` : ''}</td><td><div class="lg-d">${esc(x.detail || '')}</div></td></tr>`; }).join('')}
+      </tbody></table></div>` : UI.empty('ไม่มีประวัติในช่วงนี้', 'history');
+    setPage(T, head + `<div class="card"><div class="card-head"><h3>${icon('history')} ${total} รายการ</h3></div><div class="card-body">${body}${pager}</div></div>`);
+    bind();
+  }
   async function sysPage() {
     if (!Store.isAdmin()) return setPage('จัดการระบบ', `<div class="card"><div class="card-body">${UI.empty('เฉพาะผู้ดูแลระบบ TK-ONE', 'lock')}</div></div>`);
     setPage('จัดการระบบ', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
@@ -1309,6 +1363,7 @@
     const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
     if (path === 'sys') return sysPage();
+    if (path === 'log') return logPage(q);
     if (path === 'new') return form(null);
     if (['mine', 'approve', 'work', 'all'].includes(path)) return listPage(path, q);
     if (path === 'roles') return rolesPage();
@@ -1438,27 +1493,36 @@
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return signInScreen();
-      const [{ data: p, error }, { data: rr }] = await Promise.all([
+      // speed (round 25e, 16 Dec 2026): two rounds of requests instead of five. Round 1 asks everything that needs only the account id at once
+      // (profile, roles, switches, report access, the room / vehicle settings); round 2 the lists. What a person may read is still decided by RLS.
+      Store.profile = { id: session.user.id };   // me() for the module settings below; replaced by the real profile
+      const okInit = (m) => (m ? m.init().then(() => true, () => false) : Promise.resolve(false));
+      const [{ data: p, error }, { data: rr }, , , svcOk, vehOk] = await Promise.all([
         sb.from('profiles').select('id,name,email,role').eq('id', session.user.id).maybeSingle(),
-        sb.from('repair_roles').select('role').eq('user_id', session.user.id)]);
+        sb.from('repair_roles').select('role').eq('user_id', session.user.id),
+        // maintenance mode: only TK-ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
+        Store.loadTk().catch(() => null),
+        // รายงานข้อมูล: TK-ONE admins and deputy directors only — the database decides (tk_report_access)
+        sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; }),
+        okInit(window.Svc), okInit(window.Veh)]);
       if (error) throw error;
-      if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)');
+      if (!p || ['pending', 'parent', 'security', 'none'].includes(p.role)) { Store.profile = null; return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)'); }
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
-      // maintenance mode: only TK-ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
-      await Store.loadTk().catch(() => null);
       if (Store.tk && Store.tk.maintenance && !Store.isAdmin()) return maintenanceScreen();
+      // a service switched off for this person: as if never loaded (its menu, pages and notices stay hidden)
+      if (window.Svc && (hid('svc') || !svcOk)) Svc.loaded = false;
+      if (window.Veh && (hid('veh') || !vehOk)) Veh.loaded = false;
       // the store list only for people with a repair role; a failure (e.g. before the inventory migration) leaves it empty
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
-        window.Svc && !hid('svc') ? Svc.init().then(() => Svc.loadList()).catch(() => { /* the module may be unavailable: the rest works */ }) : null,
-        window.Veh && !hid('veh') ? Veh.init().then(() => Veh.loadList()).catch(() => { /* same for vehicles */ }) : null,
-        // รายงานข้อมูล: TK-ONE admins and deputy directors only — the database decides (tk_report_access)
-        sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; })]);
+        window.Svc && Svc.loaded ? Svc.loadList().catch(() => { /* the module may be unavailable: the rest works */ }) : null,
+        window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
+        Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       if (ls.get('tk-nav-mini') === '1') document.querySelector('.shell').classList.add('nav-mini');
       $('#user-name').textContent = Store.profile.name;
       if (window.Push) Push.register();
-      await checkNotices();
+      await checkNotices();   // the notices are already here: this only sets the bell (no new request unless something newer arrived)
       render();
     } catch (e) { signInScreen('เชื่อมต่อฐานข้อมูลไม่ได้: ' + (e.message || e)); }
   }
@@ -1522,7 +1586,7 @@
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
     if (isHome() && window.Svc && Svc.loaded) { Svc.loadList().then(() => { if (isHome()) home(); }).catch(() => {}); return; }
     // the moves / report tabs and the รายงานข้อมูล pages read their own data: leave them alone
-    if ((tkChanged || sig() !== before) && !/tab=(moves|report)|^#\/report/.test(location.hash)) render();
+    if ((tkChanged || sig() !== before) && !/tab=(moves|report)|^#\/(report|log)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
