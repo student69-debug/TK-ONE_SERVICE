@@ -737,3 +737,5 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Changed: page title, sidebar, top bar, manifest, sw notification title, sign-in / maintenance texts, every "TK-ONE" in js / css / docs/gate-api-th.md.
 - Database (migration 20261216190000_rename_tk_one_services): admin error messages of svc_admin_room / _rules / _equipment / _roles, tk_set_status, tk_audit (definer + search_path '' + no anon checked after) and help_faq 423–428.
 - Kept: repo and URL TK-ONE_SERVICE, older notes in this file. Student Life has the old name only in code comments (unchanged).
+
+- **Logos as WebP (same day, ?v=20261216f):** img/logo-full.webp (400×317, 128 KB → 17 KB), logo.webp (256, 35 → 7 KB), school-logo.webp (240, 95 → 27 KB; repair-request print header); the three PNGs removed. Encoded with headless Edge canvas.toDataURL("image/webp", 0.9) (no converter on this PC), transparency kept. favicon / apple-touch-icon / icon-192 / icon-512 stay PNG (iOS and the PWA manifest need PNG).

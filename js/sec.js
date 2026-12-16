@@ -651,7 +651,7 @@
     if (!/^[0-9a-f]{64}$/.test(secret || '')) { secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join(''); ls.setItem('tk-dev-secret', secret); }
     const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))), (b) => b.toString(16).padStart(2, '0')).join('');
     let code = null, timer = null;
-    const show = (inner) => { gateEl.hidden = false; gateEl.classList.add('auth-mode'); document.querySelector('.shell').hidden = true; gateEl.innerHTML = `<div class="dev-pair"><img src="img/logo-full.png" alt="" class="dev-logo">${inner}</div>`; UI.refreshIcons(); };
+    const show = (inner) => { gateEl.hidden = false; gateEl.classList.add('auth-mode'); document.querySelector('.shell').hidden = true; gateEl.innerHTML = `<div class="dev-pair"><img src="img/logo-full.webp?v=20261216f" alt="" class="dev-logo">${inner}</div>`; UI.refreshIcons(); };
     const fresh = async () => {
       code = null;
       const { data, error } = await sbc.rpc('tv_pair_start', { p_hash: hash });
