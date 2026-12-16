@@ -731,3 +731,9 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   **Not tried with real accounts:** auto-approve with real unit staff, no_car, the history page with live data, the service-worker cache on a real phone.
 - **Round 25f (16 Dec 2026, ?v=20261216c):** room-booking list tables (คำขอของฉัน / รอฉันดำเนินการ / ทั้งหมดที่ฉันเห็น, every role) sort by document number,
   newest on top (EV-<พ.ศ.>-nnnn: year then number); drafts without a number come first, newest draft first (owner's screenshot). Page only.
+
+## Round 27 (16 Dec 2026, ?v=20261216e, commit 4a6faa4): name TK ONE SERVICES
+- Owner: "แก้ไขชื่อ TK-ONE SERVICE เป็น TK ONE SERVICES ในทุกที่ยกเว้น Repo".
+- Changed: page title, sidebar, top bar, manifest, sw notification title, sign-in / maintenance texts, every "TK-ONE" in js / css / docs/gate-api-th.md.
+- Database (migration 20261216190000_rename_tk_one_services): admin error messages of svc_admin_room / _rules / _equipment / _roles, tk_set_status, tk_audit (definer + search_path '' + no anon checked after) and help_faq 423–428.
+- Kept: repo and URL TK-ONE_SERVICE, older notes in this file. Student Life has the old name only in code comments (unchanged).
