@@ -36,6 +36,8 @@
   const bkkTime = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
   const thDate = (iso) => new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' });
   const when = (b) => (b.starts_at ? `${thDate(b.starts_at)} · ${bkkTime(b.starts_at)}–${bkkTime(b.ends_at)}` : '-');
+  // people a room takes: "20–40 คน" (owner, 16 Dec 2026: min–max per room; over max refused in the database, under min a note)
+  const rng = (r) => (r && r.capacity ? (r.cap_min ? `${r.cap_min}–${r.capacity} คน` : `${r.capacity} คน`) : '');
   const roomName = (b) => (b.room_id ? (S.rooms.find((r) => r.id === b.room_id) || {}).name || 'ห้อง' : b.place_text || '-');
   const unitsOf = (b) => [...new Set([b.room_id ? 'room' : null, ...S.services.filter((s) => s.booking_id === b.id).map((s) => (S.kinds[s.kind] || {}).unit)].filter(Boolean))].sort();
   const reviewOf = (b, u) => S.reviews.find((r) => r.booking_id === b.id && r.unit === u && r.check_version === b.check_version);
@@ -157,7 +159,7 @@
     const grid = `--hrs:${h1 - h0}`;
     const timeline = `<div class="svc-tl-wrap"><div class="svc-tl" style="${grid}">
         <div class="svc-tl-row svc-tl-hd"><div class="svc-tl-room"></div><div class="svc-tl-track">${hours.map((h) => `<span style="left:${((h - h0) / (h1 - h0)) * 100}%">${String(h).padStart(2, '0')}:00</span>`).join('')}</div></div>
-        ${rooms.map((r) => `<div class="svc-tl-row"><div class="svc-tl-room"><b>${esc(r.name)}</b><small>${r.capacity ? esc(r.capacity) + ' ที่นั่ง' : 'ยังไม่กำหนดความจุ'}</small></div>
+        ${rooms.map((r) => `<div class="svc-tl-row"><div class="svc-tl-room"><b>${esc(r.name)}</b><small>${r.capacity ? esc(rng(r)) : 'ยังไม่กำหนดความจุ'}</small></div>
           <div class="svc-tl-track free" data-room="${esc(r.id)}" title="กดช่องว่างเพื่อจองเวลานี้">${dayEv.filter((e) => e.room_id === r.id).map(evHtml).join('')}${nowLine}</div></div>`).join('') || `<p class="muted">ยังไม่มีห้องที่เปิดให้จอง</p>`}
       </div></div>
       <div class="svc-legend"><span><i class="lg free"></i>ว่าง (กดช่องว่างเพื่อจอง)</span><span><i class="lg ok"></i>อนุมัติแล้ว</span><span><i class="lg wait"></i>รอพิจารณา</span><span><i class="lg mine"></i>การจองของฉัน</span>${day === td ? '<span><i class="lg now"></i>เวลาปัจจุบัน</span>' : ''}</div>`;
@@ -257,7 +259,7 @@
       <div class="field"><label>กลุ่มงาน / ฝ่าย</label><select class="select" name="unit_name"><option value="">— เลือก —</option>${depts.map((d) => `<option ${b && b.unit_name === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></div>
       <div class="field"><label>เบอร์โทรติดต่อ</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${v('phone')}"></div>
       <div class="field"><label>ห้องประชุม ${R}</label><select class="select" name="room_id"><option value="">— เลือกห้อง —</option>
-        ${S.rooms.filter((r) => r.active || (b && b.room_id === r.id)).map((r) => `<option value="${esc(r.id)}" ${roomSel === r.id ? 'selected' : ''}>${esc(r.name)}${r.capacity ? ` (${esc(r.capacity)} คน)` : ''}</option>`).join('')}</select></div>
+        ${S.rooms.filter((r) => r.active || (b && b.room_id === r.id)).map((r) => `<option value="${esc(r.id)}" ${roomSel === r.id ? 'selected' : ''}>${esc(r.name)}${r.capacity ? ` (${esc(rng(r))})` : ''}</option>`).join('')}</select></div>
       <div class="field"><label>วันที่ ${R} <span class="muted small">(${esc(leadText())})</span></label><input class="input" type="date" name="date" min="${esc(minD)}" max="${esc(maxD)}" value="${esc(date0)}"></div>
       <div class="field full"><label>ช่วงเวลา ${R}</label><div class="chips">${Object.entries(PERIODS).map(([k, p]) => `<label class="chip"><input type="radio" name="period" value="${k}" ${per === k ? 'checked' : ''}> ${esc(p[0])}${p[1] ? ` <span class="muted small">${p[1]}–${p[2]}</span>` : ''}</label>`).join('')}</div></div>
       <div class="field"><label>เวลาเริ่ม – สิ้นสุด ${R} <span class="muted small">(ทีละ 30 นาที)</span></label><div class="svc-times">${sel('t0', t0)}<span>ถึง</span>${sel('t1', t1)}</div></div>
@@ -282,7 +284,10 @@
         msgs.push(`<span class="badge ${okd ? 'b-success' : 'b-danger'}">${okd ? 'วันพร้อม' : days < 0 ? 'วันที่ผ่านมาแล้ว' : 'วันไม่อยู่ในช่วงที่จองได้'}</span> ${days < 0 ? 'เลือกวันนี้หรือหลังจากนี้' : `จองล่วงหน้า ${days} วัน`}`);
       }
       if (f.t1.value <= f.t0.value) msgs.push('<span class="badge b-danger">เวลาไม่ถูกต้อง</span> เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
-      if (room && room.capacity && n) msgs.push(`<span class="badge ${n <= room.capacity ? 'b-success' : 'b-danger'}">${n <= room.capacity ? 'ความจุพอ' : 'เกินความจุ'}</span> ${esc(room.name)} ${esc(room.capacity)} คน`);
+      if (room && room.capacity && n) {
+        const over = n > room.capacity, under = !over && room.cap_min && n < room.cap_min;
+        msgs.push(`<span class="badge ${over ? 'b-danger' : under ? 'b-warning' : 'b-success'}">${over ? 'เกินที่ห้องรองรับ · ส่งไม่ได้' : under ? 'น้อยกว่าขั้นต่ำ · จองได้' : 'จำนวนคนเหมาะกับห้อง'}</span> ${esc(room.name)} รองรับ ${esc(rng(room))}`);
+      }
       if (room && !room.capacity) msgs.push('<span class="badge b-warning">รอตรวจ</span> ห้องนี้ยังไม่ได้กำหนดความจุ');
       document.querySelector('#sf-hint').innerHTML = msgs.length ? msgs.join('<br>') + '<div class="muted small">ระบบตรวจห้องซ้อน อุปกรณ์ และบุคลากรอีกครั้งหลังส่ง</div>' : 'กรอกวันที่ สถานที่ และจำนวนคน ระบบจะบอกความพร้อมเบื้องต้น';
     };
@@ -304,6 +309,8 @@
     const save = async (submit) => {
       if (!f.title.value.trim()) return UI.toast('กรอกชื่อกิจกรรม', 'error');
       if (submit && (!f.date.value || !f.attendees.value || !f.room_id.value)) return UI.toast('เลือกห้อง วันที่ และกรอกจำนวนผู้เข้าร่วมก่อนส่ง', 'error');
+      const rm = S.rooms.find((r) => r.id === f.room_id.value);
+      if (rm && rm.capacity && Number(f.attendees.value) > rm.capacity) return UI.toast(`จำนวนผู้เข้าร่วมเกินที่ห้องรองรับ (${rng(rm)}) เลือกห้องที่ใหญ่กว่า`, 'error');
       if (f.date.value && f.date.value < today()) return UI.toast('เลือกวันที่ย้อนหลังไม่ได้', 'error');
       if (f.t1.value <= f.t0.value) return UI.toast('เวลาสิ้นสุดต้องหลังเวลาเริ่ม', 'error');
       busy(true);
@@ -449,7 +456,7 @@
       ${error ? `<div class="notice warn">${esc(error.message)}</div>` : ''}
       <div class="card"><div class="card-head"><h3>${esc(days[0].toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }))} – ${esc(days[6].toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' }))}</h3></div><div class="card-body">
         <div class="tbl-wrap"><table class="tbl svc-cal" data-no-page><thead><tr><th>สถานที่</th>${days.map((d) => `<th>${esc(d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric' }))}</th>`).join('')}</tr></thead>
-        <tbody>${rooms.map((r) => `<tr><td><b>${esc(r.name)}</b>${r.capacity ? `<div class="muted small">${esc(r.capacity)} คน</div>` : ''}</td>${days.map((d) => `<td>${cell(r, d)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <tbody>${rooms.map((r) => `<tr><td><b>${esc(r.name)}</b>${r.capacity ? `<div class="muted small">${esc(rng(r))}</div>` : ''}</td>${days.map((d) => `<td>${cell(r, d)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
         <p class="muted small">น้ำเงิน = อนุมัติแล้ว · ส้ม = รอตรวจ/รออนุมัติ (จองไว้ชั่วคราว) · แสดงเฉพาะชื่อกิจกรรมและเวลา${other.length ? ` · สถานที่นอกระบบสัปดาห์นี้ ${other.length} รายการ` : ''}</p></div></div>`);
   }
 
@@ -461,7 +468,7 @@
     if (tab === 'rooms') {
       html = `<div class="card"><div class="card-head"><h3>ห้อง / สถานที่ที่จองได้</h3><button class="btn primary sm" data-room="">${icon('plus', 'i16')}เพิ่ม</button></div><div class="card-body"><div class="tbl-wrap"><table class="tbl" data-no-page>
         <thead><tr><th>ชื่อ</th><th>ความจุ</th><th>จัด/เก็บ (นาที)</th><th>เวลาเปิด</th><th>ตารางสอน</th><th>สถานะ</th><th></th></tr></thead><tbody>
-        ${S.rooms.map((r) => `<tr><td>${esc(r.name)}<div class="muted small">${esc(r.code)}</div></td><td>${r.capacity ? esc(r.capacity) : '<span class="badge b-warning">ยังไม่กำหนด</span>'}</td><td>${esc(r.setup_min)} / ${esc(r.teardown_min)}</td>
+        ${S.rooms.map((r) => `<tr><td>${esc(r.name)}<div class="muted small">${esc(r.code)}</div></td><td>${r.capacity ? esc(rng(r)) : '<span class="badge b-warning">ยังไม่กำหนด</span>'}</td><td>${esc(r.setup_min)} / ${esc(r.teardown_min)}</td>
           <td>${esc(String(r.open_from).slice(0, 5))}–${esc(String(r.open_to).slice(0, 5))}</td><td>${esc(r.tt_place || '-')}</td><td>${r.active ? '<span class="badge b-success">เปิด</span>' : '<span class="badge b-neutral">ปิด</span>'}</td>
           <td><button class="btn secondary sm" data-room="${esc(r.id)}">${icon('pencil', 'i16')}แก้ไข</button></td></tr>`).join('')}</tbody></table></div>
         <p class="muted small">"ตารางสอน" = ชื่อสถานที่ในตารางสอน (เช่น โดม) ถ้าใส่ ระบบจะตรวจชนกับคาบเรียนให้</p></div></div>`;
@@ -502,7 +509,8 @@
     UI.dialog({ title: r.id ? 'แก้ไข ' + r.name : 'เพิ่มห้อง / สถานที่', submitLabel: 'บันทึก',
       body: `<div class="form-grid"><div class="field"><label>รหัส (A-Z ตัวเลข)</label><input class="input" name="code" required pattern="[A-Za-z0-9_-]{2,20}" value="${esc(r.code || '')}"></div>
         <div class="field"><label>ชื่อ</label><input class="input" name="name" required maxlength="100" value="${esc(r.name || '')}"></div>
-        <div class="field"><label>ความจุ (คน)</label><input class="input" type="number" min="1" max="20000" name="capacity" value="${esc(r.capacity ?? '')}"></div>
+        <div class="field"><label>จำนวนคนขั้นต่ำ</label><input class="input" type="number" min="0" max="20000" name="cap_min" value="${esc(r.cap_min ?? '')}"></div>
+        <div class="field"><label>จำนวนคนสูงสุด (ความจุ)</label><input class="input" type="number" min="1" max="20000" name="capacity" value="${esc(r.capacity ?? '')}"></div>
         <div class="field"><label>อาคาร</label><input class="input" name="building" maxlength="100" value="${esc(r.building || '')}"></div>
         <div class="field"><label>เวลาจัดก่อนงาน (นาที)</label><input class="input" type="number" min="0" max="600" name="setup_min" value="${esc(r.setup_min)}"></div>
         <div class="field"><label>เวลาเก็บหลังงาน (นาที)</label><input class="input" type="number" min="0" max="600" name="teardown_min" value="${esc(r.teardown_min)}"></div>

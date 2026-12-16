@@ -164,10 +164,12 @@
     dayEv.forEach((e) => { h0 = Math.max(0, Math.min(h0, Math.floor((Math.max(new Date(e.starts_at), d0) - d0) / 36e5))); h1 = Math.min(24, Math.max(h1, Math.ceil((Math.min(new Date(e.ends_at), d1) - d0) / 36e5))); });
     const pct = (dt) => Math.max(0, Math.min(100, (((dt - d0) / 36e5 - h0) / (h1 - h0)) * 100));
     const canOpen = (e) => e.mine || officer() || V.list.some((x) => x.id === e.id);
+    // everyone sees who goes where (owner, 16 Dec 2026): place + district / province from veh_calendar (no other details)
+    const where = (e) => [e.destination, e.province && e.province !== e.destination ? (e.district ? e.district + ' ' : '') + e.province : ''].filter(Boolean).join(' · ');
     const evHtml = (e) => {
       const ok = ['approved', 'returned', 'done'].includes(e.status), cls = `${ok ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}`;
       const s = new Date(e.starts_at), z = new Date(e.ends_at), sh = dayEv.filter((o) => o.share_of === e.id).length;
-      const lbl = `${bkkTime(e.starts_at)}–${bkkTime(e.ends_at)} ${e.destination || ''}${sh ? ` (+ทางผ่าน ${sh})` : ''}`;
+      const lbl = `${bkkTime(e.starts_at)}–${bkkTime(e.ends_at)} ${where(e)}${e.requester_name ? ' · ' + e.requester_name : ''}${sh ? ` (+ทางผ่าน ${sh})` : ''}`;
       const style = `left:${pct(s)}%;width:${Math.max(1.5, pct(z) - pct(s))}%`;
       return canOpen(e) ? `<a class="svc-tl-ev ${cls}" style="${style}" href="#/veh/r/${esc(e.id)}" title="${esc(lbl)}">${esc(e.destination || '')}</a>` : `<span class="svc-tl-ev ${cls}" style="${style}" title="${esc(lbl)}">${esc(e.destination || '')}</span>`;
     };
@@ -204,7 +206,7 @@
     const up = near.filter((e) => !e.share_of && new Date(e.ends_at) > now && e.status !== 'done').slice(0, 10);
     const upHtml = up.length ? up.map((e) => `<${canOpen(e) ? `a href="#/veh/r/${esc(e.id)}"` : 'div'} class="svc-up">
         <div class="svc-up-t"><b>${esc(bkkTime(e.starts_at))}</b><small>${esc(bkkTime(e.ends_at))}</small><small>${esc(thDate(e.starts_at))}</small></div>
-        <div class="svc-up-x"><b>${esc(e.destination || '-')}</b><small>${esc(e.vehicle_id ? vehName(veh(e.vehicle_id)) : 'ยังไม่จัดรถ')} · ${esc(e.people)} คน</small></div>${stBadge(e)}</${canOpen(e) ? 'a' : 'div'}>`).join('')
+        <div class="svc-up-x"><b>${esc(where(e) || '-')}</b><small>${e.requester_name ? esc(e.requester_name) + ' · ' : ''}${esc(e.vehicle_id ? vehName(veh(e.vehicle_id)) : 'ยังไม่จัดรถ')} · ${esc(e.people)} คน</small></div>${stBadge(e)}</${canOpen(e) ? 'a' : 'div'}>`).join('')
       : UI.empty('ยังไม่มีการขอใช้รถใน 30 วันข้างหน้า', 'car');
     T().setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>คิวการใช้รถ</h2><p class="muted">รถโรงเรียนไปราชการ (${esc(thLong(td))})</p></div>
         <div class="actions"><a class="btn secondary" href="#/veh/mine">${icon('list-checks', 'i16')}คำขอของฉัน</a><a class="btn primary" href="#/veh/new">${icon('plus')}ขอใช้รถ</a></div></div>
@@ -250,9 +252,9 @@
       <div class="field"><label>ฝ่ายบริหาร / กลุ่มสาระฯ / งาน ${R}</label><select class="select" name="dept"><option value="">— เลือก —</option>${opt(depts, x ? x.dept : remembered.dept)}</select></div>
       <div class="field"><label>เบอร์โทรศัพท์ (มือถือ) ${R}</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${esc(UI.numValue('phone', x ? x.phone || '' : remembered.phone || ''))}"></div>
       <div class="field full"><label>ขออนุญาตใช้รถโรงเรียนไปที่ ${R}</label><input class="input" name="destination" maxlength="200" value="${v('destination')}" placeholder="เช่น สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาปทุมธานี"></div>
-      <div class="field"><label>ตามบันทึกข้อความ (ที่ / เรื่อง)</label><input class="input" name="memo_ref" maxlength="200" value="${x ? esc(x.memo_ref || '') : ''}"></div>
-      <div class="field"><label>เขต / อำเภอ</label><input class="input" name="district" maxlength="100" value="${x ? esc(x.district || '') : ''}"></div>
-      <div class="field"><label>จังหวัด</label><input class="input" name="province" maxlength="100" value="${x ? esc(x.province || '') : ''}"></div>
+      <div class="field"><label>ตามบันทึกข้อความ (ที่ / เรื่อง) ${R}</label><input class="input" name="memo_ref" maxlength="200" value="${x ? esc(x.memo_ref || '') : ''}"></div>
+      <div class="field"><label>เขต / อำเภอ ${R}</label><input class="input" name="district" maxlength="100" value="${x ? esc(x.district || '') : ''}"></div>
+      <div class="field"><label>จังหวัด ${R}</label><input class="input" name="province" maxlength="100" value="${x ? esc(x.province || '') : ''}"></div>
       <div class="field full"><label>เพื่อ (วัตถุประสงค์) ${R}</label><textarea class="input" name="purpose" rows="2" maxlength="1000">${x ? esc(x.purpose || '') : ''}</textarea></div>
       <div class="field full"><div class="notice">${icon('users', 'i16')}<span><b>กรอกจำนวนผู้เดินทางจริง</b> งานยานพาหนะใช้จำนวนนี้จัดที่นั่ง และรวมคันกับเที่ยวรถอื่น (ทางผ่าน)</span></div></div>
       <div class="field"><label>ครู / บุคลากร (คน) ${R}</label><input class="input" type="number" name="staff_n" min="0" max="500" value="${x ? esc(x.staff_n ?? '') : '1'}"></div>
@@ -304,7 +306,7 @@
       if (p.starts_at && p.ends_at && p.ends_at <= p.starts_at) return UI.toast('เวลากลับต้องหลังเวลาออก', 'error');
       if (memo && (memo.size > MEMO_MAX || !['application/pdf', 'image/jpeg', 'image/png'].includes(memo.type))) return UI.toast('บันทึกข้อความต้องเป็น PDF / JPG / PNG ไม่เกิน 10 MB', 'error');
       if (submit && editable) {
-        if (!p.position || !p.dept || !p.phone || !p.purpose.trim() || !f.date.value || !p.head_id || (Number(p.staff_n) + Number(p.student_n)) < 1) return UI.toast('กรอกข้อมูลที่มี * ให้ครบก่อนยื่น', 'error');
+        if (!p.position || !p.dept || !p.phone || !p.purpose.trim() || !(p.memo_ref || '').trim() || !(p.district || '').trim() || !(p.province || '').trim() || !f.date.value || !p.head_id || (Number(p.staff_n) + Number(p.student_n)) < 1) return UI.toast('กรอกข้อมูลที่มี * ให้ครบก่อนยื่น', 'error');
         if (f.date.value < minD || f.date.value > maxD) return UI.toast(`วันเดินทางต้องอยู่ระหว่าง ${thDate(minD)} – ${thDate(maxD)}`, 'error');
         if (!memo && !(x && x.memo_file)) return UI.toast('แนบบันทึกข้อความที่ผู้อำนวยการอนุมัติแล้ว', 'error');
         if (pad.empty()) return UI.toast('ลงลายมือชื่อผู้ขออนุญาตก่อนยื่น', 'error');

@@ -7,8 +7,8 @@ Written 8 Dec 2026 for the person (and their Claude Code) taking over this site.
 
 - A web form that replaces the paper "ใบคำร้องขอดำเนินการซ่อมงานอาคารสถานที่และงานสาธารณูปโภค" of
   โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม: request → on-screen signed approval → technician → result → A4 print, every step logged.
-- Live: https://student69-debug.github.io/THK-Repair/ — GitHub Pages, branch `main`, folder root, `.nojekyll`. **A push to `main` is the deploy** (≈1 minute).
-- Repo: https://github.com/student69-debug/THK-Repair (**public**: never commit student / staff data, spreadsheets, secrets, PDFs of real forms).
+- Live: https://student69-debug.github.io/TK-ONE_SERVICE/ (repo renamed from THK-Repair on 16 Dec 2026; the old /THK-Repair/ link gives 404 until a redirect repo exists) — GitHub Pages, branch `main`, folder root, `.nojekyll`. **A push to `main` is the deploy** (≈1 minute).
+- Repo: https://github.com/student69-debug/TK-ONE_SERVICE (**public**: never commit student / staff data, spreadsheets, secrets, PDFs of real forms).
 - Plain HTML / CSS / JS, no build, no npm. Files:
   - `index.html` — shell (sidebar, top bar, bell), script / css links with a `?v=` stamp.
   - `css/styles.css`, `js/ui.js` — **copied from Student Life** (design system: navy #111770, red #C70E14, Kanit / Sarabun; `UI.esc`, `UI.dialog`, `UI.confirm`, `UI.paginate`, `UI.numAttrs`, `UI.shrinkImage`…). The header comment says from which Student Life commit. Keep them in step by hand when Student Life changes them.
@@ -88,7 +88,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
 4. **Pictures and uploaded documents** go to a private bucket + Google Drive copy, never inside a table row. Printed forms are drawn from data, not stored.
 5. **The bell:** anything waiting on a person appears in the bell + a Web Push with a generic text (no names of students).
 6. **Performance:** no request per row, select only needed columns, no new timers outside the existing 60 s refresh, index every new foreign key / filter column.
-7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261210r` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
+7. **Every css / js / image link in `index.html` carries `?v=<stamp>`, all the same value; bump it on every change** (Pages caches 10 min). Current: `?v=20261216a` (manifest.webmanifest icons and `V` in sw.js still say f: bump them only when those files change; the form's logo link in `formHtml` says g).
 8. After each change: `node --check js/repair.js`, check the widths, commit with a clear message, `git push`, wait ~1 min, open the live URL, tell the owner to press **Ctrl+F5**.
    A DB change = a new migration file (`<yyyymmddhhmmss>_<name>.sql`) here and in the owner's `D:\Ai\claude\db\migrations\`, applied in Supabase.
 9. Never print personal data to the chat; never read the School Connex password sheet ("รหัส") of the advisor spreadsheet.
@@ -690,3 +690,17 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
   จัดการระบบ wording: "การให้บริการ (แสดง / ซ่อนจากเว็บ)", badges เปิดให้บริการ / ปิด · ซ่อนจากเว็บ, confirm texts say what users will see.
 - The inventory menu (คลังพัสดุ) is NOT hidden with repair (own menu). Checked headless at 375 / 768 / 1280 (user with repair off, user with rooms off, admin):
   no JS error, nothing wider than the screen.
+
+## Round 25a (16 Dec 2026, ?v=20261216a): repo renamed, required vehicle fields, room min / max people, names on the vehicle calendar
+
+- Owner renamed the GitHub repo to **TK-ONE_SERVICE** → site https://student69-debug.github.io/TK-ONE_SERVICE/ ; clone that URL for deploys.
+  Still open: redirect repo for the old /THK-Repair/ link, Supabase Redirect URL for the new path, Student Life's `#/repair` forward (`../THK-Repair/`).
+- Plan of this round: docs/specs/2026-12-16-veh-svc-log-speed-design.md + docs/superpowers/plans/2026-12-16-veh-svc-log-speed.md (tasks 2–5 still to do:
+  room services + auto-approve, vehicle allocation rules, history page, load speed).
+- **Migration `20261216090000_veh_required_svc_capmin.sql`** (applied as veh_required_svc_capmin; rolled-back test PASS): veh_action submit requires
+  ตามบันทึกข้อความ, เขต/อำเภอ, จังหวัด; svc_rooms.cap_min (check ≤ capacity): โดม 1000–4500, อินทนิลฮอล 200–500, เพชร 100–200, แก้ว 20–40;
+  svc_save refuses attendees over the maximum; under the minimum = a non-blocking check note "(จองได้)"; svc_admin_room stores cap_min;
+  veh_calendar (every staff member) now returns requester name, district, province — still no phone / purpose / passengers / files (full details only for the
+  vehicle roles through the request's read policy).
+- Site: required marks + checks in the vehicle form; calendar / upcoming show where + who; rooms show "min–max คน" (form, timeline, week, admin), the form hint
+  warns under min and blocks over max; room dialog has จำนวนคนขั้นต่ำ.
