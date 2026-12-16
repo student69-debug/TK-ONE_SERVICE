@@ -330,3 +330,100 @@ i.lg.wait{background:#fcd9a0;border:1px solid #f0b45a}i.lg.mine{background:#fff;
 .lg-d{min-width:220px;max-width:420px;overflow-wrap:anywhere;white-space:normal}
 .lg-pg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;margin-top:12px}
 @media (max-width:640px){.lg-f .lg-q,.lg-f .btn{grid-column:1/-1}.lg-f .btn{width:100%}}
+
+/* ---- งานรักษาความปลอดภัย (js/sec.js, 16 Dec 2026) ---- */
+/* emergency banner: fixed on top of every page while an incident is declared; the page moves down by its height (--sbh, set by sec.js) */
+.sec-banner{position:fixed;top:0;left:0;right:0;z-index:90;background:#B91C1C;color:#fff;padding:10px 16px 12px;box-shadow:0 4px 18px rgba(0,0,0,.25);animation:sb-pulse 2s ease-in-out infinite}
+.sec-banner.dark{background:#111827;border-bottom:4px solid #DC2626}
+.sec-banner .sb-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font:600 17px/1.3 var(--font-display)}
+.sec-banner .sb-top>svg{width:26px;height:26px;flex:none}
+.sec-banner .sb-place{font-weight:500;opacity:.95;flex:1;min-width:0;overflow-wrap:anywhere}
+.sec-banner .sb-min{margin-left:auto;width:44px;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:transparent;color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.sec-banner .sb-ins{margin:6px 0 0;font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+.sec-banner .sb-acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+.sec-banner .sb-acts .btn{background:#fff;color:#7F1D1D;border:0;min-height:44px}
+.sec-banner .sb-done{display:inline-flex;align-items:center;gap:6px;font-size:14px}
+.sec-banner.min{padding:6px 16px}.sec-banner.min .sb-acts{margin-top:4px}
+@keyframes sb-pulse{50%{box-shadow:0 4px 28px rgba(220,38,38,.65)}}
+@media (prefers-reduced-motion:reduce){.sec-banner{animation:none}}
+body.sec-alert{padding-top:var(--sbh,0px)}
+body.sec-alert .topbar{top:var(--sbh,0px)}
+body.sec-alert .sidebar{top:var(--sbh,0px);height:calc(100vh - var(--sbh,0px))}
+@media print{.sec-banner{display:none}body.sec-alert{padding-top:0}}
+
+/* big red SOS button + notices that are links */
+.sos-big{display:flex;align-items:center;gap:14px;padding:16px 18px;margin-bottom:16px;border-radius:16px;background:linear-gradient(135deg,#B91C1C,#EF4444);color:#fff;text-decoration:none;box-shadow:0 6px 18px rgba(185,28,28,.25)}
+.sos-big>svg{width:34px;height:34px;flex:none}
+.sos-big b{display:block;font:600 19px/1.3 var(--font-display)}.sos-big small{opacity:.92}
+a.notice{text-decoration:none;display:flex;gap:8px;align-items:center}
+.hm-app.a9{--tc:#DC2626}
+
+/* online pass while a gate is closed: a moving stripe so a screenshot looks different from the live page */
+.pass-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.pass-card{position:relative;overflow:hidden;border-radius:16px;border:2px solid #0F4C57;padding:14px;text-align:center;background:#fff}
+.pass-run{position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(90deg,#0F4C57 0 20px,#F59E0B 20px 40px);background-size:80px 6px;animation:pass-run 1.2s linear infinite}
+@keyframes pass-run{to{background-position:80px 0}}
+.pass-head{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 8px;font-family:var(--font-display)}
+.pass-head span{color:var(--ink-600,#666);font-size:13px}
+.pass-qr{width:200px;max-width:100%;margin:0 auto}.pass-qr svg{width:100%;height:auto;display:block}
+.pass-plate{font:700 28px/1.2 var(--font-display);margin-top:6px;letter-spacing:.5px}
+.pass-name{margin-top:4px;font-weight:600;overflow-wrap:anywhere}
+
+/* move request page */
+.move-card{display:flex;gap:16px;align-items:flex-start}.move-card>svg{width:40px;height:40px;flex:none;color:#0F4C57}
+.move-card h2{margin:0;font-size:26px}.move-card>div{min-width:0;overflow-wrap:anywhere}
+
+/* guard tablet */
+.gate-row{display:flex;gap:10px;flex-wrap:wrap}
+.gate-row select{flex:0 1 200px;min-width:140px}
+.gate-in{flex:1 1 220px;min-width:0;font-size:22px !important;height:54px !important;letter-spacing:.5px}
+.gate-row .btn{height:54px}
+.gate-res{display:flex;gap:16px;align-items:flex-start;padding:16px;margin-bottom:14px;border-radius:16px;border:3px solid;background:#fff}
+.gate-res.ok{border-color:#16A34A;background:#F0FDF4}.gate-res.no{border-color:#DC2626;background:#FEF2F2}.gate-res.wait{border-color:#D97706;background:#FFFBEB}
+.gate-res .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.gr-pic{width:120px;height:90px;flex:none;border-radius:10px;overflow:hidden;background:var(--ink-100,#eef0f4);display:flex;align-items:center;justify-content:center}
+.gr-pic img{width:100%;height:100%;object-fit:cover}.gr-pic svg{width:40px;height:40px}
+.gr-big{font:700 26px/1.25 var(--font-display);display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gr-big small{font-size:16px;font-weight:500}
+.gate-log{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.gate-log .btn{min-height:48px}
+@media (max-width:640px){.gate-res{flex-direction:column}.gr-pic{width:100%;height:150px}}
+
+/* report an emergency */
+.sos-warn{background:#FEF2F2;color:#7F1D1D;border-radius:10px;padding:10px 12px;margin:0 0 14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sos-warn a{font-weight:700;color:#B91C1C}
+.sos-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.sos-k{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:14px;border:2px solid var(--ink-200,#e5e7eb);cursor:pointer;text-align:center;font:600 15px/1.3 var(--font-display)}
+.sos-k input{position:absolute;opacity:0;pointer-events:none}.sos-k svg{width:32px;height:32px}
+.sos-k.fire svg{color:#EA580C}.sos-k.intruder svg{color:#111827}.sos-k.other svg{color:#B91C1C}
+.sos-k:has(input:checked){border-color:#DC2626;background:#FEF2F2}
+.sos-k:has(input:focus-visible){outline:3px solid #93C5FD}
+.sos-send{min-height:52px;font-size:17px;width:100%}
+@media (max-width:480px){.sos-kinds{grid-template-columns:minmax(0,1fr)}.sos-k{flex-direction:row;justify-content:flex-start;padding:12px}}
+
+/* incident page */
+.inc-head{display:flex;gap:14px;align-items:flex-start;padding:16px 18px;border-radius:16px;margin-bottom:14px;background:#fff;border:2px solid var(--ink-200,#e5e7eb)}
+.inc-head>svg{width:38px;height:38px;flex:none}
+.inc-head h2{margin:0}.inc-head p{margin:2px 0}.inc-head .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.inc-head.live{background:#B91C1C;border-color:#B91C1C;color:#fff}.inc-head.live.intruder{background:#111827;border-color:#DC2626}
+.ck-btns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.ck-b{min-height:64px;border-radius:14px;border:0;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font:600 16px/1.3 var(--font-display);cursor:pointer;padding:8px;text-align:center}
+.ck-b.safe{background:#16A34A}.ck-b.evacuated{background:#2563EB}.ck-b.help{background:#DC2626}.ck-b:disabled{opacity:.6}
+@media (max-width:560px){.ck-btns{grid-template-columns:minmax(0,1fr)}}
+tr.row-help td{background:#FEF2F2}
+.miss-grid{display:flex;flex-wrap:wrap;gap:8px}
+.miss{display:inline-flex;flex-direction:column;padding:6px 10px;border-radius:10px;background:#FFF7ED;border:1px solid #FED7AA;font-weight:600}.miss small{font-weight:400;color:var(--ink-600,#666)}
+
+/* guard tablet pairing (signed out) */
+.dev-pair{max-width:520px;margin:8vh auto;padding:28px;text-align:center;background:#fff;border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.dev-logo{width:160px;max-width:60%;height:auto;margin-bottom:10px}
+.dev-code{font:700 56px/1.1 var(--font-display);letter-spacing:6px;margin:18px 0;color:#0F4C57}
+@media (max-width:420px){.dev-code{font-size:40px;letter-spacing:3px}}
+
+/* incident report (A4) */
+.sec-rp h1{font-size:20pt;text-align:center;margin:0}.sec-rp .c{text-align:center}
+.sec-rp h2{font-size:17pt;margin:10px 0 4px}
+.sec-rp table{width:100%;border-collapse:collapse;margin-top:6px}
+.sec-rp th,.sec-rp td{border:1px solid #000;padding:2px 6px;text-align:left;vertical-align:top}
+.sec-rp table.kv th{width:28%}
+.sec-rp .signs{display:flex;justify-content:space-around;gap:20px;margin-top:40px;text-align:center}
+.dev-steps{overflow-wrap:anywhere;padding-left:20px}
+@media (max-width:640px){.gr-pic:not(:has(img)){height:64px}}
