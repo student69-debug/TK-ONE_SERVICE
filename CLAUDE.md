@@ -739,3 +739,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Kept: repo and URL TK-ONE_SERVICE, older notes in this file. Student Life has the old name only in code comments (unchanged).
 
 - **Logos as WebP (same day, ?v=20261216f):** img/logo-full.webp (400×317, 128 KB → 17 KB), logo.webp (256, 35 → 7 KB), school-logo.webp (240, 95 → 27 KB; repair-request print header); the three PNGs removed. Encoded with headless Edge canvas.toDataURL("image/webp", 0.9) (no converter on this PC), transparency kept. favicon / apple-touch-icon / icon-192 / icon-512 stay PNG (iOS and the PWA manifest need PNG).
+
+## Round 28 (17 Dec 2026, ?v=20261217a): student-teacher accounts refused
+- Owner (via the TK HR session): "บัญชีน้องฝึกสอน เข้า TK-repair THK academic TK student life ไม่ได้" = Student Life role `intern` (นักศึกษาฝึกประสบการณ์, made 16 Dec 2026 for TK HR) must not use this site.
+- repair.js boot: role intern → sign-in screen with "บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR …" (before the pending / parent check). The database already refuses them: intern is not `is_staff`, and every repair / svc / veh helper that lists 'pending' also lists 'intern' (TK HR migration hr_intern_role).

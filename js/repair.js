@@ -1531,6 +1531,7 @@
       if (window.Sec && !secOk) Sec.loaded = false;
       // role security = a paired guard tablet (sec_roles guard) → security pages only; the Student Life gate TV account stays out
       const guardDev = !!(p && p.role === 'security' && window.Sec && Sec.loaded && Sec.myRoles.includes('guard'));
+      if (p && p.role === 'intern') { Store.profile = null; return signInScreen('บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR (student69-debug.github.io/TK-HR)'); }
       if (!p || ['pending', 'parent', 'none'].includes(p.role) || (p.role === 'security' && !guardDev)) { Store.profile = null; return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)'); }
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
