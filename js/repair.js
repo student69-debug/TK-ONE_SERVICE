@@ -185,7 +185,9 @@
       + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน') + a('sec/incidents', 'history', 'เหตุและการซ้อม')
       + (S.canHead() ? a('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย') : ''))) : '';
     if (S && S.isGuardDevice()) { $('#nav').innerHTML = secG; const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ป้อมยาม</span></a><a href="#/sec/move">${icon('car')}<span>ย้ายรถ</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`; return; }
-    $('#nav').innerHTML = ''
+    // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
+    const hubTop = `<a class="nav-hub" href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>` + a('', 'layout-grid', 'หน้าแรก');
+    $('#nav').innerHTML = hubTop
       + grp('repair', 'wrench', 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), a('board', 'layout-dashboard', 'ภาพรวมงานซ่อม') + a('new', 'square-pen', 'แจ้งซ่อม') + a('mine', 'list', 'คำร้องของฉัน')
         + (Store.staff() ? `${Store.has('approver') ? a('approve', 'stamp', 'รออนุมัติ') : ''}${Store.has('technician') ? a('work', 'hammer', 'งานของช่าง') : ''}${a('all', 'folder-open', 'ทุกรายการ')}` : ''))
       + grp('svc', 'calendar-check', 'จองห้องประชุม' + offL('svc'), a('svc', 'layout-dashboard', 'ภาพรวมห้องประชุม') + a('svc/new', 'calendar-plus', 'จองห้องประชุม') + a('svc/mine', 'list-checks', 'คำขอของฉัน')
@@ -203,7 +205,7 @@
     if (bn) {
       const on = (re) => (re.test(route) ? ' class="on" aria-current="page"' : '');
       // like the owner's phone picture (11 Dec 2026): หน้าแรก · ค้นหา · big round เมนู · แจ้งเตือน · ฉัน; the services sit in "แอปของฉัน" on the home page
-      bn.innerHTML = `<a href="#/"${on(/^(\?|$)/)}>${icon('house')}<span>หน้าแรก</span></a><a href="#/search"${on(/^search/)}>${icon('search')}<span>ค้นหา</span></a>`
+      bn.innerHTML = `<a href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('house')}<span>หน้าแรก</span></a><a href="#/search"${on(/^search/)}>${icon('search')}<span>ค้นหา</span></a>`
         + `<button type="button" class="bn-menu" data-action="toggle-nav" aria-label="เมนู">${icon('layout-grid')}<span>เมนู</span></button>`
         + `<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><a href="#/me"${on(/^me/)}>${icon('user-round')}<span>ฉัน</span></a>`;
     }

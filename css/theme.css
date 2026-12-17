@@ -337,3 +337,5 @@ a.svc-st:hover{color:var(--sc);box-shadow:0 10px 22px rgba(11,58,66,.12)}
   .bn-n:empty{display:none}
   .content{padding-bottom:110px}
 }
+/* TK Life back link (owner, 17 Dec 2026): first sidebar item, a light tint apart from the other items */
+.nav a.nav-hub{background:var(--navy-50);color:var(--navy-800);margin-bottom:6px}.nav a.nav-hub svg{color:var(--navy-700)}
