@@ -740,12 +740,11 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 
 - **Logos as WebP (same day, ?v=20261216f):** img/logo-full.webp (400×317, 128 KB → 17 KB), logo.webp (256, 35 → 7 KB), school-logo.webp (240, 95 → 27 KB; repair-request print header); the three PNGs removed. Encoded with headless Edge canvas.toDataURL("image/webp", 0.9) (no converter on this PC), transparency kept. favicon / apple-touch-icon / icon-192 / icon-512 stay PNG (iOS and the PWA manifest need PNG).
 
-<<<<<<< HEAD
 ## Round 28 (17 Dec 2026, ?v=20261217a): student-teacher accounts refused
 - Owner (via the TK HR session): "บัญชีน้องฝึกสอน เข้า TK-repair THK academic TK student life ไม่ได้" = Student Life role `intern` (นักศึกษาฝึกประสบการณ์, made 16 Dec 2026 for TK HR) must not use this site.
 - repair.js boot: role intern → sign-in screen with "บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR …" (before the pending / parent check). The database already refuses them: intern is not `is_staff`, and every repair / svc / veh helper that lists 'pending' also lists 'intern' (TK HR migration hr_intern_role).
-=======
-## Round 28 (17 Dec 2026): old /THK-Repair/ address forwards here
+
+## Round 29 (17 Dec 2026): old /THK-Repair/ address forwards here
 - Owner: "สร้าง repo THK-Repair ส่งต่อลิงก์เก่าเลย". New PUBLIC repo student69-debug/THK-Repair (created through the GitHub API with the git credential stored on this PC; `gh` is not installed), Pages main / root, commit 6dd9947. Files: index.html + 404.html (same page) = `location.replace("/TK-ONE_SERVICE" + rest of path + search + hash)`, so `#/…` routes, `#access_token…` sign-in / recovery links and ?query survive; noscript meta refresh; small Thai card with a 44 px link while it moves; sw.js = unregisters an old installed THK-Repair worker and clears its caches; README; .nojekyll. Nothing else may go in that repo.
 - **Creating a repo with the old name ends GitHub's rename redirect for git URLs:** any clone whose remote is …/THK-Repair.git now pushes to the forward-only repo. Fixed for f:/thk one service/claude/THK-Repair (remote set to TK-ONE_SERVICE.git); check `git remote -v` in any other old clone.
 - TK Life (owner, 17 Dec 2026): its บริหารทั่วไป tile now links ../TK-ONE_SERVICE/ with img/logo.webp (TK-Life commit fc16f93). Student Life main.js still forwards #/repair to ../THK-Repair/ (owner said not to change it) = two hops, works.
