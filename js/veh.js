@@ -111,6 +111,8 @@
   const ready = async () => { if (!V.loaded) await V.init(); if (!V.at || Date.now() - V.at > 5000) await V.loadList(); };
 
   /* ---- routes ---- */
+  // for the combined "คำขอของฉัน" page (repair.js myAllPage, 17 Dec 2026)
+  V.badgeOf = stBadge; V.whenOf = when;
   V.route = async (sub, q) => {
     if (!V.loaded) T().setPage('ขอใช้รถโรงเรียน', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
     try { await ready(); } catch (e) { return T().setPage('ขอใช้รถโรงเรียน', `<div class="notice warn">${esc('โหลดข้อมูลไม่สำเร็จ: ' + (e.message || e))}</div>`); }

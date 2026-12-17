@@ -1347,6 +1347,31 @@
     draw(); inp.focus();
   }
   /* ฉัน: own account, roles, notifications, sign out */
+  /* ---- คำขอของฉัน, every service in one list (owner, 17 Dec 2026: TK Life's บริหารทั่วไป icon "คำขอของฉัน" opens one page for
+     repair + meeting rooms + cars). Data already loaded (Store.list, Svc.list, Veh.list = own rows by RLS + recent window); a hidden service is left out. ---- */
+  function myAllPage(q) {
+    const s = q.get('s') || '', thD = (iso) => (iso ? new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' }) : '');
+    const rows = [];
+    if (!hid('repair')) Store.list.filter((x) => x.requester_id === me()).forEach((x) => rows.push({ k: 'repair', href: '#/r/' + x.id, ic: 'wrench', mod: 'แจ้งซ่อม',
+      text: `${x.doc_no || 'ร่าง'} · ${x.item || ''}`, sub: 'แจ้งเมื่อ ' + thD(x.created_at), at: x.created_at, badge: badge(x.status) }));
+    if (window.Svc && Svc.loaded && !hid('svc')) Svc.list.filter((b) => b.requester_id === me()).forEach((b) => rows.push({ k: 'svc', href: '#/svc/r/' + b.id, ic: 'calendar-check', mod: 'ห้องประชุม',
+      text: `${b.doc_no || 'ร่าง'} · ${b.title || ''}`, sub: 'ใช้ห้อง ' + Svc.whenOf(b), at: b.created_at, badge: Svc.badgeOf(b) }));
+    if (window.Veh && Veh.loaded && !hid('veh')) Veh.list.filter((x) => x.requester_id === me()).forEach((x) => rows.push({ k: 'veh', href: '#/veh/r/' + x.id, ic: 'car-front', mod: 'ขอใช้รถ',
+      text: `${x.doc_no || 'ร่าง'} · ${x.destination || ''}`, sub: 'ใช้รถ ' + Veh.whenOf(x), at: x.created_at, badge: Veh.badgeOf(x) }));
+    rows.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+    const KS = [['', 'ทั้งหมด'], ['repair', 'แจ้งซ่อม'], ['svc', 'ห้องประชุม'], ['veh', 'ขอใช้รถ']].filter(([k]) => !k || !hid(k));
+    const shown = rows.filter((r) => !s || r.k === s), MAX = 100;
+    const newBtn = [['repair', '#/new', 'square-pen', 'แจ้งซ่อม', 'primary'], ['svc', '#/svc/new', 'calendar-plus', 'จองห้องประชุม', 'blue'], ['veh', '#/veh/new', 'car-front', 'ขอใช้รถ', 'green']]
+      .filter(([k]) => !hid(k)).map(([, h, ic, l, c]) => `<a class="btn ${c}" href="${h}">${icon(ic)}${l}</a>`).join('');
+    setPage('คำขอของฉัน', `<div class="page-head acts-only"><div class="actions">${newBtn}</div></div>
+      <div class="tabs">${KS.map(([k, l]) => { const n = rows.filter((r) => !k || r.k === k).length; return `<button type="button" class="tab ${s === k ? 'active' : ''}" data-href="#/my${k ? '?s=' + k : ''}">${esc(l)} (${n})</button>`; }).join('')}</div>
+      <div class="card"><div class="card-body">${shown.length ? shown.slice(0, MAX).map((r) => `<a class="hm-row" href="${esc(r.href)}"><span class="hm-mod">${icon(r.ic, 'i16')}${esc(r.mod)}</span>
+        <span class="grow">${esc(r.text)}<small>${esc(r.sub)}</small></span>${r.badge}</a>`).join('')
+        + (shown.length > MAX ? `<p class="muted small">แสดง ${MAX} รายการล่าสุดจาก ${shown.length}</p>` : '')
+        : UI.empty('ยังไม่มีคำขอ · กดปุ่มด้านบนเพื่อเริ่ม', 'inbox')}
+        <p class="muted small">คำขอห้องประชุมและรถแสดงเฉพาะช่วงล่าสุดและที่ยังไม่ปิดงาน ดูย้อนหลังได้ในหน้าของแต่ละบริการ</p></div></div>`);
+  }
+
   function mePage() {
     const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', admin: 'ผู้ดูแลระบบ TK ONE' };
     const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
@@ -1360,7 +1385,7 @@
       <div class="card"><div class="card-head"><h3>${icon('shield-check')} บทบาทในระบบ</h3></div><div class="card-body">
         ${roles.length ? `<div class="chips">${roles.map((r) => `<span class="badge b-info">${esc(r)}</span>`).join(' ')}</div>` : '<p class="muted">ผู้ใช้ทั่วไป · แจ้งซ่อม จองห้อง ขอใช้รถได้</p>'}</div></div>
       ${window.Push ? Push.slot() : ''}
-      <div class="card"><div class="card-body me-acts"><a class="btn secondary" href="../Student-Affairs---Thk/">${icon('external-link')}ไปที่ Student Life</a>
+      <div class="card"><div class="card-body me-acts"><a class="btn primary" href="#/my">${icon('list-checks')}คำขอของฉัน (ทุกบริการ)</a><a class="btn secondary" href="../Student-Affairs---Thk/">${icon('external-link')}ไปที่ Student Life</a>
         <button type="button" class="btn accent" data-action="logout">${icon('log-out')}ออกจากระบบ</button></div></div>`);
     if (window.Push) Push.fillAll($('#content'));
   }
@@ -1390,6 +1415,7 @@
     if (path === 'board') return board();
     if (path === 'search') return searchPage(q);
     if (path === 'me') return mePage();
+    if (path === 'my') return myAllPage(q);
     if (path === 'report' && window.Rep) return Rep.page(q);
     // ขอใช้รถโรงเรียน (js/veh.js)
     if ((path === 'veh' || path.startsWith('veh/')) && window.Veh) return Veh.route(path.slice(4), q);

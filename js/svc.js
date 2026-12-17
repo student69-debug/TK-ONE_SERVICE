@@ -82,6 +82,8 @@
   const ready = async () => { if (!S.loaded) await S.init(); if (!fresh()) await S.loadList(); };
 
   /* ---- pages ---- */
+  // for the combined "คำขอของฉัน" page (repair.js myAllPage, 17 Dec 2026)
+  S.badgeOf = (b) => badge(ST, b.status); S.whenOf = when;
   S.route = async (sub, q) => {
     const setPage = T().setPage;
     if (!fresh()) setPage('จองห้องประชุม', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');

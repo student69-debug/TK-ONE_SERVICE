@@ -1,0 +1,8 @@
+[
+  { "label": "แจ้งซ่อม", "icon": "wrench", "route": "new", "words": "ซ่อม ไฟฟ้า แอร์ ประปา อาคาร สถานที่" },
+  { "label": "จองห้องประชุม", "icon": "calendar-plus", "route": "svc/new", "words": "จองห้อง ห้องประชุม ประชุม" },
+  { "label": "ภาพรวมห้องประชุม", "icon": "calendar-check", "route": "svc", "words": "ห้องว่าง ห้องประชุม ตารางห้อง" },
+  { "label": "ขอใช้รถ", "icon": "car-front", "route": "veh/new", "words": "รถโรงเรียน รถตู้ ยานพาหนะ ไปราชการ" },
+  { "label": "คิวการใช้รถ", "icon": "car", "route": "veh", "words": "รถว่าง ตารางรถ ยานพาหนะ" },
+  { "label": "คำขอของฉัน", "icon": "list-checks", "route": "my", "words": "คำร้อง สถานะ แจ้งซ่อม ห้องประชุม รถ ติดตาม" }
+]
