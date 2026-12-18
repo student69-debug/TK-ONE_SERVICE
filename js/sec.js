@@ -103,7 +103,9 @@
       const { data: { session } } = await sb().auth.getSession();
       if (session && sb().realtime && sb().realtime.setAuth) sb().realtime.setAuth(session.access_token);
       // exception to the "no realtime" rule (design 4.5): an emergency must reach every open page at once
-      channel = sb().channel('sec-live').on('postgres_changes', { event: '*', schema: 'public', table: 'sec_incidents' }, () => {
+      // perf (18 Dec 2026): private Broadcast topic 'sec-alert' (a DB trigger sends a ping per incident change) instead of
+      // postgres_changes, which made the database read every change for every open page
+      channel = sb().channel('sec-alert', { config: { private: true } }).on('broadcast', { event: 'change' }, () => {
         S.checkActive().then(() => { if (/^#\/sec/.test(location.hash) && !document.querySelector('#dialog-root').innerHTML) T().render(); });
         S.loadList().catch(() => {});
       }).subscribe();
