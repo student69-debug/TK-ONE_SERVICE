@@ -768,3 +768,9 @@ Owner: "ส่วน modal ของการลงทะเบียนรถ �
 - Migration db/migrations/20261218090000_sec_vehicle_owner_name.sql (applied 18 Dec 2026; patches sec_vehicle_save in place with checked replace()): p.owner_name 2–100 chars, missing (old open pages) = private.sec_actor() as before; on edit, empty keeps the old name. Function still definer + search_path '' + no anon. Rolled-back test as a teacher: insert / update keep the given name, 1 letter refused, no name = account name.
 - owner_name is free text (the owner may be a family member); the account that registered stays in owner_user / by_user.
 - ?v=20261218a. Checked: syntax (Edge), dialog at 375 (frame) / 768 / 1280 with the real CSS: nothing wider than the screen, owner field 44 px.
+
+## Round 33 — performance phase 2 (owner, 18 Dec 2026: "ทำทั้งหมดเลย" on the shared-database audit)
+- js/sec.js `S.startAlert`: the emergency banner listens on the **private Broadcast topic `sec-alert`** (`sb().channel('sec-alert', { config: { private: true } }).on('broadcast', { event: 'change' }, …)`) instead of `postgres_changes` on sec_incidents. A DB trigger `zz_rt_ping` on sec_incidents sends the ping (`private.rt_ping`, migration perf_phase2 in the Student Life db/migrations); realtime.messages policy "staff receive app pings" lets only staff read `sec-alert` / `dc:%`. The 60 s refresh of sec_active stays as the fallback. Commit 2e61275, ?v=20261218b.
+- The supabase_realtime publication is now EMPTY (discipline_checks, sec_checkins, sec_incidents removed). **A new live feature = Broadcast from a trigger + a topic added to that policy, never postgres_changes.**
+- **Never raise errcode 40001** (PostgREST retries it forever; 15–17 Dec 2026 it held the CPU at 100% for two days): use PT409. Check after every migration: db/tests/no_retry_errcode.sql (expects 0 rows).
+- Not tried with a real emergency on two devices; syntax checked in headless Edge.
