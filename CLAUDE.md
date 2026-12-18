@@ -761,3 +761,10 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Bottom bar (phones / tablets): "หน้าแรก" now always links ../TK-Life/ (same icon / text, title set). The top-bar house button and the brand still go to #/.
 - The guard tablet keeps its own nav (no TK Life link: it is a shared gate device).
 - Checked: syntax (Edge), sidebar + bottom bar with the real CSS at 375 / 768 / 1280 (page not wider, bottom หน้าแรก 48 px, back link 44 px). This site has no test suite and no "มีอะไรใหม่" page.
+
+## Round 32 — car owner's name in the car registration dialog (owner, 18 Dec 2026)
+Owner: "ส่วน modal ของการลงทะเบียนรถ อยากให้มีชื่อของเจ้าของรถด้วยเพื่อติดตามได้ง่ายขึ้น".
+- js/sec.js carForm: required field "ชื่อเจ้าของรถ" (name owner_name, 2–100 chars), prefilled with the signed-in person's name (Store.profile.name) for a new car, the stored owner_name when editing; saveCar sends owner_name. รถของฉัน table shows "เจ้าของ: …" under the plate. รถทั้งหมด already showed owner_name.
+- Migration db/migrations/20261218090000_sec_vehicle_owner_name.sql (applied 18 Dec 2026; patches sec_vehicle_save in place with checked replace()): p.owner_name 2–100 chars, missing (old open pages) = private.sec_actor() as before; on edit, empty keeps the old name. Function still definer + search_path '' + no anon. Rolled-back test as a teacher: insert / update keep the given name, 1 letter refused, no name = account name.
+- owner_name is free text (the owner may be a family member); the account that registered stays in owner_user / by_user.
+- ?v=20261218a. Checked: syntax (Edge), dialog at 375 (frame) / 768 / 1280 with the real CSS: nothing wider than the screen, owner field 44 px.

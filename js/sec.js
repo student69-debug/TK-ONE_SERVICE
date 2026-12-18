@@ -187,7 +187,7 @@
             <div class="pass-qr" data-qr="${esc(p.pass_code)}"></div><div class="pass-plate">${esc(p.plate_text)}</div><div class="muted">${esc(p.province)}${p.sticker_no ? ` · สติกเกอร์ ${esc(KIND[p.kind])} เลขที่ ${esc(p.sticker_no)}` : ''}</div>
             <div class="pass-name">${esc(p.owner_name || '')}${p.dept ? ` · ${esc(p.dept)}` : ''}</div></div>`).join('')}</div></div></div>` : '')
       + `<div class="card"><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ประเภท</th><th>สติกเกอร์</th><th>สถานะ</th><th></th></tr></thead><tbody>
-          ${L.map((x) => `<tr><td><b>${esc(x.plate_text)}</b><div class="muted small">${esc(x.province)}</div></td><td>${esc(KIND[x.kind])}</td><td>${esc(x.sticker_no || '-')}</td>
+          ${L.map((x) => `<tr><td><b>${esc(x.plate_text)}</b><div class="muted small">${esc(x.province)}</div>${x.owner_name ? `<div class="muted small">เจ้าของ: ${esc(x.owner_name)}</div>` : ''}</td><td>${esc(KIND[x.kind])}</td><td>${esc(x.sticker_no || '-')}</td>
             <td>${x.owner_user === me() ? badge(VST, x.status) : '<span class="badge b-warning">รอยืนยันเจ้าของ</span>'}${x.decide_note && x.owner_user === me() ? `<div class="muted small">${esc(x.decide_note)}</div>` : ''}</td>
             <td><div class="row-acts">${x.owner_user === me() && x.status === 'pending' ? `<button type="button" class="btn secondary sm" data-sv="edit" data-id="${esc(x.id)}">${icon('pencil', 'i16')}แก้ไข</button>` : ''}
               ${x.owner_user === me() && ['pending', 'active'].includes(x.status) ? `<button type="button" class="btn ghost sm" data-sv="drop" data-id="${esc(x.id)}">${icon('x', 'i16')}เลิกใช้</button>` : ''}</div></td></tr>`).join('')}
@@ -212,12 +212,13 @@
     return `<div class="form-grid"><div class="field"><label>ประเภทรถ <span class="req">*</span></label><div class="chips">${Object.entries(KIND).map(([k, l]) => `<label class="chip"><input type="radio" name="kind" value="${k}" required ${(x ? x.kind : 'car') === k ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div></div>
       <div class="field"><label>ทะเบียนรถ <span class="req">*</span></label><input class="input" name="plate" required maxlength="20" value="${esc(x ? x.plate_text : '')}" placeholder="1กข 1234">${plateHint}</div>
       <div class="field"><label>จังหวัด <span class="req">*</span></label>${provSel('province', x ? x.province : 'ปทุมธานี', true)}</div>
+      <div class="field"><label>ชื่อเจ้าของรถ <span class="req">*</span></label><input class="input" name="owner_name" required minlength="2" maxlength="100" autocomplete="name" value="${esc(x ? x.owner_name || '' : ((window.Store && Store.profile && Store.profile.name) || ''))}" placeholder="ชื่อ - นามสกุล"><div class="muted small">ใส่ชื่อเจ้าของจริง ถ้ารถเป็นของคนในครอบครัว</div></div>
       <div class="field"><label>ฝ่าย / กลุ่มสาระ</label><input class="input" name="dept" maxlength="100" value="${esc(x ? x.dept || '' : '')}"></div>
       <div class="field full"><label>หมายเหตุ (สี / ยี่ห้อ)</label><input class="input" name="note" maxlength="300" value="${esc(x ? x.note || '' : '')}"></div></div>`;
   }
   const saveCar = async (v, x) => {
     if (!plateOk(norm(v.plate))) throw new Error('ทะเบียนรถไม่ถูกต้อง เช่น 1กข 1234');
-    await rpc('sec_vehicle_save', { p: { id: x ? x.id : null, kind: v.kind, plate: v.plate.trim(), province: v.province, dept: v.dept, note: v.note } });
+    await rpc('sec_vehicle_save', { p: { id: x ? x.id : null, kind: v.kind, plate: v.plate.trim(), province: v.province, owner_name: (v.owner_name || '').trim(), dept: v.dept, note: v.note } });
     await S.loadList();
     T().render();
   };
