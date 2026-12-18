@@ -135,6 +135,10 @@
     let title = 'คำขอของฉัน', list = mine;
     if (sub === 'inbox') { title = 'รอฉันดำเนินการ'; list = wait; }
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = V.list.filter((x) => x.status !== 'draft' || x.requester_id === me()); }
+    // every tab: the highest document number on top (VEH-<พ.ศ.>-nnnn: year, then number; owner, 18 Dec 2026, like the room bookings);
+    // drafts (no number yet) first, newest draft first
+    const num = (x) => { const m = String(x.doc_no || '').match(/(\d+)-(\d+)$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) : Infinity; };
+    list = [...list].sort((a, z) => num(z) - num(a) || String(z.created_at || '').localeCompare(String(a.created_at || '')));
     T().setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>${esc(title)}</h2><p class="muted">เที่ยวรถ ${RECENT_DAYS} วันล่าสุด และคำขอที่ยังไม่ปิดงาน</p></div>
         <div class="actions"><a class="btn secondary" href="#/veh">${icon('layout-dashboard', 'i16')}คิวการใช้รถ</a><a class="btn primary" href="#/veh/new">${icon('plus')}ขอใช้รถ</a></div></div>
       <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', `รอฉันดำเนินการ${wait.length ? ` (${wait.length})` : ''}`], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/veh/${k}">${esc(l)}</button>`).join('')}</div>

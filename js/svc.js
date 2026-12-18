@@ -491,7 +491,7 @@
         <div class="field" style="max-width:420px"><label>ค้นหาบุคลากร</label><input class="input" id="sp-q" placeholder="ชื่อหรืออีเมล"></div>
         <div class="tbl-wrap"><table class="tbl" id="sp-t"><thead><tr><th>ชื่อ</th><th>สิทธิ์จองห้องประชุม</th><th></th></tr></thead><tbody>
         ${(people || []).map((p) => `<tr data-n="${esc(((p.name || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.name || p.email)}<div class="muted small">${esc(p.email || '')}</div></td>
-          <td>${(by.get(p.id) || []).map((r) => `<span class="badge b-info">${esc(label(r))}</span>`).join(' ') || '<span class="muted">-</span>'}</td>
+          <td>${(by.get(p.id) || []).map((r) => { const on = r.unit === '*' || (r.unit === 'room' && r.role === 'lead') || liveUnits().includes(r.unit); return on ? `<span class="badge b-info">${esc(label(r))}</span>` : `<span class="badge b-neutral" title="ไม่มีผลกับระบบแล้ว">${esc(label(r))} · ไม่ได้ใช้แล้ว</span>`; }).join(' ') || '<span class="muted">-</span>'}</td>
           <td><button class="btn secondary sm" data-pp="${esc(p.id)}">${icon('pencil', 'i16')}ตั้งสิทธิ์</button></td></tr>`).join('')}</tbody></table></div></div></div>`;
       S._people = { people: people || [], by };
     } else {
@@ -538,18 +538,40 @@
         <div class="field full"><label>หมายเหตุ</label><input class="input" name="note" maxlength="500" value="${esc(e.note || '')}"></div></div>`,
       onSubmit: async (v) => { await rpc('svc_admin_equipment', { p: { ...v, id: e.id || '', active: v.active === 'on' } }); UI.toast('บันทึกแล้ว', 'success'); reAdmin('equipment'); } });
   }
+  // roles that still do something today (owner, 18 Dec 2026: "ให้สอดคล้องกับเงื่อนไขปัจจุบัน"): services are only งานโสตทัศนูปกรณ์ and
+  // งานสถานที่ (round 25b), so only those units give a readiness opinion; the room unit gives no opinion, its lead approves small bookings
+  // (svc_decide); approver / override as before. Roles of the old units (ถ่ายภาพ, อาหาร, รับรอง, เจ้าหน้าที่งานห้องประชุม) do nothing any more:
+  // shown apart, kept unless the admin unticks them (nothing is removed behind the admin's back).
+  const liveUnits = () => [...new Set(activeKinds([]).map(([, d]) => d.unit))].filter((u) => S.units[u]);
+  const unitHelp = (u) => activeKinds([]).filter(([, d]) => d.unit === u).map(([, d]) => d.label).join(' · ');
   function roleDialog(uid) {
     const p = S._people.people.find((x) => x.id === uid), cur = S._people.by.get(uid) || [];
     const hasR = (unit, role) => cur.some((r) => r.unit === unit && r.role === role);
+    const live = liveUnits();
+    const isLive = (r) => r.unit === '*' || (r.unit === 'room' && r.role === 'lead') || live.includes(r.unit);
+    const old = cur.filter((r) => !isLive(r));
+    const opt = (name, on, title, help) => `<label class="sv-role"><input type="checkbox" name="${esc(name)}" ${on ? 'checked' : ''}><span><b>${esc(title)}</b><small>${esc(help)}</small></span></label>`;
     UI.dialog({ title: 'สิทธิ์จองห้องประชุม · ' + (p.name || p.email), submitLabel: 'บันทึกสิทธิ์', size: 'lg',
-      body: `<div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ฝ่าย</th><th>เจ้าหน้าที่</th><th>หัวหน้า</th></tr></thead><tbody>
-        ${Object.entries(S.units).map(([u, l]) => `<tr><td>${esc(l)}</td><td><input type="checkbox" name="s_${esc(u)}" ${hasR(u, 'staff') ? 'checked' : ''} aria-label="เจ้าหน้าที่ ${esc(l)}"></td><td><input type="checkbox" name="l_${esc(u)}" ${hasR(u, 'lead') ? 'checked' : ''} aria-label="หัวหน้า ${esc(l)}"></td></tr>`).join('')}</tbody></table></div>
-        <label class="chip" style="margin-top:10px"><input type="checkbox" name="approver" ${hasR('*', 'approver') ? 'checked' : ''}> ผู้อนุมัติ</label>
-        <label class="chip" style="margin-top:10px"><input type="checkbox" name="override" ${hasR('*', 'override') ? 'checked' : ''}> อนุมัติแบบข้อยกเว้นได้</label>`,
+      body: `<h4 class="sv-h">1. ให้ความเห็นความพร้อม (ฝ่ายที่ให้บริการเสริม)</h4>
+        <p class="muted small">คำขอที่เลือกบริการของฝ่ายใด จะส่งให้ฝ่ายนั้นให้ความเห็น "พร้อม / ไม่พร้อม" · ทุกฝ่ายพร้อม = อนุมัติอัตโนมัติ · มีฝ่ายไม่พร้อม = ส่งกลับให้ผู้จองแก้</p>
+        <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>ฝ่าย</th><th>เจ้าหน้าที่</th><th>หัวหน้า</th></tr></thead><tbody>
+        ${live.map((u) => `<tr><td>${esc(S.units[u])}<div class="muted small">${esc(unitHelp(u))}${u === 'av' ? ' · หัวหน้าตั้งค่าอุปกรณ์ที่ให้ยืมได้' : ''}</div></td>
+          <td><input type="checkbox" name="s_${esc(u)}" ${hasR(u, 'staff') ? 'checked' : ''} aria-label="เจ้าหน้าที่ ${esc(S.units[u])}"></td>
+          <td><input type="checkbox" name="l_${esc(u)}" ${hasR(u, 'lead') ? 'checked' : ''} aria-label="หัวหน้า ${esc(S.units[u])}"></td></tr>`).join('')}</tbody></table></div>
+        <h4 class="sv-h">2. การอนุมัติ</h4>
+        <div class="sv-roles">
+          ${opt('l_room', hasR('room', 'lead'), `หัวหน้า${S.units.room || 'งานห้องประชุม'}`, `อนุมัติงานเล็กได้ (ห้องอย่างเดียว ไม่มีบริการเสริม ไม่เกิน ${S.rules.small_max_people || 40} คน)`)}
+          ${opt('approver', hasR('*', 'approver'), 'ผู้อนุมัติ', 'อนุมัติ / ไม่อนุมัติ / ส่งกลับแก้ไข ได้ทุกคำขอ (ยกเว้นคำขอของตัวเอง)')}
+          ${opt('override', hasR('*', 'override'), 'อนุมัติแบบข้อยกเว้น', 'อนุมัติได้แม้ด่านตรวจยังไม่ผ่าน (ต้องเขียนเหตุผล) และเห็นคำขอทั้งหมด · ห้องชนเวลายังจองซ้อนไม่ได้')}
+        </div>
+        ${old.length ? `<h4 class="sv-h">สิทธิ์เดิมที่ไม่ได้ใช้แล้ว</h4><p class="muted small">ฝ่ายเหล่านี้ไม่มีบริการให้เลือกแล้ว สิทธิ์จึงไม่มีผลกับระบบ · เอาติ๊กออกแล้วบันทึกเพื่อลบ</p>
+          <div class="sv-roles">${old.map((r, i) => opt('old_' + i, true, `${S.units[r.unit] || r.unit} (${r.role === 'lead' ? 'หัวหน้า' : 'เจ้าหน้าที่'})`, 'ไม่ได้ใช้แล้ว')).join('')}</div>` : ''}`,
       onSubmit: async (v) => {
         const roles = [];
-        Object.keys(S.units).forEach((u) => { if (v['s_' + u] === 'on') roles.push({ unit: u, role: 'staff' }); if (v['l_' + u] === 'on') roles.push({ unit: u, role: 'lead' }); });
+        live.forEach((u) => { if (v['s_' + u] === 'on') roles.push({ unit: u, role: 'staff' }); if (v['l_' + u] === 'on') roles.push({ unit: u, role: 'lead' }); });
+        if (v.l_room === 'on' && !roles.some((r) => r.unit === 'room' && r.role === 'lead')) roles.push({ unit: 'room', role: 'lead' });
         if (v.approver === 'on') roles.push({ unit: '*', role: 'approver' }); if (v.override === 'on') roles.push({ unit: '*', role: 'override' });
+        old.forEach((r, i) => { if (v['old_' + i] === 'on') roles.push({ unit: r.unit, role: r.role }); });
         await rpc('svc_admin_roles', { p_user: uid, p_roles: roles }); UI.toast('บันทึกสิทธิ์แล้ว', 'success'); reAdmin('people');
       } });
   }

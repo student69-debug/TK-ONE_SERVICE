@@ -179,12 +179,12 @@
     // the word "หน้าแรก" left the menu: the round home button in the top bar takes its place (owner, 10 Dec 2026)
     // งานรักษาความปลอดภัย (js/sec.js): emergency links always; vehicle pages hidden with the "sec" switch; a guard tablet sees only this group
     const S = window.Sec && Sec.loaded ? Sec : null;
-    const secG = S ? grp('secg', 'shield', 'งานรักษาความปลอดภัย' + offL('sec'), (S.isGuardDevice() ? a('sec/gate', 'scan-line', 'ป้อมยาม') + a('sec/move', 'car', 'แจ้งย้ายรถ')
-      : a('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย') + (hid('sec') ? '' : a('sec/my', 'car-front', 'รถของฉัน') + a('sec/move', 'car', 'แจ้งย้ายรถ')
+    const secG = S ? grp('secg', 'shield', 'งานรักษาความปลอดภัย' + offL('sec'), (S.isGuardDevice() ? a('sec/gate', 'scan-line', 'ป้อมยาม')
+      : a('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย') + (hid('sec') ? '' : a('sec/my', 'car-front', 'รถของฉัน')
         + (S.canAll() ? a('sec/all', 'list-checks', 'รถทั้งหมด') : '') + (S.canGuard() ? a('sec/gate', 'scan-line', 'ป้อมยาม') : ''))
       + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน') + a('sec/incidents', 'history', 'เหตุและการซ้อม')
       + (S.canHead() ? a('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย') : ''))) : '';
-    if (S && S.isGuardDevice()) { $('#nav').innerHTML = secG; const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ป้อมยาม</span></a><a href="#/sec/move">${icon('car')}<span>ย้ายรถ</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`; return; }
+    if (S && S.isGuardDevice()) { $('#nav').innerHTML = secG; const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ป้อมยาม</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`; return; }
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
     const hubTop = `<a class="nav-hub" href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>` + a('', 'layout-grid', 'หน้าแรก');
     $('#nav').innerHTML = hubTop
@@ -419,7 +419,6 @@
       repOn && Store.has('approver') ? app('a8', 'stamp', 'รออนุมัติ', '#/approve', L.filter(canApprove).length) : '',
       repOn && Store.has('technician') ? app('a2', 'hammer', 'งานของช่าง', '#/work', L.filter((x) => x.assign_to === me() && ['assigned', 'in_progress'].includes(x.status)).length) : '',
       Store.staff() ? app('a4', 'package', 'คลังพัสดุ', '#/inv', low.length) : '',
-      window.Sec && Sec.loaded && !hid('sec') ? app('a6', 'car', 'แจ้งย้ายรถ', '#/sec/move') : '',
       window.Sec && Sec.loaded && !hid('sec') ? app('a5', 'car-front', 'รถของฉัน', '#/sec/my') : '',
       window.Sec && Sec.loaded ? app('a9', 'siren', 'แจ้งเหตุฉุกเฉิน', '#/sec/sos') : '',
       Store.isAdmin() ? app('a8', 'sliders-horizontal', 'จัดการระบบ', '#/sys') : '',
@@ -1400,7 +1399,7 @@
     // a guard tablet stays on the security pages
     if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
-      : /^sec\/(my|all|move|pass)/.test(path) ? 'sec'
+      : /^sec\/(my|all|pass)/.test(path) ? 'sec'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (path.startsWith('r/')) return detail(path.slice(2));
@@ -1625,7 +1624,7 @@
     if (!Store.isAdmin() && maint) { if ($('#gate').hidden && !$('#dialog-root').innerHTML && !/^#\/(new|edit|svc\/(new|edit)|veh\/(new|edit))/.test(location.hash)) maintenanceScreen(); return; }
     if (!Store.isAdmin() && wasMaint && !maint) return location.reload();
     // the emergency banner never waits for a dialog to close
-    const secSig = () => (window.Sec && Sec.loaded ? JSON.stringify([Sec.vehicles.map((x) => [x.id, x.status, x.claim_user]), Sec.moves.map((m) => [m.id, m.status]), Sec.incidents.map((x) => [x.id, x.status])]) : '');
+    const secSig = () => (window.Sec && Sec.loaded ? JSON.stringify([Sec.vehicles.map((x) => [x.id, x.status, x.claim_user]), Sec.incidents.map((x) => [x.id, x.status])]) : '');
     const secBefore = secSig();
     // the lists only on the home page / security pages or when a sec notice arrived (the bell); sec_active every minute
     const secNews = Store.notices[0] && String(Store.notices[0].tag || '').startsWith('sec') && Store.notices[0].at > (lastNotice || '');

@@ -427,3 +427,8 @@ tr.row-help td{background:#FEF2F2}
 .sec-rp .signs{display:flex;justify-content:space-around;gap:20px;margin-top:40px;text-align:center}
 .dev-steps{overflow-wrap:anywhere;padding-left:20px}
 @media (max-width:640px){.gr-pic:not(:has(img)){height:64px}}
+/* ตั้งค่าห้องประชุม → สิทธิ์ (18 Dec 2026): role list with a line of help under each */
+.sv-h{margin:14px 0 4px;font-size:15px;color:var(--navy-800)}.sv-h:first-child{margin-top:0}
+.sv-roles{display:grid;gap:8px}
+.sv-role{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line,#e2e8f0);border-radius:10px;cursor:pointer;min-height:44px}
+.sv-role input{margin-top:3px;flex:none;width:18px;height:18px}.sv-role span{display:flex;flex-direction:column;gap:2px;min-width:0}.sv-role small{color:var(--muted,#64748b);overflow-wrap:anywhere}
