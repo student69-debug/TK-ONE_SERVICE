@@ -220,7 +220,8 @@
       <div class="field"><label>จังหวัด <span class="req">*</span></label>${provSel('province', x ? x.province : 'ปทุมธานี', true)}</div>
       ${(() => { const free = !!(x && !x.owner_user), nm = x ? x.owner_name || '' : ((window.Store && Store.profile && (Store.profile.name || Store.profile.email)) || '');
         return `<div class="field"><label>ชื่อครู (ผู้ใช้รถ)${free ? ' <span class="req">*</span>' : ''}</label><input class="input${free ? '' : ' locked'}" name="owner_name" ${free ? 'required minlength="2"' : 'readonly'} maxlength="100" value="${esc(nm)}" placeholder="ชื่อ - นามสกุล ครู"><div class="muted small">${free ? 'ใส่ชื่อครูให้ตรงกับชื่อในระบบ เพื่อผูกรถกับครู ไม่ต้องเป็นชื่อเจ้าของตามทะเบียนรถ' : 'ใช้ชื่อครูตามบัญชีในระบบ (ผูกรถกับครู) ไม่ต้องเป็นชื่อเจ้าของตามทะเบียนรถ'}</div></div>`; })()}
-      <div class="field"><label>ฝ่าย / กลุ่มสาระ</label><input class="input" name="dept" maxlength="100" value="${esc(x ? x.dept || '' : '')}"></div>
+      ${(() => { const D = T().DEPTS || [], cur = x ? x.dept || '' : ''; // same list as แจ้งซ่อม (owner, 20 Dec 2026); an old typed value stays selectable
+        return `<div class="field"><label>ฝ่าย / กลุ่มสาระ</label><select class="select" name="dept"><option value="">— เลือก —</option>${(cur && !D.includes(cur) ? [cur, ...D] : D).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`; })()}
       <div class="field full"><label>หมายเหตุ (สี / ยี่ห้อ)</label><input class="input" name="note" maxlength="300" value="${esc(x ? x.note || '' : '')}"></div></div>`;
   }
   const saveCar = async (v, x) => {
@@ -293,16 +294,27 @@
         <div class="field"><label>จังหวัด</label>${provSel('province', '', false)}</div>
         <div class="field"><label>บริเวณที่จอด <span class="req">*</span></label><input class="input" name="place" required maxlength="100" placeholder="หน้าอาคาร 3 ข้างโรงอาหาร"></div>
         <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="200" placeholder="จอดขวางทางออก"></div>
+        <div class="field full"><label>รูปรถ / บริเวณที่จอดขวาง <span class="req">*</span></label><input class="input" type="file" name="photo" accept="image/*" capture="environment" required>
+          <img id="mv-pv" alt="" hidden style="display:block;max-width:100%;max-height:240px;margin-top:8px;border-radius:12px">
+          <div class="muted small">รูปส่งถึงเจ้าของรถและหัวหน้างานรักษาความปลอดภัย</div></div>
         <div class="field full"><button class="btn primary" type="submit">${icon('send', 'i16')}แจ้งเจ้าของรถ</button></div></div></form>
       <div class="card"><div class="card-head"><h3>${icon('list')} คำขอย้ายรถ 14 วันล่าสุด</h3></div><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>บริเวณ</th><th>สถานะ</th><th>เกี่ยวกับ</th><th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>` : UI.empty('ยังไม่มีคำขอ', 'car')}</div></div>`);
     const f = document.querySelector('#mv-f');
+    f.photo.addEventListener('change', () => { const pv = document.querySelector('#mv-pv'), fl = f.photo.files[0]; if (pv.src) URL.revokeObjectURL(pv.src); pv.hidden = !fl; if (fl) pv.src = URL.createObjectURL(fl); });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!f.checkValidity()) return f.reportValidity();
       if (!plateOk(norm(f.plate.value))) return UI.toast('ทะเบียนรถไม่ถูกต้อง');
+      const file = f.photo.files[0];
+      if (!file) return UI.toast('ถ่ายรูปรถหรือบริเวณที่จอดขวางก่อนส่ง');
       const b = f.querySelector('button[type=submit]'); b.disabled = true;
       try {
-        const r = await rpc('sec_move_request', { p: { plate: f.plate.value, province: f.province.value, place: f.place.value, note: f.note.value } });
+        // photo first (sec-files/<new id>/move-*.jpg), then the request with the same id — the database checks the file is ours
+        const id = crypto.randomUUID(), path = `${id}/move-${Date.now()}.jpg`;
+        const blob = await UI.shrinkImage(file, 1280, 0.82);
+        const up = await sb().storage.from('sec-files').upload(path, blob, { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        const r = await rpc('sec_move_request', { p: { id, photo: path, plate: f.plate.value, province: f.province.value, place: f.place.value, note: f.note.value } });
         UI.toast(r === 'found' ? 'ส่งแจ้งเตือนถึงเจ้าของรถแล้ว' : 'ไม่พบทะเบียนนี้ในระบบ ส่งให้ รปภ. ช่วยตามแล้ว', 'success');
         await S.loadList(); T().render();
       } catch (err) { UI.toast(err.message); b.disabled = false; }
@@ -318,6 +330,7 @@
     if (open && (m.by_user === me() || head())) btns.push(`<button type="button" class="btn ghost" data-mv="cancel">${icon('x', 'i16')}ยกเลิกคำขอ</button>`);
     page('แจ้งย้ายรถ', `<div class="card"><div class="card-body move-card">${icon('car')}<div><h2>${esc(m.plate_text || m.plate_norm)}</h2><p>${esc(m.place || '')}</p>${m.note ? `<p class="muted">${esc(m.note)}</p>` : ''}
       <p>${badge(MST, m.status)} <span class="muted small">แจ้งเมื่อ ${esc(fmt(m.at))}${m.ack_at ? ` · ตอบรับ ${esc(bkkTime(m.ack_at))}` : ''}${m.done_at ? ` · ปิด ${esc(bkkTime(m.done_at))}` : ''}</span></p>
+      ${m.photo ? `<p>${UI.picImg('sec-files', m.photo, 'alt="รูปรถ / บริเวณที่จอด" class="mv-pic"')}</p>` : ''}
       ${m.to_guard ? '<p class="muted small">ไม่พบเจ้าของในระบบ ส่งให้ รปภ. / หัวหน้างานช่วยตาม</p>' : ''}</div></div>
       ${btns.length ? `<div class="card-body actions" style="flex-wrap:wrap">${btns.join('')}</div>` : ''}</div>`);
     document.querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', async () => {
@@ -384,7 +397,8 @@
   const tone = (s) => (s === 'active' ? 'ok' : s === 'pending' ? 'wait' : 'no');
   function lookHtml(res) {
     const rows = res.rows || [];
-    const logBtns = (id) => `<div class="gate-log"><button type="button" class="btn blue" data-log="in" data-id="${esc(id || '')}">${icon('log-in', 'i16')}บันทึกเข้า</button><button type="button" class="btn secondary" data-log="out" data-id="${esc(id || '')}">${icon('log-out', 'i16')}บันทึกออก</button></div>`;
+    // in / out buttons only on guard accounts (owner, 20 Dec 2026); the database refuses everyone else (sec_gate_log → sec_has('guard'))
+    const logBtns = (id) => !S.isGuardDevice() ? '<p class="muted small">ดูข้อมูลอย่างเดียว · บันทึกเข้า-ออกได้เฉพาะบัญชี รปภ. ที่ได้รับสิทธิ์</p>' : `<div class="gate-log"><button type="button" class="btn blue" data-log="in" data-id="${esc(id || '')}">${icon('log-in', 'i16')}บันทึกเข้า</button><button type="button" class="btn secondary" data-log="out" data-id="${esc(id || '')}">${icon('log-out', 'i16')}บันทึกออก</button></div>`;
     if (!rows.length) return `<div class="gate-res no"><div class="gr-big">${icon('octagon-x')} ไม่พบในระบบ</div><p>${esc(res.q)} · ไม่อนุญาตเข้าอัตโนมัติ ตรวจบัตร / ติดต่อผู้ที่มาพบ</p>${logBtns('')}</div>`;
     return rows.map((x) => `<div class="gate-res ${tone(x.status)}"><div class="gr-pic">${x.photo ? UI.picImg('sec-files', x.photo, 'alt=""') : icon(x.kind === 'moto' ? 'bike' : 'car-front')}</div>
       <div class="grow"><div class="gr-big">${esc(x.plate_text)} <small>${esc(x.province)}</small></div><p>${badge(VST, x.status)} ${esc(KIND[x.kind])}${x.sticker_no ? ` · สติกเกอร์ ${esc(x.sticker_no)}` : ''}</p>
