@@ -382,13 +382,32 @@
     const term = S.terms.find((t) => t.id === S.term), open = term && term.status !== 'closed', tab = term ? (q.get('tab') || 'term') : 'term';
     const again = () => { mAt = 0; if (location.hash === here) load(true).then(() => { if (location.hash === here) render(); }, fail); };
     const tabs = [['term', 'เทอม'], ['room', 'ห้อง'], ['area', 'เขตพื้นที่'], ['import', 'นำเข้า Excel'], ['set', 'การเปิดใช้']];
-    const w = S.warn, warn = term ? [[w.no_keeper, 'ห้องไม่มีครูเจ้าของห้อง'], [w.no_advisor, 'เขตไม่มีครูที่ปรึกษา'], [w.no_head, 'อาคารไม่มีหัวหน้า'], [w.unmatched, 'ชื่อครูที่ยังไม่ตรงกับบัญชี (จะไม่ได้รับแจ้งเตือน)']].filter(([l]) => l.length) : [];
+    const w = S.warn, two = new Set(w.shared || []), accBtn = (n) => `<button type="button" class="btn secondary sm" data-acc="${esc(n)}">${icon('user-search', 'i16')}${esc(n)}${two.has(n) ? ' (มี 2 บัญชีขึ้นไป)' : ''}</button>`, warn = term ? [[w.no_keeper, 'ห้องไม่มีครูเจ้าของห้อง'], [w.no_advisor, 'เขตไม่มีครูที่ปรึกษา'], [w.no_head, 'อาคารไม่มีหัวหน้า'], [w.unmatched, 'ชื่อครูที่ยังไม่ผูกกับบัญชี (จะไม่ได้รับแจ้งเตือน)', open]].filter(([l]) => l.length) : [];
     const top = head(T, term ? `กำลังดู ${termName(term)} <span class="badge ${TST[term.status][1]}">${TST[term.status][0]}</span>` : 'เริ่มจากสร้างเทอม', S.terms.length > 1 ? `<select class="select" id="fs-t" aria-label="เทอม">${S.terms.map((t) => opt(t.id, termName(t), S.term)).join('')}</select>` : '')
       + `<div class="tabs fs-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" ${!term && k !== 'term' ? 'disabled' : ''} data-href="${hashOf('5s/setup', { tab: k === 'term' ? '' : k, t: q.get('t') })}">${l}</button>`).join('')}</div>`
-      + (warn.length ? `<details class="notice warn fs-warn"><summary><b>ข้อมูลที่ยังไม่ครบ ${warn.reduce((a, [l]) => a + l.length, 0)} รายการ</b> (กดดู)</summary>${warn.map(([l, t]) => `<p><b>${t} (${l.length}):</b> ${esc(l.slice(0, 60).join(', '))}${l.length > 60 ? ' …' : ''}</p>`).join('')}</details>` : '')
+      + (warn.length ? `<details class="notice warn fs-warn"><summary><b>ข้อมูลที่ยังไม่ครบ ${warn.reduce((a, [l]) => a + l.length, 0)} รายการ</b> (กดดู)</summary>${warn.map(([l, t, pick]) => `<p><b>${t} (${l.length}):</b> ${pick ? 'ครูที่ยังไม่สมัครให้สมัครก่อน · ถ้ามีบัญชีแล้วกดชื่อเพื่อเลือกบัญชี' : esc(l.slice(0, 60).join(', '))}${!pick && l.length > 60 ? ' …' : ''}</p>${pick ? `<div class="fs-accs">${l.slice(0, 60).map(accBtn).join('')}${l.length > 60 ? `<span>และอีก ${l.length - 60} ชื่อ</span>` : ''}</div>` : ''}`).join('')}</details>` : '')
       + (term && !open && tab !== 'term' && tab !== 'set' ? note('เทอมนี้ปิดแล้ว แก้ไขไม่ได้', 'lock', 'warn') : '');
     const bindTerm = () => { const s = $('#fs-t'); if (s) s.addEventListener('change', () => go('5s/setup', { tab: tab === 'term' ? '' : tab, t: s.value })); };
     const act = (b, f) => b.addEventListener('click', async () => { b.disabled = true; try { await f(b); } catch (e) { fail(e); } if (b.isConnected) b.disabled = false; });
+
+    // which account does this name belong to (the database applies it to every room of the term)
+    const pickAcc = (name) => {
+      UI.dialog({ title: 'เลือกบัญชีของ ' + name, cancelLabel: 'ปิด', body: `${two.has(name) ? note('ชื่อนี้มีบัญชีมากกว่า 1 บัญชี ดูอีเมลแล้วเลือกบัญชีที่ครูใช้จริง', 'users', 'warn') : ''}<div class="fs-find"><input class="input" id="fs-aq" maxlength="60" aria-label="ค้นชื่อบัญชีครู" value="${esc(clean(name).replace(/^(ว่าที่ ?(ร\.?ต\.?|ร้อยตรี) ?(หญิง)?|นางสาว|น\. ?ส\.|นาย|นาง|ดร\.) ?/, '').split(' ')[0])}"><button type="button" class="btn primary" id="fs-ab">${icon('search', 'i16')}ค้นหา</button></div><div id="fs-ah"></div>` });
+      const inp = $('#fs-aq'), box = $('#fs-ah'), b = $('#fs-ab');
+      const find = async () => {
+        b.disabled = true;
+        try {
+          const l = (await rpc('fs_find', { p_q: inp.value.trim() })).filter((x) => x.kind === 'staff' && x.user_id); if (!box.isConnected) return;
+          box.innerHTML = l.length ? l.map((x, i) => `<div class="fs-row"><div class="grow"><b>${esc(x.name)}</b><small class="muted">${esc(x.hint || '')}</small></div><button type="button" class="btn secondary" data-h="${i}">เลือก</button></div>`).join('') : '<p class="muted">ไม่พบบัญชีครู ลองพิมพ์ชื่อบางส่วน</p>';
+          $$('[data-h]', box).forEach((h) => h.addEventListener('click', async () => {
+            const x = l[h.dataset.h]; if (!(await UI.confirm(`ผูก "${name}" กับบัญชี ${x.name} (${x.hint || '-'}) ใช้กับชื่อนี้ทุกห้องใน${termName(term)} รวมผลตรวจที่ส่งแล้ว`, { title: 'เลือกบัญชีครู', ok: 'ใช้บัญชีนี้' }))) return;
+            h.disabled = true; try { const n = await rpc('fs_person_set', { p_term: S.term, p_name: name, p_user: x.user_id }); const c = $('.dialog [data-close]'); if (c) c.click(); UI.toast(`ผูกบัญชีแล้ว ${n} รายการ`, 'ok'); again(); } catch (e) { fail(e); h.disabled = false; }
+          }));
+        } catch (e) { fail(e); } b.disabled = false;
+      };
+      b.addEventListener('click', find); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); find(); } }); find();
+    };
+    const bindAcc = (root) => $$('[data-acc]', root).forEach((b) => b.addEventListener('click', () => pickAcc(b.dataset.acc)));
 
     if (tab === 'term') {
       const form = (t) => UI.dialog({ title: t ? 'แก้ไข' + termName(t) : 'เพิ่มเทอม', submitLabel: 'บันทึก', submitClass: 'primary',
@@ -396,7 +415,7 @@
           <div class="field"><label>วันเริ่มเทอม</label><input class="input" type="date" name="starts" required value="${t ? esc(t.starts) : ''}"></div><div class="field"><label>วันจบเทอม</label><input class="input" type="date" name="ends" required value="${t ? esc(t.ends) : ''}"></div></div>`,
         onSubmit: async (v) => { await rpc('fs_term_save', { p: { ...v, id: t ? t.id : null } }); UI.toast('บันทึกเทอมแล้ว', 'ok'); again(); } });
       setPage(T, top + `<div class="card"><div class="card-head fs-ch"><h3>${icon('calendar-range')} เทอม</h3><button type="button" class="btn primary" id="fs-add">${icon('plus')}เพิ่มเทอม</button></div><div class="card-body">${S.terms.length ? S.terms.map((t) => `<div class="fs-row"><div class="grow"><b>${termName(t)}</b> <span class="badge ${TST[t.status][1]}">${TST[t.status][0]}</span><small class="muted">${esc(day(t.starts))} – ${esc(day(t.ends))}</small></div><div class="fs-acts">
-        ${t.status !== 'closed' ? `<button type="button" class="btn secondary" data-e="${esc(t.id)}">${icon('pencil', 'i16')}แก้ไข</button>${S.terms.length > 1 ? `<button type="button" class="btn secondary" data-c="${esc(t.id)}">${icon('copy', 'i16')}คัดลอกห้องและเขต</button>` : ''}` : ''}
+        ${t.status !== 'closed' ? `<button type="button" class="btn secondary" data-href="${hashOf('5s/team', { t: t.id })}">${icon('users', 'i16')}ทีมงาน</button><button type="button" class="btn secondary" data-e="${esc(t.id)}">${icon('pencil', 'i16')}แก้ไข</button>${S.terms.length > 1 ? `<button type="button" class="btn secondary" data-c="${esc(t.id)}">${icon('copy', 'i16')}คัดลอกห้องและเขต</button>` : ''}` : ''}
         ${t.status === 'active' ? `<button type="button" class="btn accent" data-s="closed" data-id="${esc(t.id)}">ปิดเทอม</button>` : `<button type="button" class="btn primary" data-s="active" data-id="${esc(t.id)}">เปิดใช้เทอมนี้</button>`}</div></div>`).join('') : UI.empty('ยังไม่มีเทอม', 'calendar-x')}</div></div>${note('เปิดใช้ได้ครั้งละ 1 เทอม เปิดเทอมใหม่แล้วเทอมเดิมปิดเอง ข้อมูลเดิมยังอยู่ในรายงาน')}`);
       $('#fs-add').addEventListener('click', () => form(null));
       const tOf = (id) => S.terms.find((t) => t.id === id);
@@ -416,11 +435,13 @@
         const lines = (v) => [...new Set(String(v || '').split('\n').map(clean).filter(Boolean))].map((n) => ({ name: n, ...(ids.has(n) ? { user_id: ids.get(n) } : {}) }));
         UI.dialog({ title: 'ครูของ ' + place(p), submitLabel: 'บันทึก', submitClass: 'primary',
           body: `${note('ใส่ชื่อคนละบรรทัด ระบบจับคู่กับบัญชีครูจากชื่อ-นามสกุล')}${cl.map((c, i) => `<div class="field full"><label>${tab === 'room' ? 'ครูเจ้าของห้อง' : 'ครูที่ปรึกษา ' + esc(c || p.code)}</label><textarea class="input" name="k${i}" rows="3" maxlength="1500">${esc(keep(c))}</textarea></div>`).join('')}
-            ${tab === 'room' ? `<h4>ครูคาบสุดท้ายของแต่ละวัน</h4>${[1, 2, 3, 4, 5].map((n) => { const l = p.last.filter((x) => x.dow === n); return `<div class="fs-last"><b>${DOW[n]}</b><input class="input" type="number" name="p${n}" min="1" max="15" placeholder="คาบ" aria-label="คาบสุดท้ายวัน${DOW[n]}" value="${l.length ? l[0].period : ''}"><input class="input" name="l${n}" maxlength="400" placeholder="ชื่อครู (หลายคนคั่นด้วย ,)" aria-label="ครูคาบสุดท้ายวัน${DOW[n]}" value="${esc(l.map((x) => x.name).join(', '))}"></div>`; }).join('')}` : ''}`,
+            ${tab === 'room' ? `<h4>ครูคาบสุดท้ายของแต่ละวัน</h4>${[1, 2, 3, 4, 5].map((n) => { const l = p.last.filter((x) => x.dow === n); return `<div class="fs-last"><b>${DOW[n]}</b><input class="input" type="number" name="p${n}" min="1" max="15" placeholder="คาบ" aria-label="คาบสุดท้ายวัน${DOW[n]}" value="${l.length ? l[0].period : ''}"><input class="input" name="l${n}" maxlength="400" placeholder="ชื่อครู (หลายคนคั่นด้วย ,)" aria-label="ครูคาบสุดท้ายวัน${DOW[n]}" value="${esc(l.map((x) => x.name).join(', '))}"></div>`; }).join('')}` : ''}
+            ${p.keepers.length + p.last.length ? `<h4>เลือกหรือเปลี่ยนบัญชีของชื่อที่บันทึกแล้ว</h4><div class="fs-accs">${[...new Set([...p.keepers, ...p.last].map((k) => k.name))].map(accBtn).join('')}</div>` : ''}`,
           onSubmit: async (v) => {
             const last = []; for (let n = 1; n <= 5; n++) { const nm = lines(String(v['l' + n] || '').replace(/,/g, '\n')); if (nm.length && !v['p' + n]) { UI.toast(`วัน${DOW[n]}: ใส่คาบด้วย`, 'error'); return false; } nm.forEach((x) => last.push({ ...x, dow: n, period: Number(v['p' + n]) })); }
             await rpc('fs_people_save', { p_place: p.id, p_keepers: cl.flatMap((c, i) => lines(v['k' + i]).map((x) => ({ ...x, cls: c || p.classes[0] || '' }))), p_last: last }); UI.toast('บันทึกรายชื่อแล้ว', 'ok'); again();
           } });
+        bindAcc($('.dialog'));
       };
       const nm = (l) => [...new Map(l.map((k) => [k.name, k])).values()].map((k) => `${esc(k.name)}${k.user_id ? '' : ' <span class="badge b-warning">ยังไม่พบบัญชี</span>'}`).join('<br>') || '<span class="muted">-</span>';
       setPage(T, top + `<div class="card"><div class="card-head fs-ch"><h3>${KIND[tab]} ${list.filter((p) => p.active).length} รายการ</h3><div class="fs-acts">${gs.length > 1 ? `<select class="select" id="fs-pg" aria-label="${tab === 'room' ? 'อาคาร' : 'ระดับชั้น'}"><option value="">ทั้งหมด</option>${gs.map((x) => opt(x, x, g)).join('')}</select>` : ''}${open ? `<button type="button" class="btn secondary" id="fs-link">${icon('link', 'i16')}จับคู่บัญชีครูใหม่</button><button type="button" class="btn primary" id="fs-add">${icon('plus')}เพิ่ม</button>` : ''}</div></div><div class="card-body">
@@ -443,7 +464,8 @@
             body: `<div class="fs-counts"><div><b>${r.add}</b>เพิ่มใหม่</div><div><b>${r.change}</b>เปลี่ยน</div><div><b>${r.same}</b>เหมือนเดิม</div><div><b>${bad}</b>ผิด</div></div>
               ${bad ? note(`<b>ยังบันทึกไม่ได้</b> แก้ ${bad} แถวนี้ในไฟล์แล้วเลือกไฟล์ใหม่`, 'triangle-alert', 'warn') + `<ul class="fs-errs">${r.errors.slice(0, 100).map((e) => `<li>แถว ${esc(e.row)}: ${esc(e.msg)}</li>`).join('')}</ul>` : ''}
               ${r.gone ? note(`${places ? 'ไม่มีในไฟล์ จะปิดใช้' : 'ไม่มีในไฟล์ รายชื่อเดิมคงไว้'} ${r.gone} รายการ: ${esc(r.gone_codes.join(', '))}${r.gone > r.gone_codes.length ? ' …' : ''}`, 'info', places ? 'warn' : 'info') : ''}
-              ${r.unmatched.length ? note(`ชื่อที่ยังไม่ตรงกับบัญชีครู ${r.unmatched.length} ชื่อ (บันทึกได้ แต่จะยังไม่ได้รับแจ้งเตือน): ${esc(r.unmatched.slice(0, 60).join(', '))}${r.unmatched.length > 60 ? ' …' : ''}`, 'user-x', 'warn') : ''}`,
+              ${(r.shared || []).length ? note(`ชื่อที่มีมากกว่า 1 บัญชี ${r.shared.length} ชื่อ: ${esc(r.shared.slice(0, 60).join(', '))} · บันทึกก่อน แล้วเลือกบัญชีที่กล่อง "ข้อมูลที่ยังไม่ครบ" ด้านบนของหน้านี้`, 'users', 'warn') : ''}
+              ${((l) => (l.length ? note(`ชื่อที่ยังไม่พบบัญชีครู ${l.length} ชื่อ (บันทึกได้ แต่จะยังไม่ได้รับแจ้งเตือน): ${esc(l.slice(0, 60).join(', '))}${l.length > 60 ? ' …' : ''}`, 'user-x', 'warn') : ''))(r.unmatched.filter((n) => !(r.shared || []).includes(n)))}`,
             onSubmit: bad ? null : async () => { const x = await rpc('fs_import', { p_term: S.term, p_what: k, p_rows: rows, p_save: true }); if (!x.saved) throw new Error('ข้อมูลเปลี่ยนระหว่างตรวจ กรุณาเลือกไฟล์ใหม่'); UI.toast('นำเข้าแล้ว', 'ok'); again(); } });
         } catch (e) { fail(e); }
       }));
@@ -452,15 +474,15 @@
       setPage(T, top + `<div class="card"><div class="card-body tk-sws">${sw.map(([k, l, h, ic]) => `<div class="tk-sw"><span class="tk-sw-ic">${icon(ic)}</span><div class="grow"><b>${l}</b><small>${h}</small></div><label class="switch"><input type="checkbox" data-sw="${k}" ${s[k] ? 'checked' : ''} aria-label="${l}"><span></span></label></div>`).join('')}</div></div>${note('การเปิด / ปิดกิจกรรม 5ส. ทั้งระบบ อยู่ที่หน้า "จัดการระบบ" ของผู้ดูแล TK ONE SERVICES')}`);
       $$('[data-sw]').forEach((c) => c.addEventListener('change', async () => { c.disabled = true; try { await rpc('fs_settings_save', { p: { [c.dataset.sw]: c.checked } }); UI.toast('บันทึกแล้ว', 'ok'); } catch (e) { fail(e); } again(); }));
     }
-    bindTerm();
+    bindTerm(); bindAcc($('.fs-warn') || document.createElement('div'));
   }
 
   /* ---- 7. team ---- */
-  async function teamPage() {
+  async function teamPage(q) {
     const T = 'ทีมงาน 5ส.', here = location.hash;
     if (!M.admin) return setPage(T, head(T, '') + boxed(UI.empty('เฉพาะผู้ดูแล 5ส.', 'lock')));
     setPage(T, head(T, '') + boxed('<span class="muted">กำลังโหลด…</span>'));
-    const S = await rpc('fs_setup', { p_term: M.term ? M.term.id : null }); if (location.hash !== here) return;
+    const S = await rpc('fs_setup', { p_term: q.get('t') || (M.term ? M.term.id : null) }); if (location.hash !== here) return;
     const term = S.terms.find((t) => t.id === S.term); if (!term || term.status === 'closed') return setPage(T, head(T, '') + boxed(UI.empty('สร้างเทอมก่อนที่หน้าตั้งค่า 5ส.', 'calendar-x')));
     const ppl = new Map(); S.team.forEach((m) => { if (!ppl.has(m.user_id)) ppl.set(m.user_id, { user_id: m.user_id, name: m.name, student: m.student, rows: [] }); ppl.get(m.user_id).rows.push(m); });
     const gs = [...new Map(S.places.filter((p) => p.active).map((p) => [p.kind + '|' + p.grp, p])).values()].sort((a, b) => (a.kind === b.kind ? natural.compare(a.grp, b.grp) : a.kind === 'room' ? -1 : 1));
@@ -471,8 +493,10 @@
         ${gs.length ? ['room', 'area'].map((k) => { const l = gs.filter((g) => g.kind === k); return l.length ? `<h4>${KIND[k]}</h4><div class="fs-duty">${l.map((g) => `<label><span>${esc(g.grp)}</span><select class="select" data-g="${esc(k + '|' + g.grp)}"><option value="">—</option>${opt('inspector', 'ผู้ตรวจ', has('inspector', g) && !has('head', g) ? 'inspector' : '')}${u.student ? '' : opt('head', 'หัวหน้า', has('head', g) ? 'head' : '')}</select></label>`).join('')}</div>` : ''; }).join('') : note('ยังไม่มีอาคารหรือเขต นำเข้าก่อน', 'info', 'warn')}`,
       onSubmit: async (v, f) => { const rows = $$('[data-g]', f).filter((s) => s.value).map((s) => { const [kind, grp] = s.dataset.g.split('|'); return { role: s.value, kind, grp }; }); if (M.tk_admin ? v.admin === '1' : has('admin')) rows.push({ role: 'admin' });
         await rpc('fs_team_save', { p_term: S.term, p_user: u.user_id, p_rows: rows }); UI.toast('บันทึกหน้าที่แล้ว', 'ok'); again(); } }); };
-    setPage(T, head(T, `${termName(term)} · หัวหน้าต้องเป็นบุคลากร · ตั้งใหม่ทุกเทอม`) + `<div class="card"><div class="card-head"><h3>${icon('user-plus')} เพิ่มคน</h3></div><div class="card-body"><form class="fs-find" id="fs-q"><input class="input" name="q" required minlength="2" maxlength="60" placeholder="ชื่อครู หรือรหัสนักเรียน 5 หลัก" aria-label="ชื่อครู หรือรหัสนักเรียน 5 หลัก"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></form><div id="fs-hits"></div></div></div>
+    const ts = S.terms.filter((t) => t.status !== 'closed');   // a draft term can get its team before it is opened
+    setPage(T, head(T, `${termName(term)}${term.status === 'draft' ? ' (ร่าง ยังไม่เปิดใช้)' : ''} · หัวหน้าต้องเป็นบุคลากร · ตั้งใหม่ทุกเทอม`, ts.length > 1 ? `<select class="select" id="fs-t" aria-label="เทอม">${ts.map((t) => opt(t.id, termName(t), S.term)).join('')}</select>` : '') + `<div class="card"><div class="card-head"><h3>${icon('user-plus')} เพิ่มคน</h3></div><div class="card-body"><form class="fs-find" id="fs-q"><input class="input" name="q" required minlength="2" maxlength="60" placeholder="ชื่อครู หรือรหัสนักเรียน 5 หลัก" aria-label="ชื่อครู หรือรหัสนักเรียน 5 หลัก"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></form><div id="fs-hits"></div></div></div>
       <div class="card"><div class="card-head"><h3>${icon('users')} ทีมงาน ${ppl.size} คน</h3></div><div class="card-body">${ppl.size ? [...ppl.values()].map((u) => `<div class="fs-row"><div class="grow"><b>${esc(u.name)}</b> ${u.student ? '<span class="badge b-info">นักเรียน</span>' : ''}<div class="fs-bs">${u.rows.map((m) => `<span class="badge ${m.role === 'admin' ? 'b-navy' : m.role === 'head' ? 'b-success' : 'b-neutral'}">${m.role === 'admin' ? 'ผู้ดูแล 5ส.' : (m.role === 'head' ? 'หัวหน้า ' : 'ผู้ตรวจ ') + esc(m.grp)}</span>`).join('')}</div></div><button type="button" class="btn secondary" data-u="${esc(u.user_id)}">${icon('pencil', 'i16')}แก้หน้าที่</button></div>`).join('') : UI.empty('ยังไม่มีทีมงาน', 'users')}</div></div>`);
+    if ($('#fs-t')) $('#fs-t').addEventListener('change', (e) => go('5s/team', { t: e.target.value }));
     $$('[data-u]').forEach((b) => b.addEventListener('click', () => form(ppl.get(b.dataset.u))));
     $('#fs-q').addEventListener('submit', async (e) => {
       e.preventDefault(); const box = $('#fs-hits'), b = $('button', e.target); b.disabled = true;

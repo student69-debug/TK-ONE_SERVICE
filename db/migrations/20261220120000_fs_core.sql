@@ -136,15 +136,35 @@ create function private.fs_accounts() returns table (k text, uid uuid) language 
   select x.nk, (array_agg(x.id))[1] from (select private.fs_name_key(p.name) nk, p.id from public.profiles p
     where p.role in ('teacher', 'inspector', 'grade_head', 'counselor', 'admin', 'executive')) x
   where char_length(x.nk) >= 4 group by x.nk having count(*) = 1 $$;
-create function private.fs_link(p_term uuid) returns int language plpgsql security definer set search_path to '' as $$
-declare v_a int; v_b int;
+-- accounts already chosen in this term, by name key (a choice made by hand for a name that two accounts share stays valid for every room)
+create function private.fs_choices(p_term uuid) returns jsonb language sql stable security definer set search_path to '' as $$
+  select coalesce(jsonb_object_agg(z.nk, z.uid), '{}') from (
+    select x.nk, (array_agg(x.user_id))[1] uid from (
+      select private.fs_name_key(k.name) nk, k.user_id from public.fs_keepers k join public.fs_places p on p.id = k.place_id where p.term_id = p_term and k.user_id is not null
+      union select private.fs_name_key(l.name), l.user_id from public.fs_last_teachers l join public.fs_places p on p.id = l.place_id where p.term_id = p_term and l.user_id is not null) x
+    where x.nk <> '' group by x.nk having count(*) = 1) z $$;
+-- of these names, the ones that belong to more than one account
+create function private.fs_shared(p_names text[]) returns jsonb language sql stable security definer set search_path to '' as $$
+  select coalesce(jsonb_agg(u.nm order by u.nm), '[]') from (select distinct unnest(p_names) nm) u
+    where private.fs_name_key(u.nm) in (select x.nk from (select private.fs_name_key(pr.name) nk from public.profiles pr
+      where pr.role in ('teacher', 'inspector', 'grade_head', 'counselor', 'admin', 'executive')) x where char_length(x.nk) >= 4 group by x.nk having count(*) > 1) $$;
+-- fills the empty account links of one term: p_keep = choices read before an import replaced the rows
+create function private.fs_link(p_term uuid, p_keep jsonb default '{}') returns int language plpgsql security definer set search_path to '' as $$
+declare v_a int; v_b int; v_map jsonb;
 begin
-  update public.fs_keepers k set user_id = m.uid from private.fs_accounts() m
-    where k.user_id is null and m.k = private.fs_name_key(k.name) and k.place_id in (select p.id from public.fs_places p where p.term_id = p_term);
+  v_map := coalesce((select jsonb_object_agg(a.k, a.uid) from private.fs_accounts() a), '{}') || coalesce(p_keep, '{}') || private.fs_choices(p_term);
+  update public.fs_keepers k set user_id = (v_map ->> private.fs_name_key(k.name))::uuid
+    where k.user_id is null and v_map ? private.fs_name_key(k.name) and k.place_id in (select p.id from public.fs_places p where p.term_id = p_term);
   get diagnostics v_a = row_count;
-  update public.fs_last_teachers l set user_id = m.uid from private.fs_accounts() m
-    where l.user_id is null and m.k = private.fs_name_key(l.name) and l.place_id in (select p.id from public.fs_places p where p.term_id = p_term);
+  update public.fs_last_teachers l set user_id = (v_map ->> private.fs_name_key(l.name))::uuid
+    where l.user_id is null and v_map ? private.fs_name_key(l.name) and l.place_id in (select p.id from public.fs_places p where p.term_id = p_term);
   get diagnostics v_b = row_count;
+  -- reports sent before the teacher had an account: only the empty link is filled, names and counts stay (the table comes with fs_inspect)
+  if to_regclass('public.fs_report_people') is not null then
+    update public.fs_report_people rp set user_id = (v_map ->> private.fs_name_key(rp.name))::uuid
+      where rp.user_id is null and v_map ? private.fs_name_key(rp.name)
+        and rp.report_id in (select r.id from public.fs_reports r join public.fs_places p on p.id = r.place_id where p.term_id = p_term);
+  end if;
   return v_a + v_b;
 end $$;
 -- 'ม.2/24-25' -> {ม.2/24, ม.2/25}; null when the text is not a class
@@ -243,6 +263,9 @@ begin
       'unmatched', coalesce((select jsonb_agg(u.name order by u.name) from (
           select k.name from public.fs_keepers k join public.fs_places p on p.id = k.place_id where p.term_id = v_t and p.active and k.user_id is null
           union select l.name from public.fs_last_teachers l join public.fs_places p on p.id = l.place_id where p.term_id = v_t and p.active and l.user_id is null) u), '[]'),
+      'shared', private.fs_shared(array(
+          select k.name from public.fs_keepers k join public.fs_places p on p.id = k.place_id where p.term_id = v_t and p.active and k.user_id is null
+          union select l.name from public.fs_last_teachers l join public.fs_places p on p.id = l.place_id where p.term_id = v_t and p.active and l.user_id is null)),
       'no_head', coalesce((select jsonb_agg(distinct p.grp) from public.fs_places p where p.term_id = v_t and p.active and p.kind = 'room'
           and not exists (select 1 from public.fs_team m where m.term_id = v_t and m.role = 'head' and m.kind = p.kind and m.grp = p.grp)), '[]')));
 end $$;
@@ -254,7 +277,7 @@ create function public.fs_import(p_term uuid, p_what text, p_rows jsonb, p_save 
  language plpgsql security definer set search_path to '' as $$
 declare v_row jsonb; v_no int; v_code text; v_grp text; v_cls text[]; v_one text; v_names text[]; v_nm text; v_dow int; v_per int; v_pid uuid; v_hit boolean;
   v_kind text := case when p_what in ('areas', 'advisors') then 'area' else 'room' end;
-  v_err jsonb := '[]'; v_acc jsonb[] := '{}'; v_ok jsonb; v_seen jsonb := '{}'; v_add int := 0; v_chg int := 0; v_same int := 0; v_gone text[] := '{}'; v_un jsonb := '[]'; v_done boolean := false;
+  v_err jsonb := '[]'; v_acc jsonb[] := '{}'; v_ok jsonb; v_seen jsonb := '{}'; v_add int := 0; v_chg int := 0; v_same int := 0; v_gone text[] := '{}'; v_un jsonb := '[]'; v_keep jsonb := '{}'; v_done boolean := false;
 begin
   perform private.fs_need_admin(); perform private.fs_need_open(p_term);
   if p_what is null or p_what not in ('rooms', 'areas', 'keepers', 'advisors', 'last') then raise exception 'ชนิดไฟล์ไม่ถูกต้อง'; end if;
@@ -332,10 +355,11 @@ begin
   end if;
 
   if p_what in ('keepers', 'advisors', 'last') then
+    v_keep := private.fs_choices(p_term);   -- read before the rows are replaced
     select coalesce(jsonb_agg(z.nm order by z.nm), '[]') into v_un from (
       select u.nm from (select x ->> 'name' nm from jsonb_array_elements(v_ok) x where p_what = 'last'
         union select nn.value from jsonb_array_elements(v_ok) x, jsonb_array_elements_text(x -> 'names') nn where p_what <> 'last') u
-      where not exists (select 1 from private.fs_accounts() a where a.k = private.fs_name_key(u.nm))) z;
+      where not v_keep ? private.fs_name_key(u.nm) and not exists (select 1 from private.fs_accounts() a where a.k = private.fs_name_key(u.nm))) z;
   end if;
 
   if p_save and jsonb_array_length(v_err) = 0 then
@@ -355,11 +379,11 @@ begin
         select x.place, x.dow, x.period, x.name from jsonb_to_recordset(v_ok) x(place uuid, dow int, period int, name text)
         on conflict (place_id, dow, name) do nothing;
     end if;
-    perform private.fs_link(p_term);
+    perform private.fs_link(p_term, v_keep);
     perform private.fs_log('นำเข้า Excel', format('%s: เพิ่ม %s เปลี่ยน %s', case p_what when 'rooms' then 'ห้อง' when 'areas' then 'เขตพื้นที่' when 'keepers' then 'ครูเจ้าของห้อง' when 'advisors' then 'ครูที่ปรึกษา' else 'ครูคาบสุดท้าย' end, v_add, v_chg));
     v_done := true;
   end if;
-  return jsonb_build_object('add', v_add, 'change', v_chg, 'same', v_same, 'gone', cardinality(v_gone), 'gone_codes', to_jsonb(v_gone[1:50]), 'errors', v_err, 'unmatched', v_un, 'saved', v_done);
+  return jsonb_build_object('add', v_add, 'change', v_chg, 'same', v_same, 'gone', cardinality(v_gone), 'gone_codes', to_jsonb(v_gone[1:50]), 'errors', v_err, 'unmatched', v_un, 'shared', private.fs_shared(array(select jsonb_array_elements_text(v_un))), 'saved', v_done);
 end $$;
 
 create function public.fs_place_save(p jsonb) returns uuid language plpgsql security definer set search_path to '' as $$
@@ -385,12 +409,16 @@ begin
     insert into public.fs_places (term_id, kind, code, grp, classes, detail) values (v_term, v_kind, v_code, v_grp, v_cls, nullif(private.fs_person(p ->> 'detail'), '')) returning id into v_id;
   else
     update public.fs_places set code = v_code, grp = v_grp, classes = v_cls, detail = nullif(private.fs_person(p ->> 'detail'), ''), active = coalesce((p ->> 'active')::boolean, active) where id = v_id;
+    -- advisors of a class that is no longer part of this area stay on the area (cls '') instead of vanishing from the form
+    insert into public.fs_keepers (place_id, cls, name, user_id) select k.place_id, '', k.name, k.user_id from public.fs_keepers k where k.place_id = v_id and k.cls <> '' and k.cls <> all (v_cls)
+      on conflict (place_id, cls, name) do nothing;
+    delete from public.fs_keepers where place_id = v_id and cls <> '' and cls <> all (v_cls);
   end if;
   perform private.fs_log('บันทึกห้อง / เขต', v_grp || ' ' || v_code || case when coalesce((p ->> 'active')::boolean, true) then '' else ' (ปิดใช้)' end);
   return v_id;
 end $$;
 
--- [{name, cls?, user_id?}] and [{dow, period, name, user_id?}]: user_id is optional (a name shared by two accounts is settled here by hand)
+-- [{name, cls?, user_id?}] and [{dow, period, name, user_id?}]: user_id is optional (the form sends back the link a name already has)
 create function public.fs_people_save(p_place uuid, p_keepers jsonb, p_last jsonb) returns void language plpgsql security definer set search_path to '' as $$
 declare v_p public.fs_places;
 begin
@@ -422,6 +450,27 @@ create function public.fs_relink(p_term uuid) returns int language plpgsql secur
 begin
   perform private.fs_need_admin(); perform private.fs_need_open(p_term);
   return private.fs_link(p_term);
+end $$;
+
+-- the admin says which account a name in the lists belongs to (two accounts with one name, or a name written differently): every room of the term
+create function public.fs_person_set(p_term uuid, p_name text, p_user uuid) returns int language plpgsql security definer set search_path to '' as $$
+declare v_k text := private.fs_name_key(p_name); v_who text; v_a int; v_b int;
+begin
+  perform private.fs_need_admin(); perform private.fs_need_open(p_term);
+  if v_k = '' then raise exception 'ไม่มีชื่อ'; end if;
+  v_who := (select coalesce(nullif(pr.name, ''), '-') from public.profiles pr where pr.id = p_user and pr.role in ('teacher', 'inspector', 'grade_head', 'counselor', 'admin', 'executive'));
+  if v_who is null then raise exception 'ต้องเลือกบัญชีบุคลากร'; end if;
+  update public.fs_keepers k set user_id = p_user where private.fs_name_key(k.name) = v_k and k.place_id in (select p.id from public.fs_places p where p.term_id = p_term);
+  get diagnostics v_a = row_count;
+  update public.fs_last_teachers l set user_id = p_user where private.fs_name_key(l.name) = v_k and l.place_id in (select p.id from public.fs_places p where p.term_id = p_term);
+  get diagnostics v_b = row_count;
+  if v_a + v_b = 0 then raise exception 'ไม่พบชื่อนี้ในรายชื่อของเทอม'; end if;
+  if to_regclass('public.fs_report_people') is not null then
+    update public.fs_report_people rp set user_id = p_user where private.fs_name_key(rp.name) = v_k and rp.user_id is distinct from p_user
+      and rp.report_id in (select r.id from public.fs_reports r join public.fs_places p on p.id = r.place_id where p.term_id = p_term);
+  end if;
+  perform private.fs_log('ผูกชื่อครูกับบัญชี', private.fs_person(p_name) || ' → ' || v_who);
+  return v_a + v_b;
 end $$;
 
 -- ---------- team ----------
