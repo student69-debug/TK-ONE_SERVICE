@@ -446,9 +446,10 @@
     const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false }).format(now);
     const hello = hr < 12 ? 'สวัสดีตอนเช้า' : hr < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
     const app = (c, ic, label, href, n0) => `<a class="hm-app ${c}" href="${href}"><span class="hm-app-ic">${icon(ic)}${n0 ? `<em>${n0 > 99 ? '99+' : n0}</em>` : ''}</span><span>${esc(label)}</span></a>`;
-    // แอปของฉัน = only the request forms + ป้อมยาม (owner, 20 Dec 2026: "ใส่เฉพาะแบบฟอร์มขอใช้บริการ … ส่วนเมนูอื่น ให้เลือกที่ sidebar")
+    // แอปของฉัน = request forms + ภาพรวมงานซ่อม (owner, 20 Dec 2026 later: "เพิ่มภาพรวมงานแจ้งซ่อม") + ป้อมยาม (owner, 20 Dec 2026: "ใส่เฉพาะแบบฟอร์มขอใช้บริการ … ส่วนเมนูอื่น ให้เลือกที่ sidebar")
     const apps = [
       repOn && app('a1', 'square-pen', 'แจ้งซ่อม', '#/new'),
+      repOn && app('a2', 'layout-dashboard', 'ภาพรวมงานซ่อม', '#/board'),
       !hid('svc') && app('a3', 'calendar-plus', 'จองห้องประชุม', '#/svc/new'),
       !hid('veh') && app('a5', 'car-front', 'ขอใช้รถ', '#/veh/new'),
       secVeh && app('a6', 'car', 'แจ้งย้ายรถ', '#/sec/move'),
