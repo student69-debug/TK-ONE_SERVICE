@@ -74,7 +74,7 @@
     // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
     notices: [],
     async loadNotices() {
-      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%';
+      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%';
       // the minute refresh asks only "anything newer than the newest I have?" (one id); the list is read again only when there is
       // (owner, 10 Dec 2026). The 30-day window still moves on: the full read runs at least once an hour.
       if (this.notices && this.notices.length && this.noticesAt && Date.now() - this.noticesAt < 3600000) {
@@ -192,6 +192,7 @@
         items: [...it('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย'), ...it('sec/my', 'car-front', 'รถของฉัน', !hid('sec')), ...it('sec/move', 'car', 'แจ้งย้ายรถ', !hid('sec')),
           ...it('sec/gate', 'scan-line', 'ป้อมยาม', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
+      ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
       { id: 'rep', ic: 'table-2', label: 'รายงานข้อมูล', re: /^report/, always: true,
         items: Store.reportOk ? [...it('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ', !hid('repair')), ...it('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง', !hid('veh')), ...it('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา', !hid('svc'))] : [] },
@@ -200,6 +201,29 @@
     ].filter((g) => g.items.length && (g.always || !hid(g.id)));
   }
   const groupOf = () => groups().find((g) => g.re.test(route));
+  /* กิจกรรม 5ส. (js/fives.js, owner, 20 Dec 2026): loaded only when one of its pages opens; its switch is tk_status().fives (undefined = not installed, so nothing shows) */
+  const fivesOn = () => !!(Store.tk && Store.tk.fives !== undefined) && !hid('fives');
+  let fivesJob = null;
+  function loadFives() {
+    if (window.Fives) return Promise.resolve();
+    if (!fivesJob) {
+      const v = ((document.querySelector('script[src*="js/repair.js"]') || {}).src || '').split('?')[1] || '';
+      fivesJob = new Promise((ok, no) => {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/fives.css?' + v;
+        document.head.insertBefore(l, document.querySelector('link[href*="css/dark.css"]'));
+        const sc = document.createElement('script'); sc.src = 'js/fives.js?' + v; sc.onload = ok;
+        sc.onerror = () => { fivesJob = null; l.remove(); sc.remove(); no(new Error('โหลดหน้ากิจกรรม 5ส. ไม่สำเร็จ')); };
+        document.body.appendChild(sc);
+      });
+    }
+    return fivesJob;
+  }
+  function fivesPage(sub, q) {
+    if (window.Fives) return Fives.route(sub, q);
+    const at = location.hash;
+    setPage('กิจกรรม 5ส.', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    loadFives().then(() => { if (location.hash === at) render(); }, (e) => { if (location.hash === at) setPage('กิจกรรม 5ส.', `<div class="notice warn">${esc(e.message)} · ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้อีกครั้ง</div>`); });
+  }
   // the strip of every page in the current service (only when it has more than one page)
   function subNav() {
     if (window.Sec && Sec.loaded && Sec.isGuardDevice()) return '';
@@ -216,6 +240,13 @@
       return;
     }
     const cur = groupOf();
+    // a student of the 5S team: only that service
+    if (Store.student) {
+      $('#nav').innerHTML = a('5s', 'sparkles', 'กิจกรรม 5ส.', true);
+      const bs = $('#bnav');
+      if (bs) bs.innerHTML = `<a href="#/5s" class="on">${icon('sparkles')}<span>5ส.</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
+      return;
+    }
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
     $('#nav').innerHTML = `<a class="nav-hub" href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>`
       + a('', 'layout-grid', 'หน้าแรก', route === '' || route.startsWith('?'))
@@ -455,6 +486,7 @@
       !hid('veh') && app('a5', 'car-front', 'ขอใช้รถ', '#/veh/new'),
       secVeh && app('a6', 'car', 'แจ้งย้ายรถ', '#/sec/move'),
       secVeh && app('a4', 'scan-line', 'ป้อมยาม', '#/sec/gate'),
+      fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
     ].filter(Boolean).join('');
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
@@ -1210,7 +1242,7 @@
   const seenAt = () => ls.get(seenKey()) || '';
   // notices of a service switched off are not shown (by tag: repair… / svc… / veh…)
   // emergency notices (sec-alert / -declared / -ended / -help / -dismissed) show even when the vehicle part ("sec") is switched off
-  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
+  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
   function bell() {
     const items = hid('repair') ? [] : Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
@@ -1248,7 +1280,7 @@
   /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
      TK ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
      new requests in the database (admins may still test). ---- */
-  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'] };
+  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'] };
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
@@ -1268,7 +1300,7 @@
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
   /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK ONE admins only; the database decides (tk_audit) ---- */
-  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], sys: ['ระบบ', 'settings'] };
+  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], sys: ['ระบบ', 'settings'] };
   const INV_ACT = { inv_in: 'รับพัสดุเข้า', inv_out: 'เบิกพัสดุ', inv_return: 'คืนพัสดุ', inv_adjust: 'ปรับยอดพัสดุ' };
   const MORE_ACT = { admin_equipment: 'ตั้งค่าอุปกรณ์', admin_roles: 'ตั้งค่าสิทธิ์', admin_room: 'ตั้งค่าห้อง', admin_rules: 'ตั้งค่าเงื่อนไข', layout_set: 'แนบผังการจัด', gate_pass: 'ผ่านด่านตรวจ', override: 'อนุมัติแบบยกเว้น' };
   const bkkDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
@@ -1282,6 +1314,7 @@
     if (!x.ref) return '';
     if (x.service === 'svc') return '#/svc/r/' + x.ref;
     if (x.service === 'veh') return '#/veh/r/' + x.ref;
+    if (x.service === 'fives') return '';
     return '#/r/' + x.ref;   // repair, and stock moves of a job
   }
   async function logPage(q) {
@@ -1332,7 +1365,7 @@
       <label class="switch"><input type="checkbox" data-tk="${k}" ${on ? 'checked' : ''} aria-label="${esc(label)}"><span></span></label></div>`;
     setPage('จัดการระบบ', `<div class="svc-dh"><div><h2>จัดการระบบ</h2><p class="muted">เปิด / ปิดการรับคำขอของแต่ละบริการ และปิดปรับปรุงทั้งระบบชั่วคราว</p></div></div>
       <div class="card"><div class="card-head"><h3>${icon('toggle-right')} การให้บริการ (แสดง / ซ่อนจากเว็บ)</h3></div><div class="card-body tk-sws">
-        ${Object.entries(TKS).map(([k, [l, ic]]) => sw(k, l, s[k] ? 'แสดงบนเว็บ ทุกคนใช้งานและยื่นคำขอใหม่ได้' : 'ซ่อนจากเว็บ: ผู้ใช้ไม่เห็นเมนู หน้า รายการ และการแจ้งเตือนของบริการนี้ และส่งข้อมูลใหม่ไม่ได้ · ผู้ดูแลยังเห็นและทดสอบได้', ic, s[k], false)).join('')}
+        ${Object.entries(TKS).filter(([k]) => s[k] !== undefined).map(([k, [l, ic]]) => sw(k, l, s[k] ? 'แสดงบนเว็บ ทุกคนใช้งานและยื่นคำขอใหม่ได้' : 'ซ่อนจากเว็บ: ผู้ใช้ไม่เห็นเมนู หน้า รายการ และการแจ้งเตือนของบริการนี้ และส่งข้อมูลใหม่ไม่ได้ · ผู้ดูแลยังเห็นและทดสอบได้', ic, s[k], false)).join('')}
       </div></div>
       <div class="card"><div class="card-head"><h3>${icon('construction')} ปิดปรับปรุงระบบชั่วคราว</h3></div><div class="card-body tk-sws">
         ${sw('maintenance', 'โหมดปิดปรับปรุง (Maintenance)', 'เปิดแล้วผู้ใช้ทุกคนเห็นหน้า "ปิดปรับปรุงชั่วคราว" และยื่นคำขอไม่ได้ · เฉพาะผู้ดูแลระบบ TK ONE เข้าใช้และทดสอบได้', 'construction', s.maintenance, true)}
@@ -1437,11 +1470,13 @@
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
     $('#bell-box').hidden = true;
+    if (Store.student && !/^5s(\/|$)/.test(path)) { location.replace('#/5s'); return; }
+    if (window.Fives) Fives.left(path);   // reports not sent yet: remind when leaving the inspection page
     // a service switched off: every page of it is closed for users (a link from an old notice lands here too)
     // a guard tablet stays on the security pages
     if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
-      : /^sec\/(my|all|pass)/.test(path) ? 'sec'
+      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (path.startsWith('r/')) return detail(path.slice(2));
@@ -1449,6 +1484,7 @@
     // a service switched off (or maintenance): its request forms are closed for everyone but TK ONE admins; the database refuses too (private.tk_gate)
     const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
+    if (/^5s(\/|$)/.test(path) && fivesOn()) return fivesPage(path.slice(3), q);
     if (path === 'sys') return sysPage();
     if (path === 'log') return logPage(q);
     if (path === 'new') return form(null);
@@ -1529,6 +1565,7 @@
     redraw = () => signInScreen(msg, ($('#si') && $('#si').email.value) || email);
     authPage(`<form class="login auth-form" id="si" novalidate>${welcomeHtml(esc(t('welcome')), esc(t('welcomeSub')))}
       ${msg ? noticeHtml('info', esc(msg), 'warn') : ''}
+      ${!msg && /^#\/5s/.test(location.hash) ? noticeHtml('graduation-cap', `นักเรียน: เข้าระบบที่<a href="${SL_URL}">หน้านักเรียนของ Student Life</a> แล้วเปิดลิงก์นี้อีกครั้ง`) : ''}
       <div class="field"><label>${esc(t('email'))} <span class="req">*</span></label>${fieldIc('mail', `<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th" value="${esc(email)}">`)}</div>
       <div class="field"><div class="field-head"><label>${esc(t('password'))} <span class="req">*</span></label><a href="#" data-forgot>${esc(t('forgot'))}</a></div>${fieldIc('lock', '<input class="input" type="password" name="password" required autocomplete="current-password" placeholder="••••••••">', true)}</div>
       <label class="auth-remember" title="${esc(t('rememberHint'))}"><input type="checkbox" name="remember" ${remembers() ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>${esc(t('remember'))}</span></label>
@@ -1587,20 +1624,37 @@
       // speed (round 25e, 16 Dec 2026): two rounds of requests instead of five. Round 1 asks everything that needs only the account id at once
       // (profile, roles, switches, report access, the room / vehicle settings); round 2 the lists. What a person may read is still decided by RLS.
       Store.profile = { id: session.user.id };   // me() for the module settings below; replaced by the real profile
-      const okInit = (m) => (m ? m.init().then(() => true, () => false) : Promise.resolve(false));
+      // a student of the 5S team on this device last time: ask for the account and the switches only
+      const wasStudent = ls.get('tk-student') === session.user.id, none = Promise.resolve({ data: [] });
+      const okInit = (m) => (m && !wasStudent ? m.init().then(() => true, () => false) : Promise.resolve(false));
       const [{ data: p, error }, { data: rr }, , , svcOk, vehOk, secOk] = await Promise.all([
         sb.from('profiles').select('id,name,email,role').eq('id', session.user.id).maybeSingle(),
-        sb.from('repair_roles').select('role').eq('user_id', session.user.id),
+        wasStudent ? none : sb.from('repair_roles').select('role').eq('user_id', session.user.id),
         // maintenance mode: only TK ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
         Store.loadTk().catch(() => null),
         // รายงานข้อมูล: TK ONE admins and deputy directors only — the database decides (tk_report_access)
-        sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; }),
+        wasStudent ? none : sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; }),
         okInit(window.Svc), okInit(window.Veh), okInit(window.Sec)]);
       if (error) throw error;
       if (window.Sec && !secOk) Sec.loaded = false;
       // role security = a paired guard tablet (sec_roles guard) → security pages only; the Student Life gate TV account stays out
       const guardDev = !!(p && p.role === 'security' && window.Sec && Sec.loaded && Sec.myRoles.includes('guard'));
       if (p && p.role === 'intern') { Store.profile = null; return signInScreen('บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR (student69-debug.github.io/TK-HR)'); }
+      // student accounts (role parent) get กิจกรรม 5ส. and nothing else, and only while it is switched on
+      Store.roles = new Set(); Store.student = !!(p && p.role === 'parent' && Store.tk && Store.tk.fives === true);
+      if (p && p.role !== 'parent' && wasStudent) { ls.set('tk-student', ''); return boot(); }
+      if (Store.student) {
+        ls.set('tk-student', session.user.id);
+        Store.profile = { ...p, name: p.name || 'นักเรียน' }; Store.reportOk = false;
+        if (Store.tk.maintenance) return maintenanceScreen();
+        ['Svc', 'Veh', 'Sec'].forEach((m) => { if (window[m]) window[m].loaded = false; });
+        await Store.loadNotices().catch(() => null);
+        $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
+        document.body.classList.add('fs-student');
+        $('#user-name').textContent = Store.profile.name;
+        await checkNotices();
+        return render();
+      }
       if (!p || ['pending', 'parent', 'none'].includes(p.role) || (p.role === 'security' && !guardDev)) { Store.profile = null; return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)'); }
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
@@ -1667,6 +1721,7 @@
     // a service switched off / on again: start again, so its menu, data and pages disappear / come back (users; admins see everything anyway)
     const svcFlags = (s) => JSON.stringify(s ? Object.keys(TKS).map((k) => s[k] !== false) : null);
     if (!Store.isAdmin() && tkChanged && svcFlags(Store.tk) !== svcFlags(JSON.parse(tkBefore || 'null')) && !$('#dialog-root').innerHTML) return location.reload();
+    if (Store.student) { checkNotices(); return; }
     if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin)/)) return;
     const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at]),
       window.Veh && Veh.loaded ? Veh.list.map((x) => [x.id, x.status, x.updated_at]) : 0]);
@@ -1684,7 +1739,7 @@
     // the moves / report tabs and the รายงานข้อมูล pages read their own data: leave them alone
     // security pages: redraw when their lists changed, but never the guard's search or a page with a form being filled
     const secMoved = secSig() !== secBefore && !/^#\/sec\/(gate|sos|admin|pass)/.test(location.hash) && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
-    if ((tkChanged || sig() !== before || secMoved) && !/tab=(moves|report)|^#\/(report|log)/.test(location.hash)) render();
+    if ((tkChanged || sig() !== before || secMoved) && !/tab=(moves|report)|^#\/(report|log|5s)/.test(location.hash)) render();
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)

@@ -469,5 +469,5 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, download, parseCSV };
+  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();
