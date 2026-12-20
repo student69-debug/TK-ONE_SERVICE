@@ -59,3 +59,18 @@ html[data-theme="dark"] :is(.cr-kicker,.cr-num){background:rgba(255,255,255,.08)
 html[data-theme="dark"] .cr-acts .btn{background:#85CED1;color:#0B3A42}
 html[data-theme="dark"] .cr-acts .btn.out{background:transparent;color:var(--ink-900);border-color:rgba(255,255,255,.35)}
 html[data-theme="dark"] .cr-dot{background:rgba(255,255,255,.3)}html[data-theme="dark"] .cr-dot.on{background:#85CED1}
+/* pastel number cards (svc-st) on dark (20 Dec 2026) */
+html[data-theme="dark"] .svc-st{border-color:rgba(255,255,255,.08);box-shadow:none}
+html[data-theme="dark"] .svc-st::after{background:rgba(255,255,255,.05)}
+html[data-theme="dark"] .svc-st-ic{background:rgba(255,255,255,.08)}
+html[data-theme="dark"] .svc-st b,html[data-theme="dark"] .svc-st strong,html[data-theme="dark"] .svc-st small{color:var(--sc)}
+html[data-theme="dark"] .svc-st.blue{--sc:#BFD3FF;background:linear-gradient(135deg,#1A2745,#1E3360)}
+html[data-theme="dark"] .svc-st.green{--sc:#BDEFCF;background:linear-gradient(135deg,#15301F,#1A402A)}
+html[data-theme="dark"] .svc-st.purple{--sc:#DCD0FF;background:linear-gradient(135deg,#261D45,#30245A)}
+html[data-theme="dark"] .svc-st.orange{--sc:#FFD3AD;background:linear-gradient(135deg,#3A2415,#4A2C17)}
+html[data-theme="dark"] .svc-st.teal{--sc:#BDEBEC;background:linear-gradient(135deg,#123338,#174249)}
+html[data-theme="dark"] .svc-st.red{--sc:#FFC7C7;background:linear-gradient(135deg,#3D1A1C,#4E2023)}
+html[data-theme="dark"] a.svc-st:hover{color:var(--sc)}
+html[data-theme="dark"] .cards-row .stat:first-child{background:linear-gradient(135deg,#1C4A52,#28656C);color:#D9F3F4;box-shadow:none}
+html[data-theme="dark"] .cards-row .stat:first-child .stat-label,html[data-theme="dark"] .cards-row .stat:first-child .stat-val{color:#D9F3F4}
+html[data-theme="dark"] .cards-row .stat:first-child .stat-ic{background:rgba(255,255,255,.1);color:#D9F3F4}

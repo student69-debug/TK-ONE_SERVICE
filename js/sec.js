@@ -169,7 +169,7 @@
       : st('blue', 'car-front', 'รถของฉัน', myCars().filter((x) => x.status !== 'retired').length, 'คัน', '#/sec/my')
         + st('teal', 'car', 'แจ้งย้ายรถ', openMoves.length, 'ที่เกี่ยวกับฉัน', '#/sec/move'));
     page('งานรักษาความปลอดภัย', head2('งานรักษาความปลอดภัย', 'รถเข้าออก · แจ้งย้ายรถ · แผนเผชิญเหตุ',
-      `${vehOff() ? '' : `<a class="btn secondary" href="#/sec/my">${icon('car-front', 'i16')}รถของฉัน</a><a class="btn secondary" href="#/sec/move">${icon('car', 'i16')}แจ้งย้ายรถ</a>`}${guard() ? `<a class="btn blue" href="#/sec/gate">${icon('scan-line', 'i16')}ป้อมยาม</a>` : ''}`)
+      `${vehOff() ? '' : `<a class="btn secondary" href="#/sec/my">${icon('car-front', 'i16')}รถของฉัน</a><a class="btn secondary" href="#/sec/move">${icon('car', 'i16')}แจ้งย้ายรถ</a>`}${guard() || !vehOff() ? `<a class="btn ${guard() ? 'blue' : 'secondary'}" href="#/sec/gate">${icon('scan-line', 'i16')}ป้อมยาม</a>` : ''}`)
       + `<a class="sos-big" href="#/sec/sos">${icon('siren')}<span><b>แจ้งเหตุฉุกเฉิน</b><small>ไฟไหม้ · บุคคลอันตราย · เหตุอื่น</small></span></a>`
       + (live ? `<a class="notice danger" href="#/sec/i/${esc(live.id)}">${icon('siren', 'i16')}<span>${live.drill ? 'ซ้อม: ' : ''}${esc(INC[live.kind][0])} · ${esc(live.place)} — กดเพื่อรายงาน / ดูศูนย์สั่งการ</span></a>` : '')
       + (commander() && rep.length ? `<div class="notice warn">${icon('bell-ring', 'i16')}<span>มีการแจ้งเหตุรอประกาศ ${rep.length} เรื่อง: ${rep.map((x) => `<a href="#/sec/i/${esc(x.id)}">${esc(INC[x.kind][0])} · ${esc(x.place)}</a>`).join(' · ')}</span></div>` : '')

@@ -795,3 +795,5 @@ Owner, with 3 phone screenshots: "drop down ที่ sidebar ให้มีเ
 - Checked with the fake-data harness at 375 / 768 / 1280, light + dark: nothing wider than the screen. Not tried with real accounts / a real phone. Open: 93 linked cars whose owner_name differs from the account name — owner not answered, unchanged.
 
 - 20 Dec 2026 later (owner: "เพิ่มภาพรวมงานแจ้งซ่อม"): แอปของฉัน has a tile ภาพรวมงานซ่อม (#/board, a2, only when repair is on) after แจ้งซ่อม; ?v=20261218f.
+
+- 20 Dec 2026 later (owner: "เพิ่มเมนูป้อมยามข้างแจ้งย้ายรถ · แถบสีขึ้นตรงรูปบ้านเมื่ออยู่หน้าแรก"): security overview head has ป้อมยาม for every teacher when vehicles are on (blue for guards, secondary for others → findPage); setPage toggles `.topbar .home-btn.on` only on หน้าแรก (style already in theme.css). dark.css: dark variants for `.svc-st` number cards and `.cards-row .stat:first-child`. ?v=20261218g.
