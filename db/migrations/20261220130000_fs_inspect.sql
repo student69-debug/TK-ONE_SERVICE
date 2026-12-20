@@ -1,4 +1,4 @@
--- กิจกรรม 5ส. (2 of 3): reports of one room / area per day, photos, confirmation, corrections, notices, results. NOT INSTALLED until the owner confirms.
+-- กิจกรรม 5ส. (2 of 3): reports of one room / area per day, photos, confirmation, corrections, notices, results. Installed 20 Dec 2026 (owner approved).
 do $g$ begin if to_regclass('public.fs_places') is null then raise exception 'run fs_core first'; end if; end $g$;
 
 create table public.fs_reports (

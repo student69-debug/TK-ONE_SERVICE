@@ -1,5 +1,5 @@
 -- กิจกรรม 5ส. (1 of 3): tables, roles, service switch, term data. Spec: docs/specs/2026-12-20-five-s-design.md
--- NOT INSTALLED until the owner confirms. Order: fs_core, fs_inspect, fs_reports. The switch stays OFF after install.
+-- Installed 20 Dec 2026 (owner approved). Order: fs_core, fs_inspect, fs_reports. The switch stays OFF after install.
 -- Every table: RLS on, no policy, no grant; people reach the data only through the fs_* functions, which check the role themselves.
 do $g$ begin
   if exists (select 1 from pg_class c where c.relname like 'fs\_%' and c.relkind in ('r', 'v') and c.relnamespace in ('public'::regnamespace, 'private'::regnamespace))

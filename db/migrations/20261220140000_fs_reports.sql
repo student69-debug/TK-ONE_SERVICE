@@ -1,4 +1,4 @@
--- กิจกรรม 5ส. (3 of 3): the printed summaries, counted in the database. NOT INSTALLED until the owner confirms.
+-- กิจกรรม 5ส. (3 of 3): the printed summaries, counted in the database. Installed 20 Dec 2026 (owner approved).
 -- Only confirmed reports count; the head tells how many still wait. Owner / last period / advisor are never added together.
 do $g$ begin if to_regclass('public.fs_report_people') is null then raise exception 'run fs_inspect first'; end if; end $g$;
 
