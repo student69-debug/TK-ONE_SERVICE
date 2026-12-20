@@ -793,3 +793,5 @@ Owner, with 3 phone screenshots: "drop down ที่ sidebar ให้มีเ
 - **แจ้งย้ายรถ restored** (round 34 removal reverted with `git apply -R` of the 32fdb49 sec.js diff); RPC grants restored in migration **sec_move_back_teacher_find** (claude/db/migrations/20261220100000_…).
 - **ป้อมยาม for every teacher:** `#/sec/gate` = guards → gatePage (sec_lookup, photo, log); others → `findPage` = `sec_find(p_plate)` (SECURITY DEFINER, search_path '', `private.is_staff()`, ≥3 chars, active cars only, returns kind / plate / province / sticker / teacher name / dept — no photo, status or gate log; anon none) + "แจ้งย้ายรถ" link per hit. Rolled-back: teacher 1 hit, parent refused 42501, anon no execute.
 - Checked with the fake-data harness at 375 / 768 / 1280, light + dark: nothing wider than the screen. Not tried with real accounts / a real phone. Open: 93 linked cars whose owner_name differs from the account name — owner not answered, unchanged.
+
+- 20 Dec 2026 later (owner: "เพิ่มภาพรวมงานแจ้งซ่อม"): แอปของฉัน has a tile ภาพรวมงานซ่อม (#/board, a2, only when repair is on) after แจ้งซ่อม; ?v=20261218f.
