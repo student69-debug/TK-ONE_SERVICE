@@ -30,5 +30,5 @@ select u.id, x.unit, x.role, 'ตั้งค่าโดยระบบ (ทด
 from auth.users u
 cross join (select k as unit, r as role from jsonb_object_keys((select value from public.svc_settings where key = 'units')) k, unnest(array['staff', 'lead']) r
             union all select '*', 'approver' union all select '*', 'override') x
-where lower(u.email) = 'sirisak.wich@thk.ac.th'
+where lower(u.email) = 'staff-1@example.invalid'
   and not exists (select 1 from public.svc_roles s where s.user_id = u.id and s.unit = x.unit and s.role = x.role);

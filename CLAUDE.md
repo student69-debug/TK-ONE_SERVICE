@@ -46,7 +46,7 @@ Still waiting on the owner: **a photo of the paper repair form** and **the real 
   **THK-Repair admins are its own, apart from Student Life (owner, 8 Dec 2026: "แยก admin กับ แอพ student life")**: only `repair_roles` counts;
   a Student Life admin has no repair power unless given a role here. A repair `admin` counts as every role (approver, technician, storekeeper)
   in `private.repair_has`. Roles are set on **ผู้ใช้และสิทธิ์** (repair admins only; staff list via `repair_staff_list()` because profiles are
-  readable only by Student Life admins) → tick → บันทึก in the row. The last repair admin cannot be removed. First admin: sirisak.wich@thk.ac.th
+  readable only by Student Life admins) → tick → บันทึก in the row. The last repair admin cannot be removed. First admin: staff-1@example.invalid
   (migration `20261208150000_repair_admin_separate.sql`, applied 8 Dec 2026, 16 rolled-back checks PASS).
 - **Flow / statuses:** draft (ร่าง) → pending_approval (รออนุมัติ) → approved (รอมอบหมายช่าง) or rejected → assigned → in_progress ⇄ waiting_procurement (รอจัดซื้อ / อะไหล่) → completed; cancelled (requester, before approval).
   - Submit needs the requester's on-screen signature; the DB issues the number `<AIR|ELEC|PLUMB|PLACE>-<พ.ศ.>-0001` (per category per Buddhist year, row-locked counter, never duplicated).
@@ -499,7 +499,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 - Vehicle print: the doc-number box at the top right is removed (the number stays in the PDF file name at the top). The repair print keeps its box.
 - **Fix "column reference e is ambiguous" on ตั้งค่าห้องประชุม → บันทึกสิทธิ์:** migration `20261210180000_svc_admin_roles_fix.sql` (applied):
   svc_admin_roles loop variable `v_el`, alias `j` (same bug as veh_admin_roles in round 13). Rolled-back call as the admin = 4 roles saved.
-- Owner asked: sirisak.wich@thk.ac.th gets EVERY room-booking role to test (all 6 units staff + lead, approver, override = 14 rows, by_name
+- Owner asked: staff-1@example.invalid gets EVERY room-booking role to test (all 6 units staff + lead, approver, override = 14 rows, by_name
   'ตั้งค่าโดยระบบ (ทดสอบ)') — **to be narrowed later by the owner** on ตั้งค่าห้องประชุม → people.
 - Round 15b (?v=20261210h, owner: "คำว่ากระดาษทั้งหมดในระบบ ขอใช้รถ ให้ใช้คำว่าเอกสารแทนทั้งหมด"): every "กระดาษ" in js/veh.js → "เอกสาร"
   (history labels บันทึกจากเอกสาร, detail ลงนามบนเอกสาร, the officer's notice); migration `20261210190000_veh_paper_word.sql` (applied) patched the one
@@ -567,7 +567,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 
 ## Round 19 (11 Dec 2026): vehicle deputy = an executive account
 
-- Owner: "เพิ่ม email krongphong230926@gmail.com เข้าฐานข้อมูล และตั้งเป็นสิทธิ์รองผู้อำนวยการในงานขอใช้รถ". The account already existed (Student Life role **executive**).
+- Owner: "เพิ่ม email staff-2@example.invalid เข้าฐานข้อมูล และตั้งเป็นสิทธิ์รองผู้อำนวยการในงานขอใช้รถ". The account already existed (Student Life role **executive**).
   Added veh_roles `deputy` (by_name 'ตั้งค่าโดยระบบ (คำสั่งเจ้าของระบบ)'); the earlier deputy row stays → **2 deputies** (either may sign; the owner may remove one on ตั้งค่ารถ).
 - Executives are read-only everywhere through `private.readonly_guard` (fires inside veh_action too), so the deputy step would have been refused.
   Migration `20261211090000_veh_deputy_executive.sql` (applied as veh_deputy_executive): exception like ปค.03 / sv_room_checks — an executive may
@@ -653,7 +653,7 @@ never through the chat); then "ทำหน้าเว็บคลังพั�
 
 ## Round 22 (11 Dec 2026, ?v=20261210p): หัวหน้างานโสตทัศนศึกษา sets up the loan equipment
 
-- Owner: "เพิ่มสิทธิ์ nontachai@thk.ac.th ตั้งค่าห้องประชุมได้เฉพาะ อุปกรณ์ที่ให้ยืม (ไม่เกี่ยวกับคลังพัสดุ) และเป็น เจ้าหน้าที่, หัวหน้าฝ่ายงานโสตทัศนศึกษา และสิทธิ์ อนุมัติห้องได้ เท่านั้น".
+- Owner: "เพิ่มสิทธิ์ staff-3@example.invalid ตั้งค่าห้องประชุมได้เฉพาะ อุปกรณ์ที่ให้ยืม (ไม่เกี่ยวกับคลังพัสดุ) และเป็น เจ้าหน้าที่, หัวหน้าฝ่ายงานโสตทัศนศึกษา และสิทธิ์ อนุมัติห้องได้ เท่านั้น".
 - **Migration `20261211160000_svc_av_lead_equipment.sql`** (applied as svc_av_lead_equipment): svc_roles for that account = av staff, av lead, '*' approver
   (by_name 'ตั้งค่าโดยระบบ (คำสั่งเจ้าของระบบ)'; the account is Student Life role teacher, no repair / vehicle role). `svc_admin_equipment` now allows
   `private.svc_admin()` **or `private.svc_has('lead', 'av')`** — a rule by role, not by e-mail, so any future หัวหน้างานโสตทัศนศึกษา gets it.
@@ -801,3 +801,5 @@ Owner, with 3 phone screenshots: "drop down ที่ sidebar ให้มีเ
 - 20 Dec 2026 later (owner: "ขยายการ์ดให้เต็มแถว · ป้อมยามให้เฉพาะบัญชี รปภ. ที่ให้สิทธิ์บันทึกเข้าออก ครูทั่วไปเห็นข้อมูลอย่างเดียว · ฝ่าย/กลุ่มจากงานแจ้งซ่อม · แจ้งย้ายรถบังคับรูป ส่งถึงเจ้าของรถและหัวหน้างาน"; migration **sec_gate_guard_only_move_photo**, ?v=20261218h): `sec_gate_log` now needs `private.sec_has('guard')` (= sec_roles guard on a profile with role security) — heads / admins / teachers only view (page shows "ดูข้อมูลอย่างเดียว" instead of the in / out buttons, `S.isGuardDevice()`); **no guard account existed on 20 Dec 2026 (1 head only)**, so nobody can record until the admin gives a security account the guard role. sec_move_requests.photo (check `<id>/move-*.jpg`); page uploads to sec-files `<new uuid>/move-<t>.jpg` (private.sec_upload_ok branch: staff, unused folder, 20 files a day), then `sec_move_request(p {id, photo, …})` requires that file owned by the caller; storage policy "sec move photos read" = may read the move row (reporter, car owner, sec_reads_all) or the uploader. Linked car → owner AND sec heads notified ("แจ้งย้ายรถ (แจ้งเจ้าของแล้ว)"); unlinked → guards + heads as before. moveDetail shows the photo (`.mv-pic`). Car form ฝ่าย / กลุ่มสาระ = select of `TK.DEPTS` (old typed value kept). `.cards-row>.stat:only-child` spans the row. Not copied to Drive (sec-files car photos are not either). Rolled-back: teacher gate_log refused, move without photo refused, with photo found + 2 notices, upload rule true / false.
 
 - 20 Dec 2026 (owner: "เปลี่ยนชื่อรถ 93 คันให้ตรงกับบัญชีครูเลย"): sec_vehicles.owner_name set to profiles.name for the 93 linked cars that differed (data change, run as one transaction). Old names backed up in private.tk_trial_backup src = sec_vehicles_owner_name_20261220 (doc_no = vehicle id, row = {id, owner_name}); undo = update from that backup. After: 264 linked cars, 0 differ. Unlinked (imported) cars untouched.
+
+- **No real e-mail addresses in this repo (owner, 20 Dec 2026):** it is public. The 3 staff addresses in this file and in 4 migrations were replaced by staff-1..3@example.invalid. Those migrations are already applied; the database was not touched. To run them again on another database, put the real address in by hand and never commit it.

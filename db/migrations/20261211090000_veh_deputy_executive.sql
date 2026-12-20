@@ -1,4 +1,4 @@
--- Owner, 11 Dec 2026: krongphong230926@gmail.com (Student Life role executive = read-only) is the vehicle deputy director (veh_roles deputy).
+-- Owner, 11 Dec 2026: staff-2@example.invalid (Student Life role executive = read-only) is the vehicle deputy director (veh_roles deputy).
 -- private.readonly_guard refuses every write by an executive, also inside veh_action (SECURITY DEFINER), so the deputy step
 -- (update veh_requests, delete veh_holds on refusal) needs the same kind of exception ปค.03 / sv_room_checks have:
 -- only veh_requests UPDATE and veh_holds DELETE, and only while the caller holds the veh deputy role. veh_action still checks
@@ -23,5 +23,5 @@ end $function$;
 insert into public.veh_roles (user_id, role, by_name, at)
 select p.id, 'deputy', 'ตั้งค่าโดยระบบ (คำสั่งเจ้าของระบบ)', now()
 from public.profiles p
-where lower(p.email) = lower('krongphong230926@gmail.com')
+where lower(p.email) = lower('staff-2@example.invalid')
   and not exists (select 1 from public.veh_roles r where r.user_id = p.id and r.role = 'deputy');

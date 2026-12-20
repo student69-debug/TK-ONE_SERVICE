@@ -1,4 +1,4 @@
--- จองห้องประชุม (owner, 11 Dec 2026): nontachai@thk.ac.th = เจ้าหน้าที่ + หัวหน้า งานโสตทัศนศึกษา + ผู้อนุมัติห้อง, and may set up ONLY the
+-- จองห้องประชุม (owner, 11 Dec 2026): staff-3@example.invalid = เจ้าหน้าที่ + หัวหน้า งานโสตทัศนศึกษา + ผู้อนุมัติห้อง, and may set up ONLY the
 -- loan equipment ("อุปกรณ์ที่ให้ยืม (ไม่เกี่ยวกับคลังพัสดุ)") in ตั้งค่าห้องประชุม — not rooms, people / roles or booking rules.
 -- Rule (not tied to the e-mail): a lead (หัวหน้า) of unit 'av' (งานโสตทัศนศึกษา) may add / edit loan equipment; everything else in the
 -- settings stays TK-ONE admin only (svc_admin_room / _roles / _rules unchanged).
@@ -30,5 +30,5 @@ insert into public.svc_roles (user_id, unit, role, by_name)
 select u.id, x.unit, x.role, 'ตั้งค่าโดยระบบ (คำสั่งเจ้าของระบบ)'
   from auth.users u join public.profiles p on p.id = u.id
  cross join (values ('av', 'staff'), ('av', 'lead'), ('*', 'approver')) x(unit, role)
- where lower(u.email) = 'nontachai@thk.ac.th'
+ where lower(u.email) = 'staff-3@example.invalid'
 on conflict (user_id, unit, role) do nothing;

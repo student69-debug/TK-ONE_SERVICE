@@ -1,5 +1,5 @@
 -- THK-Repair: its own admins, apart from Student Life (owner, 8 Dec 2026: "แยก admin กับ แอพ student life",
--- and make sirisak.wich@thk.ac.th the THK-Repair admin).
+-- and make staff-1@example.invalid the THK-Repair admin).
 -- Before: every Student Life admin (profiles.role = 'admin') held every repair role automatically and only they could set roles.
 -- After: only repair_roles counts. A repair admin (role 'admin' in repair_roles) holds every repair role and is the only one
 -- who may set roles; the last repair admin cannot be removed. Student Life admins see THK-Repair like any other teacher
@@ -47,12 +47,12 @@ create policy "own or repair admin read repair roles" on public.repair_roles for
 -- 5) the first THK-Repair admin
 insert into public.repair_roles (user_id, role, by_name)
 select p.id, 'admin', 'ตั้งค่าเริ่มต้น (เจ้าของระบบ)' from public.profiles p
- where lower(p.email) = 'sirisak.wich@thk.ac.th' and p.role not in ('pending', 'parent', 'security', 'none')
+ where lower(p.email) = 'staff-1@example.invalid' and p.role not in ('pending', 'parent', 'security', 'none')
 on conflict do nothing;
 do $c$ begin
-  if not exists (select 1 from public.repair_roles r join public.profiles p on p.id = r.user_id where r.role = 'admin' and lower(p.email) = 'sirisak.wich@thk.ac.th') then
-    raise exception 'sirisak.wich@thk.ac.th: no approved staff account'; end if;
+  if not exists (select 1 from public.repair_roles r join public.profiles p on p.id = r.user_id where r.role = 'admin' and lower(p.email) = 'staff-1@example.invalid') then
+    raise exception 'staff-1@example.invalid: no approved staff account'; end if;
 end $c$;
 insert into public.registry_history (student_id, action, detail, by_name)
 select null, 'สิทธิ์ระบบแจ้งซ่อม', trim(coalesce(p.name, '') || ' · ' || p.email) || ' · ผู้ดูแลระบบแจ้งซ่อม (แยกจากผู้ดูแล Student Life)', 'ตั้งค่าเริ่มต้น (เจ้าของระบบ)'
-  from public.profiles p where lower(p.email) = 'sirisak.wich@thk.ac.th';
+  from public.profiles p where lower(p.email) = 'staff-1@example.invalid';
