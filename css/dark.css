@@ -1,0 +1,61 @@
+/* Night mode (owner, 20 Dec 2026: "ใส่โหมดกลางคืน"). Loaded last; only active with <html data-theme="dark">
+   (js/theme-init.js sets it before the first paint, the moon / sun button in the top bar toggles it).
+   Colours: deep teal-grey surfaces, light text, the same teal accents. Printed forms, signature pads and
+   documents stay white on purpose (they are paper). */
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --page-bg:#0D181B;--surface:#14242A;--surface-2:#1A2E34;--line:#27403F;
+  --white:#14242A;
+  --ink-900:#E8F1F2;--ink-700:#C6D4D7;--ink-500:#98AAAF;--ink-400:#7D9095;--ink-300:#56696E;--ink-200:#2F4449;--ink-100:#20343A;--ink-50:#11201F;
+  --navy-900:#D3EEF0;--navy-50:#16313A;--navy-100:#1D3E46;--aqua-50:#13292E;
+  --green-100:#173527;--amber-100:#3A2E12;--blue-100:#172B45;--red-50:#3A1A1C;--red-100:#4A1F22;
+  --shadow-1:0 1px 2px rgba(0,0,0,.35);--shadow-2:0 8px 24px rgba(0,0,0,.35);--shadow-3:0 24px 60px rgba(0,0,0,.55);
+}
+html[data-theme="dark"] body{background:var(--page-bg);color:var(--ink-700)}
+html[data-theme="dark"] .topbar{background:rgba(13,24,27,.85)}
+/* every white surface of the site */
+html[data-theme="dark"] :is(.sidebar,.topbar .icon-btn,.user-chip,.card,.dialog,.dialog-foot,.bell-box,.bnav,.toast,.btn.secondary,.btn.ghost,.chip,.tabs,
+  .input,.select,.textarea,select,.svc-sub a:not(.on),.hm-app-ic,.hm-notif-ic,.dsh-q,.cards-row a.stat::after,.cards-row .stat:first-child::after,
+  .svc-tl-room,.veh-car,.mg-c,.pass-card,.gate-res,.inc-head,.dev-pair,.qs-box,.seg,.kind,.kind-pick,.chip-check,.help-answer,.cv-card,.lf-tile,.cf,.update-bar){
+  background:var(--surface);color:var(--ink-700);border-color:var(--line)}
+html[data-theme="dark"] :is(.input,.select,.textarea,select):focus{background:var(--surface-2)}
+html[data-theme="dark"] .user-chip .icon-btn,html[data-theme="dark"] .topbar .icon-btn:hover,html[data-theme="dark"] .svc-sub a:not(.on):hover{background:var(--navy-50);color:var(--ink-900)}
+html[data-theme="dark"] :is(.tbl th){background:var(--surface-2);color:var(--ink-500)}
+html[data-theme="dark"] :is(.tbl td){border-color:var(--line)}
+html[data-theme="dark"] .tbl tbody tr:hover td{background:var(--surface-2)}
+html[data-theme="dark"] .sidebar-about,html[data-theme="dark"] .sidebar-foot{background:var(--surface-2)}
+html[data-theme="dark"] .nav a{color:var(--ink-700)}
+html[data-theme="dark"] .nav a:hover{background:var(--navy-50);color:var(--ink-900)}
+html[data-theme="dark"] :is(h1,h2,h3,h4,.topbar h1,.card-head h3,.page-head h2,.brand-text b){color:var(--ink-900)}
+html[data-theme="dark"] a:not(.btn):not(.nav a):not(.svc-sub a){color:#8FD3D6}
+html[data-theme="dark"] .hm-notif{background:linear-gradient(135deg,#1C4A52,#14363D);color:var(--ink-900)}
+html[data-theme="dark"] .hm-notif small{color:var(--ink-500)}
+html[data-theme="dark"] .nav-scrim{background:rgba(0,0,0,.55)}
+/* paper stays paper */
+html[data-theme="dark"] :is(.pk22,.pk03,.rp-preview,.sign-pad,.lv-sign img,#print-sheet){background:#fff;color:#111;color-scheme:light}
+html[data-theme="dark"] img{opacity:.94}
+html[data-theme="dark"] .nav a.active,html[data-theme="dark"] .nav a.active svg{color:var(--aqua-ink)}
+html[data-theme="dark"] .hm-time{color:#8FD3D6}
+/* badges and notices: dark tint, light text */
+html[data-theme="dark"] .b-success{background:#173527;color:#8FDCA6}
+html[data-theme="dark"] .b-warning{background:#3A2E12;color:#F2C46B}
+html[data-theme="dark"] .b-danger{background:#4A1F22;color:#F5A3A6}
+html[data-theme="dark"] .b-info{background:#172B45;color:#9CC2F7}
+html[data-theme="dark"] .b-neutral{background:var(--ink-100);color:var(--ink-700)}
+html[data-theme="dark"] .b-orange{background:#3D2417;color:#F5B48A}
+html[data-theme="dark"] .notice{background:var(--surface-2);color:var(--ink-700);border-color:var(--line)}
+html[data-theme="dark"] .notice.warn{background:#3A2E12;color:#F2C46B}
+html[data-theme="dark"] .notice.danger{background:#4A1F22;color:#F5A3A6}
+html[data-theme="dark"] .notice.success{background:#173527;color:#8FDCA6}
+/* home hero slides: dark teal instead of pastel */
+html[data-theme="dark"] .cr-slide{color:var(--ink-900)}
+html[data-theme="dark"] .cr-slide.s2{background:linear-gradient(135deg,#123B42 0%,#1E5A63 100%)}
+html[data-theme="dark"] .cr-slide.s3{background:linear-gradient(135deg,#0F333A 0%,#195058 100%)}
+html[data-theme="dark"] .cr-slide.s4{background:linear-gradient(135deg,#143F46 0%,#22606A 100%)}
+html[data-theme="dark"] .cr-slide.s5{background:linear-gradient(135deg,#2A1D24 0%,#4A2A2F 100%)}
+html[data-theme="dark"] .cr-slide::before,html[data-theme="dark"] .cr-slide::after{background:rgba(255,255,255,.05)}
+html[data-theme="dark"] .cr-main h2{color:var(--ink-900)}
+html[data-theme="dark"] :is(.cr-kicker,.cr-num){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)}
+html[data-theme="dark"] .cr-acts .btn{background:#85CED1;color:#0B3A42}
+html[data-theme="dark"] .cr-acts .btn.out{background:transparent;color:var(--ink-900);border-color:rgba(255,255,255,.35)}
+html[data-theme="dark"] .cr-dot{background:rgba(255,255,255,.3)}html[data-theme="dark"] .cr-dot.on{background:#85CED1}

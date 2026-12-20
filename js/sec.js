@@ -1,5 +1,5 @@
 /* งานรักษาความปลอดภัย (16 Dec 2026). Design: docs/specs/2026-12-16-security-gate-emergency-design.md.
-   ① Vehicles: staff register their cars (head approves → sticker number), the gate PC asks api_gate_check, online pass while a gate is closed.
+   ① Vehicles: staff register their cars (head approves → sticker number), the gate PC asks api_gate_check, move-car requests, online pass while a gate is closed.
    ③ Emergency: report → declare (head / admin / executive) → red banner on every open TK ONE page (Realtime + 60 s fallback) → teachers check in → command board → end.
    The page only reads (RLS) and calls sec_* functions; every rule is checked in the database. Guard tablets are paired like the Student Life gate TV. */
 (function () {
@@ -67,7 +67,7 @@
     const [v, m, i] = await Promise.all([
       vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select('id,owner_user,owner_name,dept,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at')
         .order('created_at', { ascending: false }).limit(3000),
-      { data: [] }, // แจ้งย้ายรถ removed (owner, 18 Dec 2026): nothing to read
+      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300),
       sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
         .order('reported_at', { ascending: false }).limit(200)]);
     S.vehicles = v.data || []; S.moves = m.data || []; S.incidents = i.data || [];
@@ -75,10 +75,16 @@
   const myCars = () => S.vehicles.filter((x) => x.owner_user === me() || x.claim_user === me());
   const myCarIds = () => new Set(S.vehicles.filter((x) => x.owner_user === me()).map((x) => x.id));
   // what waits on me (bell, home)
+  // for the TK ONE home page (owner, 20 Dec 2026): move-car requests I sent or that are about my cars, newest first
+  S.MST = MST;
+  S.myCarCount = () => myCars().filter((x) => x.status !== 'retired' && x.status !== 'rejected').length;
+  S.myMoves = () => { const mine = myCarIds(); return (S.moves || []).filter((m) => m.by_user === me() || mine.has(m.vehicle_id)); };
   S.waiting = () => {
     if (!S.loaded) return [];
     const out = [], mine = myCarIds();
     if (!vehOff()) {
+      S.moves.filter((m) => m.status === 'open' && (mine.has(m.vehicle_id) || (m.to_guard && guard())))
+        .forEach((m) => out.push({ href: '#/sec/move/' + m.id, ic: 'car', mod: 'แจ้งย้ายรถ', text: `${m.plate_text || m.plate_norm} · ${m.place || ''}`, st: mine.has(m.vehicle_id) ? 'มีผู้ขอให้ย้ายรถ' : 'ช่วยตามเจ้าของรถ' }));
       if (head()) {
         const p = S.vehicles.filter((x) => x.status === 'pending').length, c = S.vehicles.filter((x) => x.claim_user).length;
         if (p) out.push({ href: '#/sec/all?st=pending', ic: 'car-front', mod: 'รถลงทะเบียน', text: `${p} คัน`, st: 'รออนุมัติ' });
@@ -137,29 +143,33 @@
     if (sub === 'sos') return sosPage();
     if (sub.startsWith('i/')) return incidentPage(sub.slice(2));
     if (sub === 'incidents') return incidentsPage();
-    if (sub === 'gate') return guard() ? gatePage(q) : overview();
+    if (sub === 'gate') return guard() ? gatePage(q) : findPage(q);
     if (sub.startsWith('pass/')) return passPage(sub.slice(5));
     if (sub === 'admin') return head() ? adminPage(q) : overview();
     if (sub === 'device') return page('แท็บเล็ตป้อมยาม', `<div class="card"><div class="card-body">${UI.empty('เปิดหน้านี้บนแท็บเล็ตป้อมยามที่ยังไม่ได้เข้าสู่ระบบ เพื่อขอรหัสจับคู่', 'tablet')}</div></div>`);
-    if (S.isGuardDevice() && sub !== '') return gatePage(q);
+    if (S.isGuardDevice() && !/^(move\/|$)/.test(sub)) return gatePage(q);
     if (sub === 'my') return myPage();
     if (sub === 'all') return readsAll() ? allPage(q) : myPage();
-    // แจ้งย้ายรถ removed (owner, 18 Dec 2026): an old #/sec/move link opens the overview
+    if (sub === 'move') return movePage(q);
+    if (sub.startsWith('move/')) return moveDetail(sub.slice(5));
     return S.isGuardDevice() ? gatePage(q) : overview();
   };
-  S.vehicleRoute = (sub) => /^(my|all|pass\/.*)$/.test(sub);
+  S.vehicleRoute = (sub) => /^(my|all|move|move\/.*|pass\/.*)$/.test(sub);
 
   /* ภาพรวม */
   function overview() {
     const V = S.vehicles, act = V.filter((x) => x.status === 'active');
     const cl = closures(), live = S.incidents.find((x) => x.status === 'declared'), rep = S.incidents.filter((x) => x.status === 'reported');
+    const openMoves = S.moves.filter((m) => ['open', 'coming'].includes(m.status));
     const cards = vehOff() ? '' : (readsAll()
       ? st('blue', 'car-front', 'รถยนต์', act.filter((x) => x.kind === 'car').length, 'อนุญาตเข้าออก', '#/sec/all?st=active')
         + st('purple', 'bike', 'รถจักรยานยนต์', act.filter((x) => x.kind === 'moto').length, 'อนุญาตเข้าออก', '#/sec/all?st=active')
         + st('orange', 'hourglass', 'รออนุมัติ', V.filter((x) => x.status === 'pending').length, 'ลงทะเบียนใหม่', '#/sec/all?st=pending')
-      : st('blue', 'car-front', 'รถของฉัน', myCars().filter((x) => x.status !== 'retired').length, 'คัน', '#/sec/my'));
-    page('งานรักษาความปลอดภัย', head2('งานรักษาความปลอดภัย', 'รถเข้าออก · แผนเผชิญเหตุ',
-      `${vehOff() ? '' : `<a class="btn secondary" href="#/sec/my">${icon('car-front', 'i16')}รถของฉัน</a>`}${guard() ? `<a class="btn blue" href="#/sec/gate">${icon('scan-line', 'i16')}ป้อมยาม</a>` : ''}`)
+        + st('teal', 'car', 'แจ้งย้ายรถ', openMoves.length, 'ยังไม่ปิด 14 วัน', '#/sec/move')
+      : st('blue', 'car-front', 'รถของฉัน', myCars().filter((x) => x.status !== 'retired').length, 'คัน', '#/sec/my')
+        + st('teal', 'car', 'แจ้งย้ายรถ', openMoves.length, 'ที่เกี่ยวกับฉัน', '#/sec/move'));
+    page('งานรักษาความปลอดภัย', head2('งานรักษาความปลอดภัย', 'รถเข้าออก · แจ้งย้ายรถ · แผนเผชิญเหตุ',
+      `${vehOff() ? '' : `<a class="btn secondary" href="#/sec/my">${icon('car-front', 'i16')}รถของฉัน</a><a class="btn secondary" href="#/sec/move">${icon('car', 'i16')}แจ้งย้ายรถ</a>`}${guard() ? `<a class="btn blue" href="#/sec/gate">${icon('scan-line', 'i16')}ป้อมยาม</a>` : ''}`)
       + `<a class="sos-big" href="#/sec/sos">${icon('siren')}<span><b>แจ้งเหตุฉุกเฉิน</b><small>ไฟไหม้ · บุคคลอันตราย · เหตุอื่น</small></span></a>`
       + (live ? `<a class="notice danger" href="#/sec/i/${esc(live.id)}">${icon('siren', 'i16')}<span>${live.drill ? 'ซ้อม: ' : ''}${esc(INC[live.kind][0])} · ${esc(live.place)} — กดเพื่อรายงาน / ดูศูนย์สั่งการ</span></a>` : '')
       + (commander() && rep.length ? `<div class="notice warn">${icon('bell-ring', 'i16')}<span>มีการแจ้งเหตุรอประกาศ ${rep.length} เรื่อง: ${rep.map((x) => `<a href="#/sec/i/${esc(x.id)}">${esc(INC[x.kind][0])} · ${esc(x.place)}</a>`).join(' · ')}</span></div>` : '')
@@ -269,15 +279,89 @@
       onSubmit: async (v) => { await rpc('sec_vehicle_decide', { p_id: x.id, p_action: a, p_note: v.note }); await S.loadList(); T().render(); } });
   }
 
+  /* แจ้งย้ายรถ */
+  function movePage(q) {
+    if (vehOff()) return T().render();
+    const mine = myCarIds();
+    const L = S.moves;
+    const row = (m) => `<tr><td><b>${esc(m.plate_text || m.plate_norm)}</b><div class="muted small">${esc(fmt(m.at))}</div></td><td>${esc(m.place || '')}${m.note ? `<div class="muted small">${esc(m.note)}</div>` : ''}</td>
+      <td>${badge(MST, m.status)}${m.to_guard ? '<div class="muted small">ส่งถึง รปภ.</div>' : ''}</td><td>${mine.has(m.vehicle_id) ? 'รถของฉัน' : m.by_user === me() ? 'ฉันแจ้ง' : esc(m.by_name || '')}</td>
+      <td><a class="btn secondary sm" href="#/sec/move/${esc(m.id)}">${icon('arrow-right', 'i16')}เปิด</a></td></tr>`;
+    page('แจ้งย้ายรถ', head2('แจ้งย้ายรถ', 'รถจอดขวาง? ใส่ทะเบียน ระบบแจ้งเจ้าของรถให้ (ผู้แจ้งไม่เห็นชื่อ / เบอร์เจ้าของ) · ไม่เกิน 5 ครั้งต่อชั่วโมง')
+      + `<form class="card" id="mv-f"><div class="card-body form-grid">
+        <div class="field"><label>ทะเบียนรถ <span class="req">*</span></label><input class="input" name="plate" required maxlength="20" value="${esc(q.get('p') || '')}">${plateHint}</div>
+        <div class="field"><label>จังหวัด</label>${provSel('province', '', false)}</div>
+        <div class="field"><label>บริเวณที่จอด <span class="req">*</span></label><input class="input" name="place" required maxlength="100" placeholder="หน้าอาคาร 3 ข้างโรงอาหาร"></div>
+        <div class="field"><label>หมายเหตุ</label><input class="input" name="note" maxlength="200" placeholder="จอดขวางทางออก"></div>
+        <div class="field full"><button class="btn primary" type="submit">${icon('send', 'i16')}แจ้งเจ้าของรถ</button></div></div></form>
+      <div class="card"><div class="card-head"><h3>${icon('list')} คำขอย้ายรถ 14 วันล่าสุด</h3></div><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>บริเวณ</th><th>สถานะ</th><th>เกี่ยวกับ</th><th></th></tr></thead><tbody>${L.map(row).join('')}</tbody></table></div>` : UI.empty('ยังไม่มีคำขอ', 'car')}</div></div>`);
+    const f = document.querySelector('#mv-f');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!f.checkValidity()) return f.reportValidity();
+      if (!plateOk(norm(f.plate.value))) return UI.toast('ทะเบียนรถไม่ถูกต้อง');
+      const b = f.querySelector('button[type=submit]'); b.disabled = true;
+      try {
+        const r = await rpc('sec_move_request', { p: { plate: f.plate.value, province: f.province.value, place: f.place.value, note: f.note.value } });
+        UI.toast(r === 'found' ? 'ส่งแจ้งเตือนถึงเจ้าของรถแล้ว' : 'ไม่พบทะเบียนนี้ในระบบ ส่งให้ รปภ. ช่วยตามแล้ว', 'success');
+        await S.loadList(); T().render();
+      } catch (err) { UI.toast(err.message); b.disabled = false; }
+    });
+  }
+  function moveDetail(id) {
+    const m = S.moves.find((r) => r.id === id);
+    if (!m) return page('แจ้งย้ายรถ', `<div class="card"><div class="card-body">${UI.empty('ไม่พบคำขอนี้ หรือคุณไม่มีสิทธิ์ดู', 'search-x')}</div></div>`);
+    const owner = myCarIds().has(m.vehicle_id), open = ['open', 'coming'].includes(m.status);
+    const btns = [];
+    if (open && (owner || guard()) && m.status === 'open') btns.push(`<button type="button" class="btn blue" data-mv="coming">${icon('footprints', 'i16')}กำลังไป</button>`);
+    if (open && (owner || guard())) btns.push(`<button type="button" class="btn green" data-mv="done">${icon('check', 'i16')}ย้ายแล้ว</button>`);
+    if (open && (m.by_user === me() || head())) btns.push(`<button type="button" class="btn ghost" data-mv="cancel">${icon('x', 'i16')}ยกเลิกคำขอ</button>`);
+    page('แจ้งย้ายรถ', `<div class="card"><div class="card-body move-card">${icon('car')}<div><h2>${esc(m.plate_text || m.plate_norm)}</h2><p>${esc(m.place || '')}</p>${m.note ? `<p class="muted">${esc(m.note)}</p>` : ''}
+      <p>${badge(MST, m.status)} <span class="muted small">แจ้งเมื่อ ${esc(fmt(m.at))}${m.ack_at ? ` · ตอบรับ ${esc(bkkTime(m.ack_at))}` : ''}${m.done_at ? ` · ปิด ${esc(bkkTime(m.done_at))}` : ''}</span></p>
+      ${m.to_guard ? '<p class="muted small">ไม่พบเจ้าของในระบบ ส่งให้ รปภ. / หัวหน้างานช่วยตาม</p>' : ''}</div></div>
+      ${btns.length ? `<div class="card-body actions" style="flex-wrap:wrap">${btns.join('')}</div>` : ''}</div>`);
+    document.querySelectorAll('[data-mv]').forEach((b) => b.addEventListener('click', async () => {
+      b.disabled = true;
+      try { await rpc('sec_move_action', { p_id: id, p_action: b.dataset.mv }); UI.toast('บันทึกแล้ว ผู้แจ้งได้รับแจ้งเตือน', 'success'); await S.loadList(); T().render(); }
+      catch (e) { UI.toast(e.message); b.disabled = false; }
+    }));
+  }
+
+  /* ป้อมยาม for every teacher (owner, 20 Dec 2026: "แสดงเมนูป้อมยามให้ครูใช้งานทั่วไปเห็นด้วย เพื่อค้นหารถครูในโรงเรียนได้"):
+     search only, through sec_find (approved cars: plate, teacher, dept, sticker — no photo, no gate log); a hit can be sent to แจ้งย้ายรถ */
+  let lastFind = null;
+  function findPage(q) {
+    const res = lastFind;
+    const rows = res ? res.rows || [] : [];
+    page('ป้อมยาม', head2('ป้อมยาม · ค้นหารถครู', 'พิมพ์ทะเบียนอย่างน้อย 3 ตัว เพื่อดูว่าเป็นรถของครูท่านใด · แสดงเฉพาะรถที่อนุมัติแล้ว')
+      + `<form class="card gate-f" id="fd-f"><div class="card-body"><div class="gate-row">
+        <input class="input gate-in" name="plate" maxlength="20" placeholder="ป้ายทะเบียน เช่น 1กข1234" autocomplete="off" value="${esc(res ? res.q : q.get('p') || '')}"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></div>${plateHint}</div></form>
+      ${res ? `<div class="card"><div class="card-head"><h3>${icon('car-front')} ผลการค้นหา "${esc(res.q)}"</h3></div><div class="card-body">${rows.length
+        ? rows.map((r) => `<div class="hm-row"><span class="grow"><b>${esc(r.plate_text)}</b> ${esc(r.province || '')} · ${esc(KIND[r.kind] || '')}${r.sticker_no ? ` · สติกเกอร์ ${esc(r.sticker_no)}` : ''}<small>ครู: ${esc(r.owner_name || '-')}${r.dept ? ` · ${esc(r.dept)}` : ''}</small></span>${vehOff() ? '' : `<a class="btn secondary sm" href="#/sec/move?p=${encodeURIComponent(r.plate_text || '')}">${icon('car', 'i16')}แจ้งย้ายรถ</a>`}</div>`).join('')
+        : UI.empty('ไม่พบรถที่ลงทะเบียนไว้', 'search-x')}</div></div>` : ''}`);
+    const f = document.querySelector('#fd-f');
+    if (!res) f.plate.focus();
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p = f.plate.value.trim();
+      if (norm(p).length < 3) return UI.toast('พิมพ์ทะเบียนอย่างน้อย 3 ตัว');
+      const b = f.querySelector('button[type=submit]'); b.disabled = true;
+      try { lastFind = { q: p, rows: await rpc('sec_find', { p_plate: p }) }; } catch (err) { b.disabled = false; return UI.toast(err.message); }
+      findPage(q);
+    });
+  }
+
   /* ป้อมยาม (tablet) */
   let lastLook = null;
   function gatePage(q) {
     const gate = q.get('g') || localStorage.getItem('sec-gate') || (S.gates[0] && S.gates[0].code) || '';
+    const toGuard = S.moves.filter((m) => m.to_guard && ['open', 'coming'].includes(m.status));
     const res = lastLook;
     page('ป้อมยาม', head2('ป้อมยาม', 'ค้นป้ายทะเบียน · บันทึกเข้าออกเมื่อกล้องอ่านไม่ได้ · สแกน QR บัตรผ่านด้วยกล้องแท็บเล็ต')
       + `<form class="card gate-f" id="gt-f"><div class="card-body"><div class="gate-row"><select class="input" name="gate" aria-label="ประตู">${S.gates.filter((g) => g.active).map((g) => `<option value="${esc(g.code)}" ${g.code === gate ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
         <input class="input gate-in" name="plate" maxlength="20" placeholder="ป้ายทะเบียน เช่น 1กข1234" autocomplete="off" value="${esc(res ? res.q : '')}"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></div></div></form>
-      ${res ? lookHtml(res) : ''}`);
+      ${res ? lookHtml(res) : ''}
+      ${toGuard.length ? `<div class="card"><div class="card-head"><h3>${icon('car')} คำขอให้ช่วยตามเจ้าของรถ</h3></div><div class="card-body">${toGuard.map((m) => `<a class="hm-row" href="#/sec/move/${esc(m.id)}"><span class="grow"><b>${esc(m.plate_text || m.plate_norm)}</b> · ${esc(m.place || '')}</span>${badge(MST, m.status)}</a>`).join('')}</div></div>` : ''}`);
     const f = document.querySelector('#gt-f');
     f.gate.addEventListener('change', () => localStorage.setItem('sec-gate', f.gate.value));
     if (!res) f.plate.focus();
