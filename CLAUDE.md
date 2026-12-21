@@ -822,3 +822,8 @@ Owner, with 3 phone screenshots: "drop down ที่ sidebar ให้มีเ
 - Written to the database on the owner's order: 20 head duties (18 people, 2 per building) in `fs_team`; 5 new `bhead` repair roles (13 existed). Logged in `private.tk_admin_log` and `registry_history`.
 - Buildings 3 and 8 have one head per floor group on paper; 5ส. has no floor level, so both heads may confirm the whole building.
 - `HEADS` in repair.js: both heads of every building (21 choices). The spelling must match the teacher's account, because `repair_bheads` finds the signer by name (the building 7 entry was misspelt, so any head could sign). A remembered choice that is no longer in the list is dropped.
+
+## Round 38 (21 Dec 2026): ป้อมยาม + 5ส. on TK Life's first page
+- Owner (TK Life screenshot of the บริหารทั่วไป card): "เพิ่มเมนูป้อมยาม และ 5ส มาที่หน้าแอพแรกด้วย".
+- hub-menu.json now has 8 items (TK Life SHOW = 8, so all show, no "ดูทั้งหมด"): after คิวการใช้รถ → ป้อมยาม (scan-line, sec/gate) and กิจกรรม 5ส. (sparkles, 5s); คำขอของฉัน stays last. No `roles` filter: teachers see ป้อมยาม as on this site's home (view only; only guard accounts record, the database decides).
+- While the 5ส. switch is off, #/5s falls back to this site's home for everyone but admins. No site code changed, so no ?v= bump.
