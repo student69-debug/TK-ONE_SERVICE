@@ -145,6 +145,7 @@
     if (sub === 'incidents') return incidentsPage();
     if (sub === 'gate') return guard() ? gatePage(q) : findPage(q);
     if (sub.startsWith('pass/')) return passPage(sub.slice(5));
+    if (sub === 'visitors') return visitorsPage(q);
     if (sub === 'admin') return head() ? adminPage(q) : overview();
     if (sub === 'device') return page('แท็บเล็ตป้อมยาม', `<div class="card"><div class="card-body">${UI.empty('เปิดหน้านี้บนแท็บเล็ตป้อมยามที่ยังไม่ได้เข้าสู่ระบบ เพื่อขอรหัสจับคู่', 'tablet')}</div></div>`);
     if (S.isGuardDevice() && !/^(move\/|$)/.test(sub)) return gatePage(q);
@@ -154,7 +155,7 @@
     if (sub.startsWith('move/')) return moveDetail(sub.slice(5));
     return S.isGuardDevice() ? gatePage(q) : overview();
   };
-  S.vehicleRoute = (sub) => /^(my|all|move|move\/.*|pass\/.*)$/.test(sub);
+  S.vehicleRoute = (sub) => /^(my|all|move|move\/.*|pass\/.*|visitors)$/.test(sub);
 
   /* ภาพรวม */
   function overview() {
@@ -374,6 +375,7 @@
       + `<form class="card gate-f" id="gt-f"><div class="card-body"><div class="gate-row"><select class="input" name="gate" aria-label="ประตู">${S.gates.filter((g) => g.active).map((g) => `<option value="${esc(g.code)}" ${g.code === gate ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
         <input class="input gate-in" name="plate" maxlength="20" placeholder="ป้ายทะเบียน เช่น 1กข1234" autocomplete="off" value="${esc(res ? res.q : '')}"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></div></div></form>
       ${res ? lookHtml(res) : ''}
+      ${gateTools(gate)}
       ${toGuard.length ? `<div class="card"><div class="card-head"><h3>${icon('car')} คำขอให้ช่วยตามเจ้าของรถ</h3></div><div class="card-body">${toGuard.map((m) => `<a class="hm-row" href="#/sec/move/${esc(m.id)}"><span class="grow"><b>${esc(m.plate_text || m.plate_norm)}</b> · ${esc(m.place || '')}</span>${badge(MST, m.status)}</a>`).join('')}</div></div>` : ''}`);
     const f = document.querySelector('#gt-f');
     f.gate.addEventListener('change', () => localStorage.setItem('sec-gate', f.gate.value));
@@ -393,18 +395,131 @@
         lastLook = null; gatePage(q);
       } catch (err) { UI.toast(err.message); b.disabled = false; }
     }));
+    bindGateTools(f);
   }
   const tone = (s) => (s === 'active' ? 'ok' : s === 'pending' ? 'wait' : 'no');
   function lookHtml(res) {
     const rows = res.rows || [];
     // in / out buttons only on guard accounts (owner, 20 Dec 2026); the database refuses everyone else (sec_gate_log → sec_has('guard'))
     const logBtns = (id) => !S.isGuardDevice() ? '<p class="muted small">ดูข้อมูลอย่างเดียว · บันทึกเข้า-ออกได้เฉพาะบัญชี รปภ. ที่ได้รับสิทธิ์</p>' : `<div class="gate-log"><button type="button" class="btn blue" data-log="in" data-id="${esc(id || '')}">${icon('log-in', 'i16')}บันทึกเข้า</button><button type="button" class="btn secondary" data-log="out" data-id="${esc(id || '')}">${icon('log-out', 'i16')}บันทึกออก</button></div>`;
-    if (!rows.length) return `<div class="gate-res no"><div class="gr-big">${icon('octagon-x')} ไม่พบในระบบ</div><p>${esc(res.q)} · ไม่อนุญาตเข้าอัตโนมัติ ตรวจบัตร / ติดต่อผู้ที่มาพบ</p>${logBtns('')}</div>`;
+    if (!rows.length) return `<div class="gate-res no"><div class="gr-big">${icon('octagon-x')} ไม่พบในระบบ</div><p>${esc(res.q)} · ไม่อนุญาตเข้าอัตโนมัติ ตรวจบัตร / ติดต่อผู้ที่มาพบ</p>${logBtns('')}${guard() ? `<button type="button" class="btn amber" data-visit="${esc(res.q)}">${icon('user-round-plus', 'i16')}บันทึกเป็นผู้มาติดต่อ</button>` : ''}</div>`;
     return rows.map((x) => `<div class="gate-res ${tone(x.status)}"><div class="gr-pic">${x.photo ? UI.picImg('sec-files', x.photo, 'alt=""') : icon(x.kind === 'moto' ? 'bike' : 'car-front')}</div>
       <div class="grow"><div class="gr-big">${esc(x.plate_text)} <small>${esc(x.province)}</small></div><p>${badge(VST, x.status)} ${esc(KIND[x.kind])}${x.sticker_no ? ` · สติกเกอร์ ${esc(x.sticker_no)}` : ''}</p>
       <p><b>${esc(x.owner_name || '-')}</b>${x.dept ? ` · ${esc(x.dept)}` : ''}</p>${logBtns(x.id)}</div></div>`).join('');
   }
 
+
+  /* ผู้มาติดต่อ + ไม้กั้นชำรุด + ช่องรับเครื่องยิง QR (owner, 21 Dec 2026: "รถที่ไม่ได้ลงทะเบียน มาติดต่อราชการ … บันทึกเข้าออกได้" ·
+     "สติกเกอร์ออนไลน์ หรือโค้ด ใช้เมื่อไม้กั้นชำรุด" · คอมพิวเตอร์ที่ป้อมแทนแท็บเล็ต). Rules live in sec_visitor_save / sec_visitor_out /
+     sec_gate_broken / sec_gate_open (guards + heads); visitors are read only here (RLS: security, executives, the teacher being met). */
+  const VCOLS = 'id,plate_text,province,kind,visitor_name,phone,meet_name,meet_user,purpose,photo,gate,in_at,valid_until,out_at,out_by_name,by_name';
+  const dayStart = (d) => new Date(`${d}T00:00:00+07:00`).toISOString();
+  const gateLive = (g) => !!(g && g.closed_to && new Date(g.closed_to) > new Date() && new Date(g.closed_from) <= new Date());
+  const visitState = (v) => (v.out_at ? ['ออกแล้ว ' + bkkTime(v.out_at), 'b-neutral'] : new Date(v.valid_until) < new Date() ? ['เกินเวลาที่อนุญาต', 'b-danger'] : ['อยู่ในโรงเรียน', 'b-success']);
+  const visitRow = (v, canOut) => {
+    const st = visitState(v);
+    return `<tr><td><b>${esc(v.plate_text)}</b><div class="muted small">${esc(v.province || '')} · ${esc(KIND[v.kind] || '')}</div></td>
+      <td>${esc(v.visitor_name)}${v.phone ? `<div class="muted small">${esc(v.phone)}</div>` : ''}</td>
+      <td>${esc(v.purpose)}${v.meet_name ? `<div class="muted small">พบ: ${esc(v.meet_name)}</div>` : ''}</td>
+      <td>${esc(bkkTime(v.in_at))} – ${esc(bkkTime(v.valid_until))}<div><span class="badge ${st[1]}">${esc(st[0])}</span></div></td>
+      <td>${v.photo ? UI.picImg('sec-files', v.photo, 'alt="รูปผู้มาติดต่อ" class="vis-pic"') : ''}${canOut && !v.out_at ? `<button type="button" class="btn secondary" data-vout="${esc(v.id)}">${icon('log-out', 'i16')}บันทึกออก</button>` : ''}</td></tr>`;
+  };
+  const visitTable = (L, canOut) => (L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ผู้มาติดต่อ</th><th>เรื่อง / มาพบ</th><th>เวลา</th><th></th></tr></thead><tbody>${L.map((v) => visitRow(v, canOut)).join('')}</tbody></table></div>`
+    : UI.empty('ยังไม่มีผู้มาติดต่อ', 'user-round-check'));
+  async function loadVisitors(from, to, openToo) {
+    let qy = sb().from('sec_visitors').select(VCOLS).order('in_at', { ascending: false }).limit(500);
+    qy = openToo ? qy.or(`in_at.gte.${from},out_at.is.null`) : qy.gte('in_at', from).lt('in_at', to);
+    const { data, error } = await qy;
+    if (error) throw error;
+    return data || [];
+  }
+  function visitDialog(plate, gate) {
+    const d = today(), now = new Date();
+    const def = new Date(`${d}T17:00:00+07:00`) > new Date(now.getTime() + 30 * 6e4) ? '17:00' : bkkTime(now.getTime() + 2 * 36e5);
+    const meetIds = new Map();
+    const dlg = UI.dialog({ title: 'บันทึกผู้มาติดต่อ (รถไม่ได้ลงทะเบียน)', submitLabel: 'บันทึกและอนุญาตเข้า', size: 'lg',
+      body: `<p class="muted small">ไม้กั้นจะเปิดให้ทะเบียนนี้ได้ถึงเวลาที่ตั้ง เมื่อกล้องอ่านป้ายตอนออก ระบบบันทึกเวลาออกให้เอง</p><div class="form-grid">
+        <div class="field"><label>ทะเบียนรถ <span class="req">*</span></label><input class="input" name="plate" required maxlength="20" value="${esc(plate || '')}">${plateHint}</div>
+        <div class="field"><label>จังหวัด</label>${provSel('province', '', false)}</div>
+        <div class="field"><label>ประเภท</label><select class="input" name="kind"><option value="car">รถยนต์</option><option value="moto">รถจักรยานยนต์</option></select></div>
+        <div class="field"><label>ชื่อผู้มาติดต่อ <span class="req">*</span></label><input class="input" name="name" required minlength="2" maxlength="100" autocomplete="off"></div>
+        <div class="field"><label>เบอร์โทร</label><input class="input" name="phone" ${UI.numAttrs ? UI.numAttrs('phone') : 'inputmode="numeric" maxlength="10"'}></div>
+        <div class="field"><label>มาพบ (ชื่อครู / หน่วยงาน)</label><input class="input" name="meet" list="vis-meet" maxlength="100" autocomplete="off" placeholder="พิมพ์ชื่ออย่างน้อย 2 ตัว"><datalist id="vis-meet"></datalist><div class="muted small">เลือกชื่อครูจากรายการ ครูจะได้รับแจ้งเตือน</div></div>
+        <div class="field full"><label>เรื่องที่มาติดต่อ <span class="req">*</span></label><input class="input" name="purpose" required minlength="2" maxlength="200" placeholder="ติดต่อธุรการ / ส่งเอกสาร / ส่งของ"></div>
+        <div class="field"><label>อนุญาตถึง (วันนี้) <span class="req">*</span></label><input class="input" type="time" name="until" required value="${esc(def)}"></div>
+        <div class="field"><label>รูปรถ (ไม่บังคับ)</label><input class="input" type="file" name="photo" accept="image/*" capture="environment"><div class="muted small">ถ่ายรูปรถ ไม่ต้องถ่ายบัตรประชาชน</div></div></div>`,
+      onSubmit: async (v, form) => {
+        if (!plateOk(norm(v.plate))) throw new Error('ทะเบียนรถไม่ถูกต้อง');
+        const until = new Date(`${d}T${v.until}:00+07:00`);
+        if (until < new Date(Date.now() + 10 * 6e4)) throw new Error('เวลาที่อนุญาตต้องอีกอย่างน้อย 10 นาที');
+        const id = crypto.randomUUID(); let photo = null;
+        const file = form.photo.files[0];
+        if (file) {
+          photo = `${id}/visit-${Date.now()}.jpg`;
+          const up = await sb().storage.from('sec-files').upload(photo, await UI.shrinkImage(file, 1280, 0.82), { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+        }
+        const meet = meetIds.get((v.meet || '').trim()) || null;
+        await rpc('sec_visitor_save', { p: { id, plate: v.plate, province: v.province, kind: v.kind, name: v.name, phone: v.phone, meet_user: meet, meet_name: meet ? null : v.meet, purpose: v.purpose, photo, gate, until: until.toISOString() } });
+        lastLook = null; T().render();
+      } });
+    const mi = dlg.form.meet; let tm = null;
+    mi.addEventListener('input', () => {
+      clearTimeout(tm);
+      const s = mi.value.trim(); if (s.length < 2 || meetIds.has(s)) return;
+      tm = setTimeout(async () => {
+        try { const L = await rpc('sec_meet_find', { p_q: s }); (L || []).forEach((p) => meetIds.set(p.name, p.id)); dlg.form.querySelector('#vis-meet').innerHTML = (L || []).map((p) => `<option value="${esc(p.name)}">`).join(''); } catch (e) { /* free text still works */ }
+      }, 300);
+    });
+  }
+  function gateTools(gate) {
+    const g = S.gates.find((x) => x.code === gate), live = gateLive(g);
+    return `<div class="card"><div class="card-body gate-tools">
+      <div class="actions" style="flex-wrap:wrap"><button type="button" class="btn amber" data-visit="">${icon('user-round-plus', 'i16')}บันทึกผู้มาติดต่อ</button>
+        ${live ? `<button type="button" class="btn green" data-gfix="open">${icon('door-open', 'i16')}ไม้กั้นกลับมาใช้ได้แล้ว</button>` : `<button type="button" class="btn secondary" data-gfix="broken">${icon('construction', 'i16')}ไม้กั้นใช้งานไม่ได้ (เปิดบัตรผ่านออนไลน์)</button>`}</div>
+      ${live ? `<div class="notice warn">${icon('qr-code', 'i16')}<span>${esc(g.name)}: ${esc(g.closed_note || 'ปิดปรับปรุง')} ถึง ${esc(fmt(g.closed_to))} · ครูเปิดบัตรผ่านออนไลน์ในเมนู รถของฉัน ให้สแกน QR</span></div>` : ''}
+      <form id="gt-pass" class="gate-row"><input class="input gate-in" name="code" autocomplete="off" placeholder="ยิง / วางรหัส QR บัตรผ่านที่นี่ (เครื่องยิงบาร์โค้ด USB)" aria-label="รหัสบัตรผ่าน"><button class="btn secondary" type="submit">${icon('qr-code', 'i16')}ตรวจบัตร</button></form></div></div>
+      <div class="card"><div class="card-head"><h3>${icon('user-round-check')} ผู้มาติดต่อวันนี้</h3><a class="btn ghost sm" href="#/sec/visitors">ทั้งหมด</a></div><div class="card-body" id="gt-vis"><p class="muted">กำลังโหลด…</p></div></div>`;
+  }
+  function bindGateTools(f) {
+    document.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => visitDialog(b.dataset.visit, f.gate.value)));
+    document.querySelectorAll('[data-gfix]').forEach((b) => b.addEventListener('click', () => {
+      const g = S.gates.find((x) => x.code === f.gate.value); if (!g) return;
+      if (b.dataset.gfix === 'open') return UI.confirm(`${g.name} ไม้กั้นกลับมาใช้ได้แล้ว? บัตรผ่านออนไลน์จะหายจากหน้าครู`, { title: 'ไม้กั้นใช้ได้แล้ว', ok: 'ยืนยัน', run: async () => { await rpc('sec_gate_open', { p_code: g.code }); await S.init(); T().render(); } });
+      UI.dialog({ title: g.name + ': ไม้กั้นใช้งานไม่ได้', submitLabel: 'เปิดบัตรผ่านออนไลน์', submitClass: 'amber',
+        body: `<p>ครูทุกคนที่มีรถลงทะเบียนจะได้แจ้งเตือน และเห็นบัตรผ่าน QR ในเมนู รถของฉัน ถึง 23:59 วันนี้ หัวหน้างานได้แจ้งเตือนด้วย</p><div class="field full"><label>สาเหตุ</label><input class="input" name="note" maxlength="300" value="ไม้กั้นใช้งานไม่ได้"></div>`,
+        onSubmit: async (v) => { await rpc('sec_gate_broken', { p_code: g.code, p_note: v.note }); await S.init(); T().render(); } });
+    }));
+    const pf = document.querySelector('#gt-pass');
+    if (pf) pf.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const m = String(pf.code.value || '').match(/([0-9a-f]{24})\s*$/i);
+      if (!m) { UI.toast('รหัสบัตรผ่านไม่ถูกต้อง'); pf.code.select(); return; }
+      location.hash = '#/sec/pass/' + m[1].toLowerCase();
+    });
+    const box = document.querySelector('#gt-vis');
+    if (box) loadVisitors(dayStart(today()), null, true).then((L) => { if (!box.isConnected) return; box.innerHTML = visitTable(L, true); bindVisitOut(box, f.gate.value); UI.hydratePhotos && UI.hydratePhotos(box); UI.refreshIcons(); })
+      .catch((e) => { if (box.isConnected) box.innerHTML = `<div class="notice warn">${esc(e.message || e)}</div>`; });
+  }
+  function bindVisitOut(box, gate) {
+    box.querySelectorAll('[data-vout]').forEach((b) => b.addEventListener('click', () => UI.confirm('บันทึกว่าผู้มาติดต่อคันนี้ออกแล้ว?', { title: 'บันทึกออก', ok: 'บันทึกออก',
+      run: async () => { await rpc('sec_visitor_out', { p_id: b.dataset.vout, p_gate: gate || null }); T().render(); } })));
+  }
+  async function visitorsPage(q) {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : today();
+    page('ผู้มาติดต่อ', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    let L;
+    try { L = await loadVisitors(dayStart(d), new Date(new Date(dayStart(d)).getTime() + 864e5).toISOString(), false); } catch (e) { return page('ผู้มาติดต่อ', `<div class="notice warn">${esc(e.message || e)}</div>`); }
+    const inNow = L.filter((v) => !v.out_at).length;
+    page('ผู้มาติดต่อ', head2('ผู้มาติดต่อ', readsAll() ? 'รถที่ไม่ได้ลงทะเบียนซึ่ง รปภ. บันทึกให้เข้า · ครูเห็นเฉพาะคนที่มาพบตัวเอง' : 'ผู้มาติดต่อที่มาพบคุณ', guard() ? `<button type="button" class="btn amber" data-visit="">${icon('user-round-plus', 'i16')}บันทึกผู้มาติดต่อ</button>` : '')
+      + `<div class="card"><div class="card-body"><form class="gate-row" id="vs-f"><input class="input" type="date" name="d" value="${esc(d)}" aria-label="วันที่"><button class="btn secondary" type="submit">${icon('search', 'i16')}ดู</button></form>
+        <p class="muted small">ทั้งหมด ${L.length} คัน · ยังไม่ออก ${inNow} คัน</p>${visitTable(L, guard())}</div></div>`);
+    document.querySelector('#vs-f').addEventListener('submit', (e) => { e.preventDefault(); location.hash = '#/sec/visitors?d=' + e.target.d.value; });
+    document.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => visitDialog('', localStorage.getItem('sec-gate') || '')));
+    bindVisitOut(document.querySelector('#content') || document, localStorage.getItem('sec-gate') || '');
+    if (UI.hydratePhotos) UI.hydratePhotos(document.querySelector('#content') || document);
+  }
+  S.canVisitors = () => readsAll();
   /* บัตรผ่าน: the guard scans the QR with the tablet camera → this page */
   async function passPage(code) {
     if (!guard()) return page('บัตรผ่านออนไลน์', `<div class="card"><div class="card-body">${UI.empty('บัตรผ่านนี้ให้เจ้าหน้าที่รักษาความปลอดภัยสแกนที่ประตู', 'qr-code')}</div></div>`);
