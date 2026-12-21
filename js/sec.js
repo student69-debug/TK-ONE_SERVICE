@@ -507,7 +507,13 @@
   }
   function bindVisitOut(box, gate) {
     box.querySelectorAll('[data-vout]').forEach((b) => b.addEventListener('click', () => UI.confirm('บันทึกว่าผู้มาติดต่อคันนี้ออกแล้ว?', { title: 'บันทึกออก', ok: 'บันทึกออก',
-      run: async () => { await rpc('sec_visitor_out', { p_id: b.dataset.vout, p_gate: gate || null }); T().render(); } })));
+      run: async () => {
+        await rpc('sec_visitor_out', { p_id: b.dataset.vout, p_gate: gate || null });
+        // remove only this row, no full page reload (owner, 21 Dec 2026: "บันทึกออกลบแถวในหน้าเลย")
+        const tr = b.closest('tr'), tb = tr && tr.parentElement; if (tr) tr.remove();
+        if (tb && !tb.children.length) { const w = tb.closest('.tbl-wrap') || tb.closest('table'); if (w) w.outerHTML = UI.empty('ยังไม่มีผู้มาติดต่อ', 'user-round-check'); UI.refreshIcons(); }
+        UI.toast('บันทึกออกแล้ว', 'success');
+      } })));
   }
   async function visitorsPage(q) {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : today();
