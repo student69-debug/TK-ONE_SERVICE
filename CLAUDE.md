@@ -827,3 +827,15 @@ Owner, with 3 phone screenshots: "drop down ที่ sidebar ให้มีเ
 - Owner (TK Life screenshot of the บริหารทั่วไป card): "เพิ่มเมนูป้อมยาม และ 5ส มาที่หน้าแอพแรกด้วย".
 - hub-menu.json now has 8 items (TK Life SHOW = 8, so all show, no "ดูทั้งหมด"): after คิวการใช้รถ → ป้อมยาม (scan-line, sec/gate) and กิจกรรม 5ส. (sparkles, 5s); คำขอของฉัน stays last. No `roles` filter: teachers see ป้อมยาม as on this site's home (view only; only guard accounts record, the database decides).
 - While the 5ส. switch is off, #/5s falls back to this site's home for everyone but admins. No site code changed, so no ?v= bump.
+
+## Round 39 (21 Dec 2026) — ผู้มาติดต่อ + ไม้กั้นใช้งานไม่ได้ + เครื่องยิง QR (?v=20261221a)
+
+- Owner: "ตรวจสอบไฟล์ข้อมูลรถที่นำเข้าไปใหม่ และทำสติกเกอร์ออนไลน์ หรือ โค้ด ใช้เมื่อไม้กั้นชำรุด" + "ดำเนินการตามข้อเสนอ" (visitors). Migration 20261221090000_sec_visitors_broken_gate (+ rollback), applied; rolled-back test 27/27 PASS.
+- **public.sec_visitors** (RLS: security / executive or the teacher being met; select only; zz_readonly_guard; cron purge-sec-visitors 365 days). Writes: `sec_visitor_save(p)` (guard; refuses a registered active plate / a live duplicate; until = now+10 min … now+24 h; photo `<id>/visit-*.jpg` in sec-files owned by the caller; 300/day; gate event in; notice to meet_user tag sec-visitor), `sec_visitor_out(id, gate)`, `sec_meet_find(q)` (guard, staff names ≤10).
+- **Camera:** `api_gate_check` → reason `VISITOR` (allow) for a live visitor; dir out closes the visit. Both api_gate_check and api_gate_list now return `until` (api_gate_list dropped + recreated, same grants; visitors of the last 2 days).
+- **`sec_gate_broken(code, note)`** (guard): closure now → 23:59 Bangkok, new pass codes, notifies owners + heads. `sec_gate_open` now guard too (was head only).
+- Site (sec.js): gate page card = บันทึกผู้มาติดต่อ · ไม้กั้นใช้งานไม่ได้ / กลับมาใช้ได้แล้ว · box for a USB QR scanner (#gt-pass → #/sec/pass/<24 hex>) · ผู้มาติดต่อวันนี้; not-found result has "บันทึกเป็นผู้มาติดต่อ"; route + menu `#/sec/visitors?d=` (S.canVisitors = readsAll; teachers reach it from the notice, RLS shows only their own).
+- Defaults chosen by Claude (owner said "ดำเนินการตามข้อเสนอ"): open automatically on the way out, right until 17:00 (or now+2 h when later), car photo optional, no ID-card photo, met teacher notified.
+- Vehicle file of 21 Dec 2026 (Downloads, not in repo): every plate already in the DB (456 distinct), 1 bad plate row, 1 car/moto conflict, many duplicate rows; the file's ลำดับ is not the sticker number. Unlinked cars get no online pass until the owner presses "นี่คือรถของฉัน".
+- Company document: docs/gate-api-th.md updated (VISITOR, until, speed advice, broken gate, PC note); copy + PDF in "f:/thk one service/เอกสารบริษัทไม้กั้น/".
+- Checked: harness 375 / 768 / 1280 (no overflow, dialogs open, text escaped); advisors = accepted kinds only.
