@@ -444,7 +444,7 @@
         <div class="field"><label>ประเภท</label><select class="input" name="kind"><option value="car">รถยนต์</option><option value="moto">รถจักรยานยนต์</option></select></div>
         <div class="field"><label>ชื่อผู้มาติดต่อ <span class="req">*</span></label><input class="input" name="name" required minlength="2" maxlength="100" autocomplete="off"></div>
         <div class="field"><label>เบอร์โทร</label><input class="input" name="phone" ${UI.numAttrs ? UI.numAttrs('phone') : 'inputmode="numeric" maxlength="10"'}></div>
-        <div class="field"><label>มาพบ (ชื่อครู / หน่วยงาน)</label><input class="input" name="meet" list="vis-meet" maxlength="100" autocomplete="off" placeholder="พิมพ์ชื่ออย่างน้อย 2 ตัว"><datalist id="vis-meet"></datalist><div class="muted small">เลือกชื่อครูจากรายการ ครูจะได้รับแจ้งเตือน</div></div>
+        <div class="field"><label>มาพบ (ชื่อครู / หน่วยงาน)</label><input class="input" name="meet" list="vis-meet" maxlength="100" autocomplete="off" placeholder="พิมพ์หรือเลือกชื่อครู"><datalist id="vis-meet"></datalist><div class="muted small">เลือกชื่อครูจากรายการ ครูจะได้รับแจ้งเตือน</div></div>
         <div class="field full"><label>เรื่องที่มาติดต่อ <span class="req">*</span></label><input class="input" name="purpose" required minlength="2" maxlength="200" placeholder="ติดต่อธุรการ / ส่งเอกสาร / ส่งของ"></div>
         <div class="field"><label>อนุญาตถึง (วันนี้) <span class="req">*</span></label><input class="input" type="time" name="until" required value="${esc(def)}"></div>
         <div class="field"><label>รูปรถ (ไม่บังคับ)</label><input class="input" type="file" name="photo" accept="image/*" capture="environment"><div class="muted small">ถ่ายรูปรถ ไม่ต้องถ่ายบัตรประชาชน</div></div></div>`,
@@ -463,14 +463,18 @@
         await rpc('sec_visitor_save', { p: { id, plate: v.plate, province: v.province, kind: v.kind, name: v.name, phone: v.phone, meet_user: meet, meet_name: meet ? null : v.meet, purpose: v.purpose, photo, gate, until: until.toISOString() } });
         lastLook = null; T().render();
       } });
-    const mi = dlg.form.meet; let tm = null;
-    mi.addEventListener('input', () => {
-      clearTimeout(tm);
-      const s = mi.value.trim(); if (s.length < 2 || meetIds.has(s)) return;
-      tm = setTimeout(async () => {
-        try { const L = await rpc('sec_meet_find', { p_q: s }); (L || []).forEach((p) => meetIds.set(p.name, p.id)); dlg.form.querySelector('#vis-meet').innerHTML = (L || []).map((p) => `<option value="${esc(p.name)}">`).join(''); } catch (e) { /* free text still works */ }
-      }, 300);
-    });
+    // the whole staff list (id + name) is read once and kept in memory 10 min (owner, 21 Dec 2026: "โหลดรายชื่อครูครั้งเดียว"); typing filters it in the browser
+    meetList().then((L) => {
+      L.forEach((p) => meetIds.set(p.name, p.id));
+      const dl = dlg.form.querySelector('#vis-meet'); if (dl) dl.innerHTML = L.map((p) => `<option value="${esc(p.name)}">`).join('');
+    }).catch(() => { /* free text still works */ });
+  }
+  let meetCache = null, meetAt = 0;
+  function meetList() {
+    if (meetCache && Date.now() - meetAt < 6e5) return meetCache;
+    meetAt = Date.now();
+    meetCache = rpc('sec_meet_find', { p_q: null }).then((L) => L || []).catch((e) => { meetCache = null; throw e; });
+    return meetCache;
   }
   function gateTools(gate) {
     const g = S.gates.find((x) => x.code === gate), live = gateLive(g);
