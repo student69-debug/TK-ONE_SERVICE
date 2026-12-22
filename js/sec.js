@@ -799,25 +799,47 @@
   };
   function importTab(shell) {
     shell(`<div class="card"><div class="card-body"><p>นำเข้ารายชื่อขอรับสติกเกอร์ (ไฟล์ .xlsx / .csv) — ต้องมีคอลัมน์ ชื่อ ทะเบียน (และถ้ามี: จังหวัด ประเภทรถ ฝ่าย เลขสติกเกอร์ เบอร์โทร)</p>
-      <p class="muted small">ทะเบียนซ้ำในไฟล์ใช้แถวล่าสุด · ทะเบียนที่มีในระบบแล้วไม่เพิ่มซ้ำ แต่ถ้าไฟล์มีเบอร์โทร ระบบใส่ / ปรับเบอร์ให้ · แถวที่ทะเบียน / จังหวัดไม่ถูกต้องข้ามและดาวน์โหลดดูได้ · ผูกบัญชีให้อัตโนมัติเมื่อชื่อตรงกับบุคลากรคนเดียว ที่เหลือให้เจ้าของกด "นี่คือรถของฉัน"</p>
+      <p class="muted small">เลือกไฟล์แล้วระบบตรวจกับข้อมูลในระบบก่อน (ยังไม่บันทึก) · ทะเบียนซ้ำในไฟล์ใช้แถวล่าสุด · ทะเบียนที่มีในระบบแล้วไม่เพิ่มซ้ำ แต่ใส่ / ปรับเบอร์โทรให้ · <b>รถที่ครูแจ้งเลิกใช้ หรือหัวหน้าไม่อนุมัติ จะไม่ถูกเพิ่มกลับ</b> · รถที่ครูลงทะเบียนเองและใส่เบอร์ไว้แล้ว ระบบไม่เปลี่ยนเบอร์ · ผูกบัญชีให้อัตโนมัติเมื่อชื่อตรงกับบุคลากรคนเดียว</p>
       <input type="file" class="input" id="im-f" accept=".xlsx,.xls,.csv"><div id="im-p"></div></div></div>`);
+    // owner, 22 Dec 2026: "รายการที่มีครูเจ้าของแจ้งยกเลิกแล้ว และที่มีครูลงทะเบียนเข้ามาใหม่ให้ตรวจก่อนจะลงข้อมูล" → a dry run (p_dry) shows what would happen; nothing is written until นำเข้า
+    const run = async (rows, dry) => {
+      const tot = { added: 0, existing: 0, bad: 0, matched: 0, phones: 0, cancelled: 0, self_kept: 0 }, cp = [];
+      for (let i = 0; i < rows.length; i += 500) {
+        const x = await rpc('sec_import', { p_rows: rows.slice(i, i + 500), p_dry: dry });
+        Object.keys(tot).forEach((k) => { tot[k] += x[k] || 0; }); (x.cancelled_plates || []).forEach((c) => cp.push(c));
+      }
+      return { tot, cp };
+    };
+    const csv = (name, head, L) => UI.download(name, '﻿' + head + '\n' + L.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'));
     document.querySelector('#im-f').addEventListener('change', async (e) => {
       const file = e.target.files[0]; if (!file) return;
+      const p = document.querySelector('#im-p');
       let sheets; try { sheets = await UI.readSheets(file, true); } catch (err) { return UI.toast('อ่านไฟล์ไม่ได้: ' + err.message); }
       const sh = (sheets || []).find((s) => !S.importRows(s.rows).error) || (sheets || [])[0];
       const r = sh ? S.importRows(sh.rows) : { error: 'ไฟล์ว่าง' };
-      const p = document.querySelector('#im-p');
       if (r.error) { p.innerHTML = `<div class="notice warn">${esc(r.error)}</div>`; return; }
-      p.innerHTML = `<p>พร้อมนำเข้า <b>${r.rows.length}</b> คัน (รถยนต์ ${r.rows.filter((x) => x.kind === 'car').length} · จักรยานยนต์ ${r.rows.filter((x) => x.kind === 'moto').length}) · ข้าม ${r.bad.length} แถว</p>
-        <div class="actions"><button type="button" class="btn primary" id="im-go">${icon('upload', 'i16')}นำเข้า</button>${r.bad.length ? `<button type="button" class="btn secondary" id="im-bad">${icon('download', 'i16')}แถวที่ข้าม (CSV)</button>` : ''}</div>`;
+      p.innerHTML = '<p class="muted">กำลังตรวจกับข้อมูลในระบบ…</p>';
+      let pre; try { pre = await run(r.rows, true); } catch (err) { p.innerHTML = `<div class="notice warn">${esc('ตรวจไม่สำเร็จ: ' + (err.message || err))}</div>`; return; }
+      const t = pre.tot, withPh = r.rows.filter((x) => x.phone).length;
+      p.innerHTML = `<h4>ผลตรวจก่อนนำเข้า (ยังไม่บันทึก)</h4>
+        <div class="tbl-wrap"><table class="tbl" data-no-page><tbody>
+          <tr><td>แถวที่อ่านได้ในไฟล์</td><td><b>${r.rows.length}</b> คัน (มีเบอร์โทร ${withPh})</td></tr>
+          <tr><td>จะเพิ่มเป็นรถใหม่</td><td><b>${t.added}</b> คัน (ผูกบัญชีครูได้ ${t.matched})</td></tr>
+          <tr><td>มีในระบบแล้ว (ไม่เพิ่มซ้ำ)</td><td>${t.existing} คัน · จะใส่ / ปรับเบอร์โทร <b>${t.phones}</b> คัน</td></tr>
+          <tr><td>ครูลงทะเบียนเองและใส่เบอร์ไว้แล้ว</td><td>${t.self_kept} คัน · <b>ไม่เปลี่ยน</b>เบอร์ที่ครูใส่</td></tr>
+          <tr><td>ครูแจ้งเลิกใช้ / ไม่อนุมัติไว้แล้ว</td><td>${t.cancelled ? `<span class="badge b-warning">${t.cancelled} คัน · ข้าม ไม่เพิ่มกลับ</span>` : '0'}</td></tr>
+          <tr><td>แถวที่ทะเบียน / จังหวัดไม่ถูกต้อง</td><td>${r.bad.length + t.bad}</td></tr>
+        </tbody></table></div>
+        <div class="actions" style="flex-wrap:wrap"><button type="button" class="btn primary" id="im-go">${icon('upload', 'i16')}นำเข้า</button>
+          ${pre.cp.length ? `<button type="button" class="btn secondary" id="im-can">${icon('download', 'i16')}รถที่ครูเลิกใช้ (CSV)</button>` : ''}
+          ${r.bad.length ? `<button type="button" class="btn secondary" id="im-bad">${icon('download', 'i16')}แถวที่ข้าม (CSV)</button>` : ''}</div>`;
       UI.refreshIcons();
-      const bb = document.querySelector('#im-bad');
-      if (bb) bb.onclick = () => UI.download('แถวที่ไม่ได้นำเข้า.csv', '﻿แถว,ทะเบียน,จังหวัด\n' + r.bad.map((x) => [x.row, x.plate, x.province].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'));
-      document.querySelector('#im-go').onclick = () => UI.confirm(`นำเข้ารถ ${r.rows.length} คันเป็น "อนุญาต"?`, { title: 'นำเข้า', ok: 'นำเข้า', run: async () => {
-        const tot = { added: 0, existing: 0, bad: 0, matched: 0, phones: 0 };
-        for (let i = 0; i < r.rows.length; i += 500) { const x = await rpc('sec_import', { p_rows: r.rows.slice(i, i + 500) }); Object.keys(tot).forEach((k) => { tot[k] += x[k] || 0; }); }
+      const bb = document.querySelector('#im-bad'); if (bb) bb.onclick = () => csv('แถวที่ไม่ได้นำเข้า.csv', 'แถว,ทะเบียน,จังหวัด', r.bad.map((x) => [x.row, x.plate, x.province]));
+      const cb = document.querySelector('#im-can'); if (cb) cb.onclick = () => csv('รถที่ครูเลิกใช้แล้ว.csv', 'ทะเบียน', pre.cp.map((x) => [x]));
+      document.querySelector('#im-go').onclick = () => UI.confirm(`เพิ่มรถใหม่ ${t.added} คัน และใส่ / ปรับเบอร์โทร ${t.phones} คัน?`, { title: 'นำเข้า', ok: 'นำเข้า', run: async () => {
+        const { tot } = await run(r.rows, false);
         await S.loadList();
-        p.innerHTML = `<div class="notice">${icon('circle-check', 'i16')}<span>เพิ่ม ${tot.added} คัน · ผูกบัญชีอัตโนมัติ ${tot.matched} · มีในระบบแล้ว ${tot.existing} · ใส่ / ปรับเบอร์โทร ${tot.phones} คัน · ไม่ถูกต้อง ${tot.bad}</span></div>`; UI.refreshIcons();
+        p.innerHTML = `<div class="notice">${icon('circle-check', 'i16')}<span>เพิ่ม ${tot.added} คัน · ผูกบัญชีอัตโนมัติ ${tot.matched} · มีในระบบแล้ว ${tot.existing} · ใส่ / ปรับเบอร์โทร ${tot.phones} คัน · ข้ามรถที่ครูเลิกใช้ ${tot.cancelled} · ไม่เปลี่ยนเบอร์ที่ครูใส่เอง ${tot.self_kept} · ไม่ถูกต้อง ${tot.bad}</span></div>`; UI.refreshIcons();
       } });
     });
   }
