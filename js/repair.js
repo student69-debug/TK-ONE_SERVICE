@@ -237,8 +237,8 @@
     const a = (href, ic, label, on) => `<a href="#/${href}" class="${on ? 'active' : ''}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`;
     const S = window.Sec && Sec.loaded ? Sec : null;
     if (S && S.isGuardDevice()) {
-      $('#nav').innerHTML = a('sec/gate', 'scan-line', 'ป้อมยาม', true) + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน', is('sec/sos'));
-      const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ป้อมยาม</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`;
+      $('#nav').innerHTML = a('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', true) + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน', is('sec/sos'));
+      const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ค้นหาทะเบียน</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`;
       return;
     }
     const cur = groupOf();

@@ -68,7 +68,7 @@
   S.loadList = async () => {
     const since = new Date(Date.now() - 14 * 864e5).toISOString(), since2 = new Date(Date.now() - 180 * 864e5).toISOString();
     const [v, m, i] = await Promise.all([
-      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select('id,owner_user,owner_name,dept,phone,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at')
+      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select('id,owner_user,owner_name,dept,phone,claim_phone,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at')
         .order('created_at', { ascending: false }).limit(3000),
       vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300),
       sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
@@ -245,10 +245,12 @@
       if (a === 'drop') return UI.confirm(`เลิกใช้รถ ${x.plate_text}? ไม้กั้นจะไม่เปิดให้รถคันนี้อีก`, { title: 'เลิกใช้รถ', ok: 'เลิกใช้', tone: 'danger', run: async () => { await rpc('sec_vehicle_drop', { p_id: x.id }); await S.loadList(); T().render(); } });
       if (a === 'claim') return UI.dialog({ title: 'นี่คือรถของฉัน', submitLabel: 'ขอยืนยัน',
         body: `<p class="muted">รถที่ขอสติกเกอร์ไว้ก่อนมีระบบอยู่ในฐานข้อมูลแล้ว ใส่ทะเบียน หัวหน้างานจะตรวจแล้วยืนยันให้เป็นรถของคุณ</p><div class="form-grid">
-          <div class="field"><label>ทะเบียนรถ <span class="req">*</span></label><input class="input" name="plate" required maxlength="20">${plateHint}</div><div class="field"><label>จังหวัด <span class="req">*</span></label>${provSel('province', 'ปทุมธานี', true)}</div></div>`,
+          <div class="field"><label>ทะเบียนรถ <span class="req">*</span></label><input class="input" name="plate" required maxlength="20">${plateHint}</div><div class="field"><label>จังหวัด <span class="req">*</span></label>${provSel('province', 'ปทุมธานี', true)}</div>
+          <div class="field"><label>เบอร์โทร <span class="req">*</span></label><input class="input" name="phone" required ${UI.numAttrs ? UI.numAttrs('phone') : 'inputmode="numeric" maxlength="10"'} placeholder="08xxxxxxxx"><div class="muted small">ให้ รปภ. โทรแจ้งย้ายรถได้ เห็นเฉพาะคุณและเจ้าหน้าที่รักษาความปลอดภัย</div></div></div>`,
         onSubmit: async (v) => {
-          const r = await rpc('sec_vehicle_claim', { p_plate: v.plate, p_province: v.province });
-          const msg = { ok: 'ส่งให้หัวหน้างานยืนยันแล้ว', mine: 'รถคันนี้เป็นของคุณอยู่แล้ว', owned: 'รถคันนี้มีเจ้าของในระบบแล้ว ติดต่อหัวหน้างานรักษาความปลอดภัย', claimed: 'มีผู้ขอยืนยันรถคันนี้อยู่แล้ว', not_found: 'ไม่พบทะเบียนนี้ ใช้ "ลงทะเบียนรถ" แทน' }[r] || r;
+          if (!phoneOf(v.phone)) throw new Error('เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0');
+          const r = await rpc('sec_vehicle_claim', { p_plate: v.plate, p_province: v.province, p_phone: phoneOf(v.phone) });
+          const msg = { ok: 'ส่งให้หัวหน้างานยืนยันแล้ว', mine: 'รถคันนี้เป็นของคุณอยู่แล้ว · บันทึกเบอร์โทรแล้ว', owned: 'รถคันนี้มีเจ้าของในระบบแล้ว ติดต่อหัวหน้างานรักษาความปลอดภัย', claimed: 'มีผู้ขอยืนยันรถคันนี้อยู่แล้ว', not_found: 'ไม่พบทะเบียนนี้ ใช้ "ลงทะเบียนรถ" แทน' }[r] || r;
           UI.toast(msg); await S.loadList(); T().render(); return r === "ok" ? undefined : false;
         } });
     }));
@@ -267,7 +269,7 @@
       <form class="toolbar" id="sa-f"><input class="input" name="q" value="${esc(s)}" placeholder="ค้นหาทะเบียน ชื่อ ฝ่าย เลขสติกเกอร์"><button class="btn secondary">${icon('search', 'i16')}ค้นหา</button></form>
       <div class="card"><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ประเภท</th><th>สติกเกอร์</th><th>ครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
         ${L.slice(0, 1000).map((x) => `<tr><td><b>${esc(x.plate_text)}</b><div class="muted small">${esc(x.province)}</div></td><td>${esc(KIND[x.kind])}</td><td>${esc(x.sticker_no || '-')}</td>
-          <td>${esc(x.owner_name || '-')}${x.dept ? `<div class="muted small">${esc(x.dept)}</div>` : ''}${telHtml(x.phone)}${x.claim_user ? `<div class="small"><span class="badge b-warning">ขอยืนยัน: ${esc(x.claim_name || '')}</span></div>` : ''}${!x.owner_user && !x.claim_user ? '<div class="muted small">ยังไม่ผูกบัญชี</div>' : ''}</td>
+          <td>${esc(x.owner_name || '-')}${x.dept ? `<div class="muted small">${esc(x.dept)}</div>` : ''}${telHtml(x.phone)}${x.claim_user ? `<div class="small"><span class="badge b-warning">ขอยืนยัน: ${esc(x.claim_name || '')}</span></div>${telHtml(x.claim_phone)}` : ''}${!x.owner_user && !x.claim_user ? '<div class="muted small">ยังไม่ผูกบัญชี</div>' : ''}</td>
           <td>${badge(VST, x.status)}${x.decide_note ? `<div class="muted small">${esc(x.decide_note)}</div>` : ''}</td>
           <td><div class="row-acts">${head() ? acts(x) : ''}</div></td></tr>`).join('')}</tbody></table></div>` : UI.empty('ไม่มีรายการ', 'car')}</div></div>`);
     document.querySelector('#sa-f').addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/sec/all?st=${f}&q=${encodeURIComponent(e.target.q.value.trim())}`; });
@@ -354,7 +356,7 @@
   function findPage(q) {
     const res = lastFind;
     const rows = res ? res.rows || [] : [];
-    page('ป้อมยาม', head2('ป้อมยาม · ค้นหารถครู', 'พิมพ์ทะเบียนอย่างน้อย 3 ตัว เพื่อดูว่าเป็นรถของครูท่านใด · แสดงเฉพาะรถที่อนุมัติแล้ว')
+    page('ค้นหาป้ายทะเบียน', head2('ค้นหาป้ายทะเบียน', 'พิมพ์ทะเบียนอย่างน้อย 3 ตัว เพื่อดูว่าเป็นรถของครูท่านใด · แสดงเฉพาะรถที่อนุมัติแล้ว')
       + `<form class="card gate-f" id="fd-f"><div class="card-body"><div class="gate-row">
         <input class="input gate-in" name="plate" maxlength="20" placeholder="ป้ายทะเบียน เช่น 1กข1234" autocomplete="off" value="${esc(res ? res.q : q.get('p') || '')}"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></div>${plateHint}</div></form>
       ${res ? `<div class="card"><div class="card-head"><h3>${icon('car-front')} ผลการค้นหา "${esc(res.q)}"</h3></div><div class="card-body">${rows.length
@@ -378,7 +380,7 @@
     const gate = q.get('g') || localStorage.getItem('sec-gate') || (S.gates[0] && S.gates[0].code) || '';
     const toGuard = S.moves.filter((m) => m.to_guard && ['open', 'coming'].includes(m.status));
     const res = lastLook;
-    page('ป้อมยาม', head2('ป้อมยาม', 'ค้นป้ายทะเบียน · บันทึกเข้าออกเมื่อกล้องอ่านไม่ได้ · สแกน QR บัตรผ่านด้วยกล้องแท็บเล็ต')
+    page('ค้นหาป้ายทะเบียน', head2('ค้นหาป้ายทะเบียน', 'ค้นป้ายทะเบียน · บันทึกเข้าออกเมื่อกล้องอ่านไม่ได้ · สแกน QR บัตรผ่านด้วยกล้องแท็บเล็ต')
       + `<form class="card gate-f" id="gt-f"><div class="card-body"><div class="gate-row"><select class="input" name="gate" aria-label="ประตู">${S.gates.filter((g) => g.active).map((g) => `<option value="${esc(g.code)}" ${g.code === gate ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
         <input class="input gate-in" name="plate" maxlength="20" placeholder="ป้ายทะเบียน เช่น 1กข1234" autocomplete="off" value="${esc(res ? res.q : '')}"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></div></div></form>
       ${res ? lookHtml(res) : ''}
