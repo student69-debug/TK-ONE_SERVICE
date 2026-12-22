@@ -149,7 +149,7 @@
     if (sub === 'admin') return head() ? adminPage(q) : overview();
     if (sub === 'device') return page('แท็บเล็ตป้อมยาม', `<div class="card"><div class="card-body">${UI.empty('เปิดหน้านี้บนแท็บเล็ตป้อมยามที่ยังไม่ได้เข้าสู่ระบบ เพื่อขอรหัสจับคู่', 'tablet')}</div></div>`);
     if (S.isGuardDevice() && !/^(move\/|$)/.test(sub)) return gatePage(q);
-    if (sub === 'my') return myPage();
+    if (sub === 'my') return myPage(q);
     if (sub === 'all') return readsAll() ? allPage(q) : myPage();
     if (sub === 'move') return movePage(q);
     if (sub.startsWith('move/')) return moveDetail(sub.slice(5));
@@ -181,7 +181,7 @@
   }
 
   /* รถของฉัน */
-  async function myPage() {
+  async function myPage(q) {
     if (vehOff()) return T().render();
     const L = myCars(), cl = closures();
     let passes = [];
@@ -200,6 +200,8 @@
               ${x.owner_user === me() && ['pending', 'active'].includes(x.status) ? `<button type="button" class="btn ghost sm" data-sv="drop" data-id="${esc(x.id)}">${icon('x', 'i16')}เลิกใช้</button>` : ''}</div></td></tr>`).join('')}
         </tbody></table></div>` : UI.empty('ยังไม่มีรถที่ลงทะเบียน · ถ้าเคยขอสติกเกอร์แล้ว กด "นี่คือรถของฉัน"', 'car-front')}</div></div>`);
     bindMy();
+    // home tile "ลงทะเบียนรถ" opens the form at once (owner, 22 Dec 2026); the address drops ?add=1 so a redraw does not open it again
+    if (q && q.get && q.get('add') === '1') { history.replaceState(null, '', '#/sec/my'); const b = document.querySelector('[data-sv="add"]'); if (b) b.click(); }
     if (passes.length) drawQrs();
   }
   async function drawQrs() {

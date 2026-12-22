@@ -841,3 +841,9 @@ Owner, with 3 phone screenshots: "drop down ที่ sidebar ให้มีเ
 - Checked: harness 375 / 768 / 1280 (no overflow, dialogs open, text escaped); advisors = accepted kinds only.
 - Same day (owner: "ทำข้อโหลดรายชื่อครูครั้งเดียวเลย"; migration 20261221100000_sec_meet_find_all + rollback, ?v=20261221b): `sec_meet_find(null)` returns every staff id + name (guard only, ≤2000, 244 rows ≈7 ms); visitDialog loads it once (`meetList()`, memory 10 min, failed load not kept) into the datalist, typing filters in the browser — was one request per typed name. Rolled-back test: head 244 rows, search still 10 max, teacher / anon 42501.
 - Same day (owner: "ทำข้อบันทึกออกลบแถวในหน้าเลย"; ?v=20261221c, page only): บันทึกออก removes only that row (empty table → empty notice) + toast, no T().render() — one request instead of a whole gate-page reload. Tested in the harness at 375 / 1280.
+
+## Round 40 (22 Dec 2026) — ค้นหาป้ายทะเบียน + ลงทะเบียนรถ on the home page (?v=20261222a, page only)
+
+- Owner: "เปลี่ยนปุ่มกดที่ชื่อป้อมยาม เป็นชื่อค้นหาป้ายทะเบียน · เพิ่มการลงทะเบียนรถ แอพลงในหน้าแรกของ TK one ด้วย". Home tile + sidebar item for #/sec/gate now read "ค้นหาป้ายทะเบียน"; page titles inside and the tablet nav keep ป้อมยาม; hub-menu.json (TK Life) NOT changed — needs its own order.
+- New home tile "ลงทะเบียนรถ" (a7, circle-plus) → #/sec/my?add=1: myPage(q) opens the add-car dialog at once and replaces the address with #/sec/my so a redraw does not reopen it. Same rights as before (sec_vehicle_save).
+- Checked in the harness at 375 / 768 / 1280: 8 tiles in 2 rows on a phone, dialog opens, no overflow.
