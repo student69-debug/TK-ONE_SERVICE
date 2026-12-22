@@ -1,0 +1,81 @@
+-- rollback of 20261222090000_sec_vehicle_phone: old sec_lookup (no phone), old save / import, then drop the column (phones are lost)
+drop function if exists public.sec_lookup(text, text);
+create function public.sec_lookup(p_plate text, p_province text default null)
+returns table(id uuid, kind text, plate_text text, province text, sticker_no integer, status text, owner_name text, dept text, photo text)
+language plpgsql stable security definer set search_path = '' as $$
+declare v_norm text := private.sec_plate_norm(p_plate);
+begin
+  if not private.sec_guard() then raise exception 'เฉพาะเจ้าหน้าที่รักษาความปลอดภัย' using errcode = '42501'; end if;
+  return query select v.id, v.kind, v.plate_text, v.province, v.sticker_no, v.status, v.owner_name, v.dept, v.photo from public.sec_vehicles v
+    where v.status not in ('rejected', 'retired') and (v.plate_norm = v_norm or (char_length(v_norm) >= 3 and v.plate_norm like '%' || v_norm || '%'))
+    order by (v.plate_norm = v_norm) desc, (v.province = coalesce(p_province, '')) desc, (v.status = 'active') desc limit 20;
+end $$;
+revoke all on function public.sec_lookup(text, text) from public, anon;
+grant execute on function public.sec_lookup(text, text) to authenticated;
+create or replace function public.sec_vehicle_save(p jsonb)
+returns uuid language plpgsql security definer set search_path = '' as $$
+declare v_id uuid := private.as_uuid(p ->> 'id'); v_norm text := private.sec_plate_norm(p ->> 'plate'); v_prov text := trim(coalesce(p ->> 'province', ''));
+  v_kind text := p ->> 'kind'; x public.sec_vehicles; v_head boolean := private.sec_head();
+begin
+  if not private.is_staff() then raise exception 'เฉพาะบุคลากร' using errcode = '42501'; end if;
+  if v_kind not in ('car', 'moto') then raise exception 'เลือกประเภทรถ'; end if;
+  if not private.sec_plate_ok(v_norm) then raise exception 'ทะเบียนรถไม่ถูกต้อง เช่น 1กข 1234 หรือ กข 1234'; end if;
+  if not (v_prov = any(private.sec_provinces())) then raise exception 'เลือกจังหวัด'; end if;
+  if nullif(trim(p ->> 'owner_name'), '') is not null and char_length(trim(p ->> 'owner_name')) not between 2 and 100 then raise exception 'ชื่อเจ้าของรถ 2–100 ตัวอักษร'; end if;
+  if char_length(coalesce(p ->> 'note', '')) > 300 or char_length(coalesce(p ->> 'dept', '')) > 100 then raise exception 'ข้อความยาวเกินไป'; end if;
+  if exists (select 1 from public.sec_vehicles v where v.plate_norm = v_norm and v.province = v_prov and v.status not in ('rejected', 'retired')
+             and v.id is distinct from v_id) then
+    raise exception 'ทะเบียนนี้มีในระบบแล้ว ถ้าเป็นรถของคุณ ใช้ปุ่ม "นี่คือรถของฉัน"';
+  end if;
+  if v_id is null then
+    if (select count(*) from public.sec_vehicles v where v.by_user = auth.uid() and v.created_at > now() - interval '1 day') >= 10 then
+      raise exception 'ลงทะเบียนได้วันละไม่เกิน 10 คัน'; end if;
+    insert into public.sec_vehicles (owner_user, owner_name, dept, kind, plate_text, plate_norm, province, note, status, source, by_user, by_name,
+      sticker_no, decided_by, decided_name, decided_at)
+    values (auth.uid(), private.sec_actor(), nullif(trim(p ->> 'dept'), ''), v_kind, left(trim(p ->> 'plate'), 20), v_norm, v_prov, nullif(trim(p ->> 'note'), ''),
+      case when v_head then 'active' else 'pending' end, 'self', auth.uid(), private.sec_actor(),
+      case when v_head then private.sec_next_sticker(v_kind) end, case when v_head then auth.uid() end,
+      case when v_head then private.sec_actor() end, case when v_head then now() end)
+    returning id into v_id;
+    if not v_head then
+      perform private.sec_notify(private.sec_people('head'), 'ลงทะเบียนรถใหม่ รออนุมัติ', left(trim(p ->> 'plate'), 20) || ' ' || v_prov, '#/repair/sec/all?st=pending', 'sec-veh-new');
+    end if;
+  else
+    select * into x from public.sec_vehicles v where v.id = v_id for update;
+    if not found then raise exception 'ไม่พบรถ'; end if;
+    if not (v_head or (x.owner_user = auth.uid() and x.status = 'pending')) then raise exception 'แก้ไขได้เฉพาะรถที่ยังรออนุมัติ' using errcode = '42501'; end if;
+    update public.sec_vehicles set kind = v_kind, plate_text = left(trim(p ->> 'plate'), 20), plate_norm = v_norm, province = v_prov,
+      owner_name = case when x.owner_user is not null
+        then coalesce((select coalesce(nullif(pr.name, ''), pr.email) from public.profiles pr where pr.id = x.owner_user), x.owner_name)
+        else coalesce(nullif(trim(p ->> 'owner_name'), ''), x.owner_name) end, dept = nullif(trim(p ->> 'dept'), ''), note = nullif(trim(p ->> 'note'), '') where id = v_id;
+  end if;
+  return v_id;
+end $$;
+create or replace function public.sec_import(p_rows jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare r jsonb; v_norm text; v_prov text; v_kind text; v_owner uuid; v_n int; v_add int := 0; v_exist int := 0; v_bad int := 0; v_match int := 0;
+  v_sticker int; v_key text;
+begin
+  if not private.sec_admin() then raise exception 'เฉพาะผู้ดูแลงานรักษาความปลอดภัย' using errcode = '42501'; end if;
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 2000 then raise exception 'ไม่เกิน 2,000 แถว'; end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    v_norm := private.sec_plate_norm(r ->> 'plate'); v_prov := trim(coalesce(r ->> 'province', '')); v_kind := r ->> 'kind';
+    if not private.sec_plate_ok(v_norm) or not (v_prov = any(private.sec_provinces())) or v_kind not in ('car', 'moto')
+       or char_length(coalesce(r ->> 'name', '')) not between 1 and 100 then v_bad := v_bad + 1; continue; end if;
+    if exists (select 1 from public.sec_vehicles v where v.plate_norm = v_norm and v.province = v_prov and v.status not in ('rejected', 'retired')) then
+      v_exist := v_exist + 1; continue; end if;
+    v_key := private.repair_name_key(r ->> 'name'); v_owner := null;
+    select count(*), min(p.id::text)::uuid into v_n, v_owner from public.profiles p
+      where p.role in ('teacher', 'inspector', 'grade_head', 'counselor', 'admin', 'executive') and private.repair_name_key(p.name) = v_key and v_key <> '';
+    if v_n <> 1 then v_owner := null; else v_match := v_match + 1; end if;
+    v_sticker := case when coalesce(r ->> 'sticker', '') ~ '^[0-9]{1,5}$' and (r ->> 'sticker')::int > 0 then (r ->> 'sticker')::int end;
+    insert into public.sec_vehicles (owner_user, owner_name, dept, kind, plate_text, plate_norm, province, sticker_no, status, source, by_user, by_name,
+      decided_by, decided_name, decided_at)
+    values (v_owner, left(trim(r ->> 'name'), 100), left(nullif(trim(r ->> 'dept'), ''), 100), v_kind, left(trim(r ->> 'plate'), 20), v_norm, v_prov, v_sticker,
+      'active', 'import', auth.uid(), private.sec_actor(), auth.uid(), private.sec_actor(), now());
+    v_add := v_add + 1;
+  end loop;
+  return jsonb_build_object('added', v_add, 'existing', v_exist, 'bad', v_bad, 'matched', v_match);
+end $$;
+alter table public.sec_vehicles drop column if exists phone;
+drop function if exists private.sec_phone(text);

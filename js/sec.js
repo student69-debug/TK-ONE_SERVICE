@@ -26,6 +26,9 @@
     'สุราษฎร์ธานี', 'สุรินทร์', 'หนองคาย', 'หนองบัวลำภู', 'อ่างทอง', 'อำนาจเจริญ', 'อุดรธานี', 'อุตรดิตถ์', 'อุทัยธานี', 'อุบลราชธานี'];
   S.PROVINCES = PROVINCES;
   const KIND = { car: 'รถยนต์', moto: 'รถจักรยานยนต์' };
+  // phone of the car's user (owner, 22 Dec 2026): first 10-digit number from 0; a 9-digit one gets its 0 back (Excel drops it) — same rule as private.sec_phone
+  const phoneOf = (s) => { for (const m of String(s || '').match(/[0-9][0-9 .-]{7,13}[0-9]/g) || []) { let v = m.replace(/\D/g, ''); if (/^[1-9]\d{8}$/.test(v)) v = '0' + v; if (/^0\d{9}$/.test(v)) return v; } return ''; };
+  const telHtml = (p) => (/^0\d{9}$/.test(p || '') ? `<div class="small"><a href="tel:${esc(p)}">${icon('phone', 'i16')} ${esc(p.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3'))}</a></div>` : '');
   const VST = { pending: ['รออนุมัติ', 'b-warning'], active: ['อนุญาต', 'b-success'], suspended: ['ระงับสิทธิ์', 'b-danger'], rejected: ['ไม่อนุมัติ', 'b-neutral'], retired: ['ยกเลิกแล้ว', 'b-neutral'] };
   const MST = { open: ['รอเจ้าของรถ', 'b-warning'], coming: ['เจ้าของกำลังไป', 'b-info'], done: ['ย้ายแล้ว', 'b-success'], cancelled: ['ยกเลิก', 'b-neutral'] };
   const INC = { fire: ['เหตุไฟไหม้', 'flame'], intruder: ['บุคคลอันตราย', 'shield-alert'], other: ['เหตุฉุกเฉินอื่น', 'siren'] };
@@ -65,7 +68,7 @@
   S.loadList = async () => {
     const since = new Date(Date.now() - 14 * 864e5).toISOString(), since2 = new Date(Date.now() - 180 * 864e5).toISOString();
     const [v, m, i] = await Promise.all([
-      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select('id,owner_user,owner_name,dept,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at')
+      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select('id,owner_user,owner_name,dept,phone,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at')
         .order('created_at', { ascending: false }).limit(3000),
       vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300),
       sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
@@ -225,11 +228,13 @@
         return `<div class="field"><label>ชื่อครู (ผู้ใช้รถ)${free ? ' <span class="req">*</span>' : ''}</label><input class="input${free ? '' : ' locked'}" name="owner_name" ${free ? 'required minlength="2"' : 'readonly'} maxlength="100" value="${esc(nm)}" placeholder="ชื่อ - นามสกุล ครู"><div class="muted small">${free ? 'ใส่ชื่อครูให้ตรงกับชื่อในระบบ เพื่อผูกรถกับครู ไม่ต้องเป็นชื่อเจ้าของตามทะเบียนรถ' : 'ใช้ชื่อครูตามบัญชีในระบบ (ผูกรถกับครู) ไม่ต้องเป็นชื่อเจ้าของตามทะเบียนรถ'}</div></div>`; })()}
       ${(() => { const D = T().DEPTS || [], cur = x ? x.dept || '' : ''; // same list as แจ้งซ่อม (owner, 20 Dec 2026); an old typed value stays selectable
         return `<div class="field"><label>ฝ่าย / กลุ่มสาระ</label><select class="select" name="dept"><option value="">— เลือก —</option>${(cur && !D.includes(cur) ? [cur, ...D] : D).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`; })()}
+      <div class="field"><label>เบอร์โทร <span class="req">*</span></label><input class="input" name="phone" required ${UI.numAttrs ? UI.numAttrs('phone') : 'inputmode="numeric" maxlength="10"'} value="${esc(x ? x.phone || '' : '')}" placeholder="08xxxxxxxx"><div class="muted small">ให้ รปภ. โทรแจ้งย้ายรถได้ เห็นเฉพาะคุณและเจ้าหน้าที่รักษาความปลอดภัย</div></div>
       <div class="field full"><label>หมายเหตุ (สี / ยี่ห้อ)</label><input class="input" name="note" maxlength="300" value="${esc(x ? x.note || '' : '')}"></div></div>`;
   }
   const saveCar = async (v, x) => {
     if (!plateOk(norm(v.plate))) throw new Error('ทะเบียนรถไม่ถูกต้อง เช่น 1กข 1234');
-    await rpc('sec_vehicle_save', { p: { id: x ? x.id : null, kind: v.kind, plate: v.plate.trim(), province: v.province, owner_name: (v.owner_name || '').trim(), dept: v.dept, note: v.note } });
+    if (!phoneOf(v.phone)) throw new Error('เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0');
+    await rpc('sec_vehicle_save', { p: { id: x ? x.id : null, kind: v.kind, plate: v.plate.trim(), province: v.province, owner_name: (v.owner_name || '').trim(), dept: v.dept, note: v.note, phone: phoneOf(v.phone) } });
     await S.loadList();
     T().render();
   };
@@ -254,7 +259,7 @@
     const f = q.get('st') || 'pending', s = (q.get('q') || '').trim(), n = norm(s);
     let L = S.vehicles;
     if (f === 'claim') L = L.filter((x) => x.claim_user); else if (f !== 'all') L = L.filter((x) => x.status === f);
-    if (s) L = L.filter((x) => (n && x.plate_norm.includes(n)) || [x.owner_name, x.dept, x.province, String(x.sticker_no || '')].some((v) => String(v || '').includes(s)));
+    if (s) L = L.filter((x) => (n && x.plate_norm.includes(n)) || [x.owner_name, x.dept, x.province, x.phone, String(x.sticker_no || '')].some((v) => String(v || '').includes(s)));
     const cnt = (k) => (k === 'claim' ? S.vehicles.filter((x) => x.claim_user).length : k === 'all' ? S.vehicles.length : S.vehicles.filter((x) => x.status === k).length);
     const tabs = [['pending', 'รออนุมัติ'], ['claim', 'ขอยืนยันเจ้าของ'], ['active', 'อนุญาต'], ['suspended', 'ระงับ'], ['all', 'ทั้งหมด']];
     page('รถทั้งหมด', head2('รถทั้งหมด', 'ฐานข้อมูลรถ ป้ายทะเบียน และสติกเกอร์ของบุคลากร', admin() ? `<a class="btn green" href="#/sec/admin?tab=import">${icon('file-up', 'i16')}นำเข้า</a>` : '')
@@ -262,7 +267,7 @@
       <form class="toolbar" id="sa-f"><input class="input" name="q" value="${esc(s)}" placeholder="ค้นหาทะเบียน ชื่อ ฝ่าย เลขสติกเกอร์"><button class="btn secondary">${icon('search', 'i16')}ค้นหา</button></form>
       <div class="card"><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ประเภท</th><th>สติกเกอร์</th><th>ครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
         ${L.slice(0, 1000).map((x) => `<tr><td><b>${esc(x.plate_text)}</b><div class="muted small">${esc(x.province)}</div></td><td>${esc(KIND[x.kind])}</td><td>${esc(x.sticker_no || '-')}</td>
-          <td>${esc(x.owner_name || '-')}${x.dept ? `<div class="muted small">${esc(x.dept)}</div>` : ''}${x.claim_user ? `<div class="small"><span class="badge b-warning">ขอยืนยัน: ${esc(x.claim_name || '')}</span></div>` : ''}${!x.owner_user && !x.claim_user ? '<div class="muted small">ยังไม่ผูกบัญชี</div>' : ''}</td>
+          <td>${esc(x.owner_name || '-')}${x.dept ? `<div class="muted small">${esc(x.dept)}</div>` : ''}${telHtml(x.phone)}${x.claim_user ? `<div class="small"><span class="badge b-warning">ขอยืนยัน: ${esc(x.claim_name || '')}</span></div>` : ''}${!x.owner_user && !x.claim_user ? '<div class="muted small">ยังไม่ผูกบัญชี</div>' : ''}</td>
           <td>${badge(VST, x.status)}${x.decide_note ? `<div class="muted small">${esc(x.decide_note)}</div>` : ''}</td>
           <td><div class="row-acts">${head() ? acts(x) : ''}</div></td></tr>`).join('')}</tbody></table></div>` : UI.empty('ไม่มีรายการ', 'car')}</div></div>`);
     document.querySelector('#sa-f').addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/sec/all?st=${f}&q=${encodeURIComponent(e.target.q.value.trim())}`; });
@@ -407,7 +412,7 @@
     if (!rows.length) return `<div class="gate-res no"><div class="gr-big">${icon('octagon-x')} ไม่พบในระบบ</div><p>${esc(res.q)} · ไม่อนุญาตเข้าอัตโนมัติ ตรวจบัตร / ติดต่อผู้ที่มาพบ</p>${logBtns('')}${guard() ? `<button type="button" class="btn amber" data-visit="${esc(res.q)}">${icon('user-round-plus', 'i16')}บันทึกเป็นผู้มาติดต่อ</button>` : ''}</div>`;
     return rows.map((x) => `<div class="gate-res ${tone(x.status)}"><div class="gr-pic">${x.photo ? UI.picImg('sec-files', x.photo, 'alt=""') : icon(x.kind === 'moto' ? 'bike' : 'car-front')}</div>
       <div class="grow"><div class="gr-big">${esc(x.plate_text)} <small>${esc(x.province)}</small></div><p>${badge(VST, x.status)} ${esc(KIND[x.kind])}${x.sticker_no ? ` · สติกเกอร์ ${esc(x.sticker_no)}` : ''}</p>
-      <p><b>${esc(x.owner_name || '-')}</b>${x.dept ? ` · ${esc(x.dept)}` : ''}</p>${logBtns(x.id)}</div></div>`).join('');
+      <p><b>${esc(x.owner_name || '-')}</b>${x.dept ? ` · ${esc(x.dept)}` : ''}</p>${telHtml(x.phone)}${logBtns(x.id)}</div></div>`).join('');
   }
 
 
@@ -772,7 +777,7 @@
   }
 
   /* import: the sticker list (Google Form export as .xlsx / .csv / .html table); newest row wins on duplicate plates; nothing personal passes through chat */
-  const HEAD = { name: /ชื่อ|name/i, dept: /กลุ่ม|ฝ่าย|ตำแหน่ง|dept/i, kind: /ประเภท|type/i, plate: /ทะเบียน|plate/i, province: /จังหวัด|province/i, sticker: /สติ|sticker|ลำดับ|เลขที่/i, at: /ประทับเวลา|timestamp/i };
+  const HEAD = { name: /ชื่อ|name/i, dept: /กลุ่ม|ฝ่าย|ตำแหน่ง|dept/i, kind: /ประเภท|type/i, plate: /ทะเบียน|plate/i, province: /จังหวัด|province/i, sticker: /สติ|sticker|ลำดับ|เลขที่/i, phone: /เบอร์|โทร|phone|tel/i, at: /ประทับเวลา|timestamp/i };
   S.importRows = (rows) => {
     let h = -1, col = {};
     for (let i = 0; i < Math.min(rows.length, 10); i++) {
@@ -788,13 +793,13 @@
       const kind = /จักรยานยนต์|มอเตอร์|moto/i.test(kindTxt) ? 'moto' : 'car';
       let prov = g('province').replace(/^จ\.\s*/, '').replace(/^จังหวัด/, '').trim(); if (/^(กทม|กรุงเทพ)/.test(prov)) prov = 'กรุงเทพมหานคร';
       if (!plateOk(n) || !PROVINCES.includes(prov) || !g('name')) { bad.push({ row: h + 2 + i, plate: g('plate'), province: g('province') }); return; }
-      out.set(n + '|' + prov, { name: g('name').slice(0, 100), dept: g('dept').slice(0, 100), kind, plate: g('plate').slice(0, 20), province: prov, sticker: (g('sticker').match(/\d+/) || [''])[0] });
+      out.set(n + '|' + prov, { name: g('name').slice(0, 100), dept: g('dept').slice(0, 100), kind, plate: g('plate').slice(0, 20), province: prov, sticker: (g('sticker').match(/\d+/) || [''])[0], phone: phoneOf(g('phone')) });
     });
     return { rows: [...out.values()], bad };
   };
   function importTab(shell) {
-    shell(`<div class="card"><div class="card-body"><p>นำเข้ารายชื่อขอรับสติกเกอร์ (ไฟล์ .xlsx / .csv) — ต้องมีคอลัมน์ ชื่อ ทะเบียน (และถ้ามี: จังหวัด ประเภทรถ ฝ่าย เลขสติกเกอร์)</p>
-      <p class="muted small">ทะเบียนซ้ำในไฟล์ใช้แถวล่าสุด · ทะเบียนที่มีในระบบแล้วข้าม · แถวที่ทะเบียน / จังหวัดไม่ถูกต้องข้ามและดาวน์โหลดดูได้ · ผูกบัญชีให้อัตโนมัติเมื่อชื่อตรงกับบุคลากรคนเดียว ที่เหลือให้เจ้าของกด "นี่คือรถของฉัน"</p>
+    shell(`<div class="card"><div class="card-body"><p>นำเข้ารายชื่อขอรับสติกเกอร์ (ไฟล์ .xlsx / .csv) — ต้องมีคอลัมน์ ชื่อ ทะเบียน (และถ้ามี: จังหวัด ประเภทรถ ฝ่าย เลขสติกเกอร์ เบอร์โทร)</p>
+      <p class="muted small">ทะเบียนซ้ำในไฟล์ใช้แถวล่าสุด · ทะเบียนที่มีในระบบแล้วไม่เพิ่มซ้ำ แต่ถ้าไฟล์มีเบอร์โทร ระบบใส่ / ปรับเบอร์ให้ · แถวที่ทะเบียน / จังหวัดไม่ถูกต้องข้ามและดาวน์โหลดดูได้ · ผูกบัญชีให้อัตโนมัติเมื่อชื่อตรงกับบุคลากรคนเดียว ที่เหลือให้เจ้าของกด "นี่คือรถของฉัน"</p>
       <input type="file" class="input" id="im-f" accept=".xlsx,.xls,.csv"><div id="im-p"></div></div></div>`);
     document.querySelector('#im-f').addEventListener('change', async (e) => {
       const file = e.target.files[0]; if (!file) return;
@@ -809,10 +814,10 @@
       const bb = document.querySelector('#im-bad');
       if (bb) bb.onclick = () => UI.download('แถวที่ไม่ได้นำเข้า.csv', '﻿แถว,ทะเบียน,จังหวัด\n' + r.bad.map((x) => [x.row, x.plate, x.province].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n'));
       document.querySelector('#im-go').onclick = () => UI.confirm(`นำเข้ารถ ${r.rows.length} คันเป็น "อนุญาต"?`, { title: 'นำเข้า', ok: 'นำเข้า', run: async () => {
-        const tot = { added: 0, existing: 0, bad: 0, matched: 0 };
+        const tot = { added: 0, existing: 0, bad: 0, matched: 0, phones: 0 };
         for (let i = 0; i < r.rows.length; i += 500) { const x = await rpc('sec_import', { p_rows: r.rows.slice(i, i + 500) }); Object.keys(tot).forEach((k) => { tot[k] += x[k] || 0; }); }
         await S.loadList();
-        p.innerHTML = `<div class="notice">${icon('circle-check', 'i16')}<span>เพิ่ม ${tot.added} คัน · ผูกบัญชีอัตโนมัติ ${tot.matched} · มีในระบบแล้ว ${tot.existing} · ไม่ถูกต้อง ${tot.bad}</span></div>`; UI.refreshIcons();
+        p.innerHTML = `<div class="notice">${icon('circle-check', 'i16')}<span>เพิ่ม ${tot.added} คัน · ผูกบัญชีอัตโนมัติ ${tot.matched} · มีในระบบแล้ว ${tot.existing} · ใส่ / ปรับเบอร์โทร ${tot.phones} คัน · ไม่ถูกต้อง ${tot.bad}</span></div>`; UI.refreshIcons();
       } });
     });
   }
