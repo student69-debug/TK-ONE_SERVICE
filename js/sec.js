@@ -150,7 +150,7 @@
     if (sub.startsWith('pass/')) return passPage(sub.slice(5));
     if (sub === 'visitors') return visitorsPage(q);
     if (sub === 'admin') return head() ? adminPage(q) : overview();
-    if (sub === 'device') return page('แท็บเล็ตป้อมยาม', `<div class="card"><div class="card-body">${UI.empty('เปิดหน้านี้บนแท็บเล็ตป้อมยามที่ยังไม่ได้เข้าสู่ระบบ เพื่อขอรหัสจับคู่', 'tablet')}</div></div>`);
+    if (sub === 'device') return page('แท็บเล็ตค้นหาป้ายทะเบียน', `<div class="card"><div class="card-body">${UI.empty('เปิดหน้านี้บนแท็บเล็ตค้นหาป้ายทะเบียนที่ยังไม่ได้เข้าสู่ระบบ เพื่อขอรหัสจับคู่', 'tablet')}</div></div>`);
     if (S.isGuardDevice() && !/^(move\/|$)/.test(sub)) return gatePage(q);
     if (sub === 'my') return myPage(q);
     if (sub === 'all') return readsAll() ? allPage(q) : myPage();
@@ -173,7 +173,7 @@
       : st('blue', 'car-front', 'รถของฉัน', myCars().filter((x) => x.status !== 'retired').length, 'คัน', '#/sec/my')
         + st('teal', 'car', 'แจ้งย้ายรถ', openMoves.length, 'ที่เกี่ยวกับฉัน', '#/sec/move'));
     page('งานรักษาความปลอดภัย', head2('งานรักษาความปลอดภัย', 'รถเข้าออก · แจ้งย้ายรถ · แผนเผชิญเหตุ',
-      `${vehOff() ? '' : `<a class="btn secondary" href="#/sec/my">${icon('car-front', 'i16')}รถของฉัน</a><a class="btn secondary" href="#/sec/move">${icon('car', 'i16')}แจ้งย้ายรถ</a>`}${guard() || !vehOff() ? `<a class="btn ${guard() ? 'blue' : 'secondary'}" href="#/sec/gate">${icon('scan-line', 'i16')}ป้อมยาม</a>` : ''}`)
+      `${vehOff() ? '' : `<a class="btn secondary" href="#/sec/my">${icon('car-front', 'i16')}รถของฉัน</a><a class="btn secondary" href="#/sec/move">${icon('car', 'i16')}แจ้งย้ายรถ</a>`}${guard() || !vehOff() ? `<a class="btn ${guard() ? 'blue' : 'secondary'}" href="#/sec/gate">${icon('scan-line', 'i16')}ค้นหาป้ายทะเบียน</a>` : ''}`)
       + `<a class="sos-big" href="#/sec/sos">${icon('siren')}<span><b>แจ้งเหตุฉุกเฉิน</b><small>ไฟไหม้ · บุคคลอันตราย · เหตุอื่น</small></span></a>`
       + (live ? `<a class="notice danger" href="#/sec/i/${esc(live.id)}">${icon('siren', 'i16')}<span>${live.drill ? 'ซ้อม: ' : ''}${esc(INC[live.kind][0])} · ${esc(live.place)} — กดเพื่อรายงาน / ดูศูนย์สั่งการ</span></a>` : '')
       + (commander() && rep.length ? `<div class="notice warn">${icon('bell-ring', 'i16')}<span>มีการแจ้งเหตุรอประกาศ ${rep.length} เรื่อง: ${rep.map((x) => `<a href="#/sec/i/${esc(x.id)}">${esc(INC[x.kind][0])} · ${esc(x.place)}</a>`).join(' · ')}</span></div>` : '')
@@ -548,7 +548,7 @@
     const R = REASON[r.reason] || [r.reason, 'no'];
     page('ตรวจบัตรผ่าน', `<div class="gate-res ${R[1]}"><div class="gr-pic">${r.photo ? UI.picImg('sec-files', r.photo, 'alt=""') : icon(r.ok ? 'circle-check' : 'octagon-x')}</div><div class="grow">
       <div class="gr-big">${esc(R[0])}</div>${r.plate ? `<p><b>${esc(r.plate)}</b> ${esc(r.province || '')} · ${esc(KIND[r.kind] || '')}${r.sticker ? ` · สติกเกอร์ ${esc(r.sticker)}` : ''}</p><p>${esc(r.owner_name || '')}${r.dept ? ` · ${esc(r.dept)}` : ''}</p>` : ''}
-      <p class="muted small">ตรวจเมื่อ ${esc(fmt(r.at || new Date()))}</p></div></div><a class="btn secondary" href="#/sec/gate">${icon('arrow-left', 'i16')}กลับหน้าป้อมยาม</a>`);
+      <p class="muted small">ตรวจเมื่อ ${esc(fmt(r.at || new Date()))}</p></div></div><a class="btn secondary" href="#/sec/gate">${icon('arrow-left', 'i16')}กลับหน้าค้นหาป้ายทะเบียน</a>`);
   }
 
   /* ---- emergency ---- */
@@ -667,7 +667,7 @@
   /* ---- settings (head: gates closures, devices, SOS texts; admin: roles, gates, keys, import, auto open) ---- */
   async function adminPage(q) {
     const tab = q.get('tab') || (admin() ? 'roles' : 'gates');
-    const tabs = [admin() && ['roles', 'สิทธิ์'], ['gates', 'ประตู'], ['devices', 'แท็บเล็ตป้อมยาม'], admin() && ['keys', 'กุญแจไม้กั้น (API)'], admin() && ['import', 'นำเข้า'], ['sos', 'ขั้นตอนเผชิญเหตุ']].filter(Boolean);
+    const tabs = [admin() && ['roles', 'สิทธิ์'], ['gates', 'ประตู'], ['devices', 'แท็บเล็ตค้นหาป้ายทะเบียน'], admin() && ['keys', 'กุญแจไม้กั้น (API)'], admin() && ['import', 'นำเข้า'], ['sos', 'ขั้นตอนเผชิญเหตุ']].filter(Boolean);
     const shell = (body) => page('ตั้งค่างานรักษาความปลอดภัย', head2('ตั้งค่างานรักษาความปลอดภัย', '')
       + `<div class="tabs">${tabs.map(([k, l]) => `<button type="button" class="${tab === k ? 'active' : ''}" data-href="#/sec/admin?tab=${k}">${esc(l)}</button>`).join('')}</div>${body}`);
     try {
@@ -731,13 +731,13 @@
   }
   async function devicesTab(shell) {
     const list = admin() ? (await rpc('sec_role_list')).filter((r) => r.device) : [];
-    shell(`<div class="card"><div class="card-head"><h3>${icon('tablet')} จับคู่แท็บเล็ตป้อมยาม</h3></div><div class="card-body">
-      <ol class="small dev-steps"><li>บนแท็บเล็ต เปิด <b>${esc(location.href.split('#')[0])}#/sec/device</b> (ยังไม่เข้าสู่ระบบ) → ขึ้นรหัส 6 ตัว</li><li>ใส่รหัสและชื่อเครื่องด้านล่าง → แท็บเล็ตเข้าหน้าป้อมยามเองภายในไม่กี่วินาที ไม่ต้องใช้รหัสผ่าน</li><li>บนแท็บเล็ต กด "เปิดการแจ้งเตือน" 1 ครั้ง เพื่อรับแจ้งเตือนย้ายรถ / เหตุฉุกเฉิน</li></ol>
+    shell(`<div class="card"><div class="card-head"><h3>${icon('tablet')} จับคู่แท็บเล็ตค้นหาป้ายทะเบียน</h3></div><div class="card-body">
+      <ol class="small dev-steps"><li>บนแท็บเล็ต เปิด <b>${esc(location.href.split('#')[0])}#/sec/device</b> (ยังไม่เข้าสู่ระบบ) → ขึ้นรหัส 6 ตัว</li><li>ใส่รหัสและชื่อเครื่องด้านล่าง → แท็บเล็ตเข้าหน้าค้นหาป้ายทะเบียนเองภายในไม่กี่วินาที ไม่ต้องใช้รหัสผ่าน</li><li>บนแท็บเล็ต กด "เปิดการแจ้งเตือน" 1 ครั้ง เพื่อรับแจ้งเตือนย้ายรถ / เหตุฉุกเฉิน</li></ol>
       <form class="form-grid" id="dv-f"><div class="field"><label>รหัสบนแท็บเล็ต <span class="req">*</span></label><input class="input" name="code" required maxlength="8" autocapitalize="characters" placeholder="ABC-123"></div>
-        <div class="field"><label>ชื่อเครื่อง <span class="req">*</span></label><input class="input" name="name" required minlength="2" maxlength="60" placeholder="แท็บเล็ตป้อมประตูหน้า"></div>
+        <div class="field"><label>ชื่อเครื่อง <span class="req">*</span></label><input class="input" name="name" required minlength="2" maxlength="60" placeholder="แท็บเล็ตประตูหน้า"></div>
         <div class="field"><button class="btn primary" type="submit">${icon('link', 'i16')}จับคู่</button></div></form></div></div>
       ${admin() ? `<div class="card"><div class="card-head"><h3>${icon('list')} เครื่องที่จับคู่แล้ว</h3></div><div class="card-body">${list.length ? list.map((d) => `<div class="hm-row"><span class="grow">${esc(d.name || '')}</span><button type="button" class="btn ghost sm" data-dv="${esc(d.user_id)}">${icon('unlink', 'i16')}ถอนสิทธิ์</button></div>`).join('')
-        : UI.empty('ยังไม่มีแท็บเล็ต', 'tablet')}<p class="muted small">ถอนสิทธิ์แล้วเครื่องใช้หน้าป้อมยามไม่ได้ทันที · ลบบัญชีเครื่องได้ที่ Student Life → ทะเบียนครู</p></div></div>` : ''}`);
+        : UI.empty('ยังไม่มีแท็บเล็ต', 'tablet')}<p class="muted small">ถอนสิทธิ์แล้วเครื่องใช้หน้าค้นหาป้ายทะเบียนไม่ได้ทันที · ลบบัญชีเครื่องได้ที่ Student Life → ทะเบียนครู</p></div></div>` : ''}`);
     document.querySelector('#dv-f').addEventListener('submit', async (e) => {
       e.preventDefault(); const f = e.target; if (!f.checkValidity()) return f.reportValidity();
       try {
@@ -746,7 +746,7 @@
         if (r === 'ok') f.reset();
       } catch (err) { UI.toast(err.message); }
     });
-    document.querySelectorAll('[data-dv]').forEach((b) => b.addEventListener('click', () => UI.confirm('ถอนสิทธิ์ป้อมยามของเครื่องนี้?', { title: 'ถอนสิทธิ์', ok: 'ถอนสิทธิ์', tone: 'danger',
+    document.querySelectorAll('[data-dv]').forEach((b) => b.addEventListener('click', () => UI.confirm('ถอนสิทธิ์แท็บเล็ตค้นหาป้ายทะเบียนของเครื่องนี้?', { title: 'ถอนสิทธิ์', ok: 'ถอนสิทธิ์', tone: 'danger',
       run: async () => { await rpc('sec_device_revoke', { p_user: b.dataset.dv }); T().render(); } })));
   }
   async function keysTab(shell) {
@@ -859,7 +859,7 @@
       const { data, error } = await sbc.rpc('tv_pair_start', { p_hash: hash });
       if (error || !data || data.state !== 'ok') { show(`<p>${icon('wifi-off')}<br>ยังเชื่อมต่อไม่ได้ จะลองใหม่ใน 30 วินาที</p>`); setTimeout(fresh, 30000); return; }
       code = data.code;
-      show(`<h1>แท็บเล็ตป้อมยาม</h1><p>หัวหน้างานรักษาความปลอดภัย: TK ONE → งานรักษาความปลอดภัย → ตั้งค่า → <b>แท็บเล็ตป้อมยาม</b> แล้วใส่รหัสนี้</p>
+      show(`<h1>แท็บเล็ตค้นหาป้ายทะเบียน</h1><p>หัวหน้างานรักษาความปลอดภัย: TK ONE → งานรักษาความปลอดภัย → ตั้งค่า → <b>แท็บเล็ตค้นหาป้ายทะเบียน</b> แล้วใส่รหัสนี้</p>
         <div class="dev-code">${esc(code.slice(0, 3))}-${esc(code.slice(3))}</div><p class="muted">รหัสใช้ได้ 15 นาที หมดแล้วสร้างใหม่ให้เอง · ไม่ต้องใส่รหัสผ่านบนเครื่องนี้</p>`);
     };
     const poll = async () => {
