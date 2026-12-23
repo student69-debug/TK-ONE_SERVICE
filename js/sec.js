@@ -264,7 +264,8 @@
     if (s) L = L.filter((x) => (n && x.plate_norm.includes(n)) || [x.owner_name, x.dept, x.province, x.phone, String(x.sticker_no || '')].some((v) => String(v || '').includes(s)));
     const cnt = (k) => (k === 'claim' ? S.vehicles.filter((x) => x.claim_user).length : k === 'all' ? S.vehicles.length : S.vehicles.filter((x) => x.status === k).length);
     const tabs = [['pending', 'รออนุมัติ'], ['claim', 'ขอยืนยันเจ้าของ'], ['active', 'อนุญาต'], ['suspended', 'ระงับ'], ['all', 'ทั้งหมด']];
-    page('รถทั้งหมด', head2('รถทั้งหมด', 'ฐานข้อมูลรถ ป้ายทะเบียน และสติกเกอร์ของบุคลากร', admin() ? `<a class="btn green" href="#/sec/admin?tab=import">${icon('file-up', 'i16')}นำเข้า</a>` : '')
+    page('รถทั้งหมด', head2('รถทั้งหมด', 'ฐานข้อมูลรถ ป้ายทะเบียน และสติกเกอร์ของบุคลากร', (admin() ? `<a class="btn green" href="#/sec/admin?tab=import">${icon('file-up', 'i16')}นำเข้า</a>` : '')
+      + (head() ? `<button type="button" class="btn blue" id="sa-phone">${icon('download', 'i16')}ตรวจเบอร์โทร</button>` : ''))
       + `<div class="tabs">${tabs.map(([k, l]) => `<button type="button" class="${f === k ? 'active' : ''}" data-href="#/sec/all?st=${k}">${esc(l)} (${cnt(k)})</button>`).join('')}</div>
       <form class="toolbar" id="sa-f"><input class="input" name="q" value="${esc(s)}" placeholder="ค้นหาทะเบียน ชื่อ ฝ่าย เลขสติกเกอร์"><button class="btn secondary">${icon('search', 'i16')}ค้นหา</button></form>
       <div class="card"><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ประเภท</th><th>สติกเกอร์</th><th>ครู</th><th>สถานะ</th><th></th></tr></thead><tbody>
@@ -274,6 +275,34 @@
           <td><div class="row-acts">${head() ? acts(x) : ''}</div></td></tr>`).join('')}</tbody></table></div>` : UI.empty('ไม่มีรายการ', 'car')}</div></div>`);
     document.querySelector('#sa-f').addEventListener('submit', (e) => { e.preventDefault(); location.hash = `#/sec/all?st=${f}&q=${encodeURIComponent(e.target.q.value.trim())}`; });
     document.querySelectorAll('[data-dc]').forEach((b) => b.addEventListener('click', () => decide(S.vehicles.find((r) => r.id === b.dataset.id), b.dataset.dc)));
+    const pb = document.querySelector('#sa-phone'); if (pb) pb.addEventListener('click', phoneCheck);
+  }
+  /* phone check for the head / admin (owner, 23 Dec 2026): CSV of live cars without a phone, and of numbers used by more than one car (same data the page already shows) */
+  S.phoneSets = (list) => {
+    const live = list.filter((x) => !['retired', 'rejected'].includes(x.status));
+    const none = live.filter((x) => !x.phone);
+    const by = new Map(); live.filter((x) => x.phone).forEach((x) => by.set(x.phone, [...(by.get(x.phone) || []), x]));
+    const shared = [...by.values()].filter((g) => g.length > 1);
+    const names = (g) => new Set(g.map((x) => String(x.owner_name || '').replace(/\s+/g, ''))).size;
+    return { live: live.length, none, shared, diff: shared.filter((g) => names(g) > 1).length, names };
+  };
+  function phoneCheck() {
+    const r = S.phoneSets(S.vehicles);
+    const csv = (name, head, L) => UI.download(name, '\ufeff' + head + '\n' + L.map((row) => row.map((v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\n'));
+    const st = (x) => (VST[x.status] || [x.status])[0];
+    const sharedN = r.shared.reduce((a, g) => a + g.length, 0);
+    UI.dialog({ title: 'ตรวจเบอร์โทรรถ', footer: '<button type="button" class="btn ghost" data-close>ปิด</button>',
+      body: `<p class="muted">นับเฉพาะรถที่ยังใช้งาน (ไม่รวมเลิกใช้ / ไม่อนุมัติ) ${esc(r.live)} คัน · ไฟล์มีชื่อและเบอร์ของบุคลากร ใช้ภายในงานเท่านั้น</p>
+        <div class="tbl-wrap"><table class="tbl" data-no-page><tbody>
+          <tr><td>ยังไม่มีเบอร์โทร</td><td><b>${esc(r.none.length)}</b> คัน</td><td><button type="button" class="btn blue" data-pc="none"${r.none.length ? '' : ' disabled'}>${icon('download', 'i16')}CSV</button></td></tr>
+          <tr><td>เบอร์เดียวใช้หลายคัน${r.diff ? `<div class="muted small">ชื่อเจ้าของไม่ตรงกัน ${esc(r.diff)} เบอร์</div>` : ''}</td><td><b>${esc(r.shared.length)}</b> เบอร์ (${esc(sharedN)} คัน)</td><td><button type="button" class="btn blue" data-pc="shared"${r.shared.length ? '' : ' disabled'}>${icon('download', 'i16')}CSV</button></td></tr>
+        </tbody></table></div>` });
+    document.querySelectorAll('[data-pc]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.pc === 'none') csv('รถที่ยังไม่มีเบอร์โทร.csv', 'ทะเบียน,จังหวัด,ประเภท,สติกเกอร์,ครู,ฝ่าย,สถานะ,ผูกบัญชีแล้ว',
+        r.none.map((x) => [x.plate_text, x.province, KIND[x.kind], x.sticker_no || '', x.owner_name || '', x.dept || '', st(x), x.owner_user ? 'ใช่' : 'ไม่']));
+      else csv('เบอร์ที่ใช้หลายคัน.csv', 'เบอร์โทร,ชื่อเจ้าของไม่ตรงกัน,ทะเบียน,จังหวัด,ครู,ฝ่าย,สถานะ',
+        r.shared.flatMap((g) => g.map((x) => [x.phone, r.names(g) > 1 ? 'ใช่' : '', x.plate_text, x.province, x.owner_name || '', x.dept || '', st(x)])));
+    }));
   }
   const acts = (x) => {
     const b = (a, l, cls, ic) => `<button type="button" class="btn ${cls} sm" data-dc="${a}" data-id="${esc(x.id)}">${icon(ic, 'i16')}${esc(l)}</button>`;
@@ -795,7 +824,9 @@
       const kind = /จักรยานยนต์|มอเตอร์|moto/i.test(kindTxt) ? 'moto' : 'car';
       let prov = g('province').replace(/^จ\.\s*/, '').replace(/^จังหวัด/, '').trim(); if (/^(กทม|กรุงเทพ)/.test(prov)) prov = 'กรุงเทพมหานคร';
       if (!plateOk(n) || !PROVINCES.includes(prov) || !g('name')) { bad.push({ row: h + 2 + i, plate: g('plate'), province: g('province') }); return; }
-      out.set(n + '|' + prov, { name: g('name').slice(0, 100), dept: g('dept').slice(0, 100), kind, plate: g('plate').slice(0, 20), province: prov, sticker: (g('sticker').match(/\d+/) || [''])[0], phone: phoneOf(g('phone')) });
+      // newest row wins, but a phone from an earlier row of the same plate is kept when the newest row has none (owner, 23 Dec 2026)
+      const key = n + '|' + prov, prev = out.get(key);
+      out.set(key, { name: g('name').slice(0, 100), dept: g('dept').slice(0, 100), kind, plate: g('plate').slice(0, 20), province: prov, sticker: (g('sticker').match(/\d+/) || [''])[0], phone: phoneOf(g('phone')) || (prev && prev.phone) || '' });
     });
     return { rows: [...out.values()], bad };
   };
