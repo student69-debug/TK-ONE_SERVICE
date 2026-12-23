@@ -450,23 +450,38 @@
   /* ผู้มาติดต่อ + ไม้กั้นชำรุด + ช่องรับเครื่องยิง QR (owner, 21 Dec 2026: "รถที่ไม่ได้ลงทะเบียน มาติดต่อราชการ … บันทึกเข้าออกได้" ·
      "สติกเกอร์ออนไลน์ หรือโค้ด ใช้เมื่อไม้กั้นชำรุด" · คอมพิวเตอร์ที่ป้อมแทนแท็บเล็ต). Rules live in sec_visitor_save / sec_visitor_out /
      sec_gate_broken / sec_gate_open (guards + heads); visitors are read only here (RLS: security, executives, the teacher being met). */
-  const VCOLS = 'id,plate_text,province,kind,visitor_name,phone,meet_name,meet_user,purpose,photo,gate,in_at,valid_until,out_at,out_by_name,by_name';
+  const VCOLS = 'id,plate_text,province,kind,visitor_name,phone,meet_name,meet_user,purpose,photo,gate,in_at,valid_from,valid_until,out_at,out_by_name,by_user,by_name,booked,arrived_at,cancelled_at';
   const dayStart = (d) => new Date(`${d}T00:00:00+07:00`).toISOString();
   const gateLive = (g) => !!(g && g.closed_to && new Date(g.closed_to) > new Date() && new Date(g.closed_from) <= new Date());
-  const visitState = (v) => (v.out_at ? ['ออกแล้ว ' + bkkTime(v.out_at), 'b-neutral'] : new Date(v.valid_until) < new Date() ? ['เกินเวลาที่อนุญาต', 'b-danger'] : ['อยู่ในโรงเรียน', 'b-success']);
+  // a booking (owner, 23 Dec 2026: "แจ้งเลขทะเบียนมาล่วงหน้า" · เผื่อก่อน 30 หลัง 60 นาที) is stored with valid_from = start − 30 min, valid_until = end + 60 min
+  const BOOK_BEFORE = 30, BOOK_AFTER = 60;
+  const bookStart = (v) => new Date(new Date(v.valid_from).getTime() + BOOK_BEFORE * 6e4), bookEnd = (v) => new Date(new Date(v.valid_until).getTime() - BOOK_AFTER * 6e4);
+  const bkkDate = (d) => new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short' }).format(new Date(d));
+  const visitState = (v) => {
+    const now = new Date();
+    if (v.cancelled_at) return ['ยกเลิกนัด', 'b-neutral'];
+    if (v.out_at) return ['ออกแล้ว ' + bkkTime(v.out_at), 'b-neutral'];
+    if (v.booked && !v.arrived_at) return now < new Date(v.valid_from) ? ['นัดไว้', 'b-info'] : now <= new Date(v.valid_until) ? ['รอมาถึง', 'b-warning'] : ['ไม่ได้มาตามนัด', 'b-neutral'];
+    return new Date(v.valid_until) < now ? ['เกินเวลาที่อนุญาต', 'b-danger'] : ['อยู่ในโรงเรียน', 'b-success'];
+  };
+  const canCancel = (v) => v.booked && !v.arrived_at && !v.out_at && (v.by_user === me() || head());
   const visitRow = (v, canOut) => {
     const st = visitState(v);
-    return `<tr><td><b>${esc(v.plate_text)}</b><div class="muted small">${esc(v.province || '')} · ${esc(KIND[v.kind] || '')}</div></td>
+    const when = v.booked
+      ? `${esc(bkkDate(bookStart(v)))} ${esc(bkkTime(bookStart(v)))} – ${esc(bkkTime(bookEnd(v)))}<div class="muted small">ไม้กั้นเปิด ${esc(bkkTime(v.valid_from))} – ${esc(bkkTime(v.valid_until))}</div>`
+      : `${esc(bkkTime(v.in_at))} – ${esc(bkkTime(v.valid_until))}`;
+    return `<tr><td><b>${esc(v.plate_text)}</b><div class="muted small">${esc(v.province || '')} · ${esc(KIND[v.kind] || '')}</div>${v.booked ? '<div><span class="badge b-navy">นัดล่วงหน้า</span></div>' : ''}</td>
       <td>${esc(v.visitor_name)}${v.phone ? `<div class="muted small">${esc(v.phone)}</div>` : ''}</td>
-      <td>${esc(v.purpose)}${v.meet_name ? `<div class="muted small">พบ: ${esc(v.meet_name)}</div>` : ''}</td>
-      <td>${esc(bkkTime(v.in_at))} – ${esc(bkkTime(v.valid_until))}<div><span class="badge ${st[1]}">${esc(st[0])}</span></div></td>
-      <td>${v.photo ? UI.picImg('sec-files', v.photo, 'alt="รูปผู้มาติดต่อ" class="vis-pic"') : ''}${canOut && !v.out_at ? `<button type="button" class="btn secondary" data-vout="${esc(v.id)}">${icon('log-out', 'i16')}บันทึกออก</button>` : ''}</td></tr>`;
+      <td>${esc(v.purpose)}${v.meet_name ? `<div class="muted small">${v.booked ? 'นัดโดย' : 'พบ'}: ${esc(v.meet_name)}</div>` : ''}</td>
+      <td>${when}<div><span class="badge ${st[1]}">${esc(st[0])}</span></div></td>
+      <td>${v.photo ? UI.picImg('sec-files', v.photo, 'alt="รูปผู้มาติดต่อ" class="vis-pic"') : ''}${canOut && !v.out_at && (!v.booked || v.arrived_at) ? `<button type="button" class="btn secondary" data-vout="${esc(v.id)}">${icon('log-out', 'i16')}บันทึกออก</button>` : ''}${canCancel(v) ? `<button type="button" class="btn ghost" data-vcancel="${esc(v.id)}">${icon('x', 'i16')}ยกเลิกนัด</button>` : ''}</td></tr>`;
   };
-  const visitTable = (L, canOut) => (L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ผู้มาติดต่อ</th><th>เรื่อง / มาพบ</th><th>เวลา</th><th></th></tr></thead><tbody>${L.map((v) => visitRow(v, canOut)).join('')}</tbody></table></div>`
-    : UI.empty('ยังไม่มีผู้มาติดต่อ', 'user-round-check'));
+  const visitTable = (L, canOut, empty) => (L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ทะเบียน</th><th>ผู้มาติดต่อ</th><th>เรื่อง / มาพบ</th><th>เวลา</th><th></th></tr></thead><tbody>${L.map((v) => visitRow(v, canOut)).join('')}</tbody></table></div>`
+    : UI.empty(empty || 'ยังไม่มีผู้มาติดต่อ', 'user-round-check'));
   async function loadVisitors(from, to, openToo) {
     let qy = sb().from('sec_visitors').select(VCOLS).order('in_at', { ascending: false }).limit(500);
-    qy = openToo ? qy.or(`in_at.gte.${from},out_at.is.null`) : qy.gte('in_at', from).lt('in_at', to);
+    // openToo (gate page): today's rows + anyone still inside, but not bookings for later days
+    qy = openToo ? qy.lt('in_at', new Date(new Date(from).getTime() + 864e5).toISOString()).or(`in_at.gte.${from},out_at.is.null`) : qy.gte('in_at', from).lt('in_at', to);
     const { data, error } = await qy;
     if (error) throw error;
     return data || [];
@@ -552,22 +567,58 @@
         if (tb && !tb.children.length) { const w = tb.closest('.tbl-wrap') || tb.closest('table'); if (w) w.outerHTML = UI.empty('ยังไม่มีผู้มาติดต่อ', 'user-round-check'); UI.refreshIcons(); }
         UI.toast('บันทึกออกแล้ว', 'success');
       } })));
+    box.querySelectorAll('[data-vcancel]').forEach((b) => b.addEventListener('click', () => UI.confirm('ยกเลิกนัดผู้มาติดต่อนี้? ไม้กั้นจะไม่เปิดให้ทะเบียนนี้ตามนัด', { title: 'ยกเลิกนัด', ok: 'ยกเลิกนัด',
+      run: async () => { await rpc('sec_visitor_cancel', { p_id: b.dataset.vcancel }); UI.toast('ยกเลิกนัดแล้ว', 'success'); T().render(); } })));
+  }
+  /* แจ้งผู้มาติดต่อล่วงหน้า: every staff member (owner, 23 Dec 2026: "ครูแจ้งได้เลย เผื่อก่อน 30 หลัง 60 นาที"); rules in sec_visitor_book */
+  function bookDialog() {
+    const d = today(), max = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(Date.now() + 30 * 864e5));
+    UI.dialog({ title: 'แจ้งผู้มาติดต่อล่วงหน้า', submitLabel: 'บันทึกนัด', size: 'lg',
+      body: `<p class="muted small">ไม้กั้นเปิดให้ทะเบียนนี้อัตโนมัติตั้งแต่ ${BOOK_BEFORE} นาทีก่อนเวลาเริ่ม ถึง ${BOOK_AFTER} นาทีหลังเวลาสิ้นสุด · คุณได้แจ้งเตือนเมื่อรถมาถึงประตู · แจ้งล่วงหน้าได้ไม่เกิน 30 วัน</p><div class="form-grid">
+        <div class="field"><label>ทะเบียนรถ <span class="req">*</span></label><input class="input" name="plate" required maxlength="20">${plateHint}</div>
+        <div class="field"><label>จังหวัด</label>${provSel('province', '', false)}</div>
+        <div class="field"><label>ประเภท</label><select class="input" name="kind"><option value="car">รถยนต์</option><option value="moto">รถจักรยานยนต์</option></select></div>
+        <div class="field"><label>ชื่อผู้มาติดต่อ <span class="req">*</span></label><input class="input" name="name" required minlength="2" maxlength="100" autocomplete="off"></div>
+        <div class="field"><label>เบอร์โทร</label><input class="input" name="phone" ${UI.numAttrs ? UI.numAttrs('phone') : 'inputmode="numeric" maxlength="10"'}></div>
+        <div class="field full"><label>เรื่องที่มาติดต่อ <span class="req">*</span></label><input class="input" name="purpose" required minlength="2" maxlength="200" placeholder="ประชุม / ส่งเอกสาร / ส่งของ"></div>
+        <div class="field"><label>วันที่ <span class="req">*</span></label><input class="input" type="date" name="day" required min="${esc(d)}" max="${esc(max)}" value="${esc(d)}"></div>
+        <div class="field"><label>ตั้งแต่ <span class="req">*</span></label><input class="input" type="time" name="from" required value="09:00"></div>
+        <div class="field"><label>ถึง <span class="req">*</span></label><input class="input" type="time" name="to" required value="12:00"></div></div>`,
+      onSubmit: async (v) => {
+        if (!plateOk(norm(v.plate))) throw new Error('ทะเบียนรถไม่ถูกต้อง');
+        if (v.phone && !phoneOf(v.phone)) throw new Error('เบอร์โทรต้องเป็นตัวเลข 10 หลัก');
+        const from = new Date(`${v.day}T${v.from}:00+07:00`), to = new Date(`${v.day}T${v.to}:00+07:00`);
+        if (!(to > from)) throw new Error('เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
+        if (to < new Date()) throw new Error('เวลานัดผ่านไปแล้ว');
+        await rpc('sec_visitor_book', { p: { id: crypto.randomUUID(), plate: v.plate, province: v.province, kind: v.kind, name: v.name, phone: phoneOf(v.phone) || null, purpose: v.purpose, from: from.toISOString(), to: to.toISOString() } });
+        T().render();
+      } });
   }
   async function visitorsPage(q) {
     const d = /^\d{4}-\d{2}-\d{2}$/.test(q.get('d') || '') ? q.get('d') : today();
     page('ผู้มาติดต่อ', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
-    let L;
-    try { L = await loadVisitors(dayStart(d), new Date(new Date(dayStart(d)).getTime() + 864e5).toISOString(), false); } catch (e) { return page('ผู้มาติดต่อ', `<div class="notice warn">${esc(e.message || e)}</div>`); }
-    const inNow = L.filter((v) => !v.out_at).length;
-    page('ผู้มาติดต่อ', head2('ผู้มาติดต่อ', readsAll() ? 'รถที่ไม่ได้ลงทะเบียนซึ่ง รปภ. บันทึกให้เข้า · ครูเห็นเฉพาะคนที่มาพบตัวเอง' : 'ผู้มาติดต่อที่มาพบคุณ', guard() ? `<button type="button" class="btn amber" data-visit="">${icon('user-round-plus', 'i16')}บันทึกผู้มาติดต่อ</button>` : '')
+    const tomorrow = new Date(new Date(dayStart(today())).getTime() + 864e5).toISOString();
+    let L, U;
+    try {
+      // the chosen day + bookings for later days (security reads all; a teacher reads only rows they booked or that come to meet them: RLS)
+      [L, U] = await Promise.all([loadVisitors(dayStart(d), new Date(new Date(dayStart(d)).getTime() + 864e5).toISOString(), false),
+        sb().from('sec_visitors').select(VCOLS).eq('booked', true).is('out_at', null).gte('in_at', tomorrow).order('in_at', { ascending: true }).limit(200)
+          .then(({ data, error }) => { if (error) throw error; return data || []; })]);
+    } catch (e) { return page('ผู้มาติดต่อ', `<div class="notice warn">${esc(e.message || e)}</div>`); }
+    const inNow = L.filter((v) => !v.out_at && (!v.booked || v.arrived_at)).length, booked = L.filter((v) => v.booked && !v.arrived_at && !v.out_at).length;
+    page('ผู้มาติดต่อ', head2('ผู้มาติดต่อ', readsAll() ? 'รถที่ไม่ได้ลงทะเบียน: รปภ. บันทึกให้เข้า หรือครูแจ้งล่วงหน้า' : 'ผู้มาติดต่อที่มาพบคุณ และนัดที่คุณแจ้งล่วงหน้า',
+      `<button type="button" class="btn blue" data-book>${icon('calendar-plus', 'i16')}แจ้งผู้มาติดต่อล่วงหน้า</button>` + (guard() ? `<button type="button" class="btn amber" data-visit="">${icon('user-round-plus', 'i16')}บันทึกผู้มาติดต่อ</button>` : ''))
       + `<div class="card"><div class="card-body"><form class="gate-row" id="vs-f"><input class="input" type="date" name="d" value="${esc(d)}" aria-label="วันที่"><button class="btn secondary" type="submit">${icon('search', 'i16')}ดู</button></form>
-        <p class="muted small">ทั้งหมด ${L.length} คัน · ยังไม่ออก ${inNow} คัน</p>${visitTable(L, guard())}</div></div>`);
+        <p class="muted small">ทั้งหมด ${L.length} คัน · อยู่ในโรงเรียน ${inNow} คัน · นัดที่ยังไม่มา ${booked} คัน</p>${visitTable(L, guard())}</div></div>
+      <div class="card"><div class="card-head"><h3>${icon('calendar-clock')} นัดล่วงหน้า (ตั้งแต่พรุ่งนี้)</h3></div><div class="card-body">${visitTable(U, false, 'ยังไม่มีนัดล่วงหน้า')}</div></div>`);
     document.querySelector('#vs-f').addEventListener('submit', (e) => { e.preventDefault(); location.hash = '#/sec/visitors?d=' + e.target.d.value; });
     document.querySelectorAll('[data-visit]').forEach((b) => b.addEventListener('click', () => visitDialog('', localStorage.getItem('sec-gate') || '')));
+    document.querySelectorAll('[data-book]').forEach((b) => b.addEventListener('click', bookDialog));
     bindVisitOut(document.querySelector('#content') || document, localStorage.getItem('sec-gate') || '');
+    if (q.get('book') === '1') { history.replaceState(null, '', '#/sec/visitors'); bookDialog(); }
     if (UI.hydratePhotos) UI.hydratePhotos(document.querySelector('#content') || document);
   }
-  S.canVisitors = () => readsAll();
+  S.canVisitors = () => true;
   /* บัตรผ่าน: the guard scans the QR with the tablet camera → this page */
   async function passPage(code) {
     if (!guard()) return page('บัตรผ่านออนไลน์', `<div class="card"><div class="card-body">${UI.empty('บัตรผ่านนี้ให้เจ้าหน้าที่รักษาความปลอดภัยสแกนที่ประตู', 'qr-code')}</div></div>`);
