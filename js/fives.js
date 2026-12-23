@@ -307,7 +307,7 @@
       : type === 'month'
         ? `<table><thead><tr><th rowspan="2" style="width:11%">ห้องเรียน</th><th colspan="5">รายการประเมิน (จำนวนครั้ง)</th><th rowspan="2" style="width:25%">ผู้ใช้คาบสุดท้าย</th><th rowspan="2" style="width:25%">ผู้รับผิดชอบ</th></tr><tr>${iKeys.map((k) => `<th>${ISS[k][0]}</th>`).join('')}</tr></thead><tbody>${tabs[0].rows.map((r) => `<tr>${r.map((c, i) => `<td${i < 6 ? ' class="c"' : ''}>${tcell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : tabs.map((t) => `<h3>${esc(t.title)}</h3><table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td${typeof c === 'number' ? ' class="c"' : ''}>${tcell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
-    const title = type === 'month' ? `สรุปผลการตรวจความสะอาดบริเวณ${kind === 'area' ? 'เขตพื้นที่' : 'อาคารเรียน'}${part ? ' ' + part : ''} ประจำเดือน ${label}` : `สรุปผลการตรวจกิจกรรม ๕ส ${type === 'person' ? 'รายบุคคล' : 'ประจำปีการศึกษา'} ${label}`;
+    const title = type === 'month' ? `สรุปผลการตรวจความสะอาดบริเวณ${kind === 'area' ? 'เขตพื้นที่' : 'อาคารเรียน'}${part ? ' ' + part : ''} ${label}` : `สรุปผลการตรวจกิจกรรม ๕ส ${type === 'person' ? 'รายบุคคล' : 'ประจำปีการศึกษา'} ${label}`;
     return `<section class="fs-print">${logo}<h2>${thaiNum(esc(title))}</h2>${type === 'month' ? `<p class="ind">${INTRO[kind]}</p>` : ''}<p class="s">${thaiNum(`ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} รายการ${d.head.pending ? ` · ยังไม่ยืนยัน ${d.head.pending} รายการ (ไม่รวมในรายงาน)` : ''}`)}</p>${body}</section>`;
   }
   async function doPrint(html, name) {
@@ -331,27 +331,32 @@
   async function reportPage(q) {
     const T = 'รายงาน 5ส.', here = location.hash, all = M.admin || M.executive, gs = all ? allGroups() : myGroups(true);
     if (!gs.length && !all) return setPage(T, head(T, '') + boxed(UI.empty('หน้านี้สำหรับหัวหน้า ผู้ดูแล 5ส. และผู้บริหาร', 'lock')));
-    const type = all && ['person', 'year'].includes(q.get('r')) ? q.get('r') : 'month', ms = months(), m = /^\d{4}-\d{2}$/.test(q.get('m') || '') ? q.get('m') : ms[0];
+    const type = all && ['person', 'year'].includes(q.get('r')) ? q.get('r') : 'month', ms = months(), okM = (v) => /^\d{4}-\d{2}$/.test(v || '');
+    // month range ตั้งแต่เดือน – ถึงเดือน (owner, 23 Dec 2026); at most 12 months (the database allows 366 days)
+    let m = okM(q.get('m')) ? q.get('m') : ms[0], m2 = okM(q.get('m2')) ? q.get('m2') : m;
+    if (m2 < m) [m, m2] = [m2, m];
+    const span = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5));
+    if (span(m, m2) > 11) { const [yy, mm] = m2.split('-').map(Number); m = new Date(Date.UTC(yy, mm - 12, 1)).toISOString().slice(0, 7); }
     let g = q.get('g') || ''; if (!gs.some((x) => x.kind + '|' + x.grp === g) && !(all && ['room|', 'area|'].includes(g))) g = all ? 'room|' : gs[0].kind + '|' + gs[0].grp;
     const [kind, grp] = g.split('|');
     const tabs = all ? `<div class="tabs fs-tabs" role="tablist">${[['month', 'รายเดือน'], ['person', 'รายบุคคลทั้งเทอม'], ['year', 'รายปี']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === type}" class="${k === type ? 'on' : ''}" data-href="${hashOf('5s/report', { r: k })}">${l}</button>`).join('')}</div>` : '';
     const top = head(T, 'นับเฉพาะผลที่ยืนยันแล้ว') + tabs;
     setPage(T, top + boxed('<span class="muted">กำลังโหลด…</span>'));
     const y = parseInt(q.get('y'), 10) || (M.term ? M.term.year : Number(M.today.slice(0, 4)) + 543);
-    const d = await rpc('fs_report', { p_type: type, p: type === 'month' ? { kind, grp, from: m + '-01', to: lastDay(m) } : type === 'person' ? { term: q.get('t') || (M.term && M.term.id) || null } : { year: y } });
+    const d = await rpc('fs_report', { p_type: type, p: type === 'month' ? { kind, grp, from: m + '-01', to: lastDay(m2) } : type === 'person' ? { term: q.get('t') || (M.term && M.term.id) || null } : { year: y } });
     if (location.hash !== here) return;
     const years = [...new Set([y, ...d.terms.map((t) => t.year)])].sort((a, b) => b - a), term = d.terms.find((t) => t.id === q.get('t')) || d.terms.find((t) => M.term && t.id === M.term.id);
-    const label = type === 'month' ? monthTh(m) : type === 'person' ? (term ? termName(term) : '-') : String(y);
-    const pick = type === 'month' ? `<label class="field"><span class="label">ส่วนที่ดู</span><select class="select" data-k="g">${all ? opt('room|', 'ห้องเรียนทุกอาคาร', g) + opt('area|', 'เขตพื้นที่ทุกระดับ', g) : ''}${grpOpts(gs, g)}</select></label><label class="field"><span class="label">เดือน</span><select class="select" data-k="m">${(ms.includes(m) ? ms : [m, ...ms]).map((x) => opt(x, monthTh(x), m)).join('')}</select></label>`
+    const label = type === 'month' ? (m === m2 ? monthTh(m) : monthTh(m) + ' – ' + monthTh(m2)) : type === 'person' ? (term ? termName(term) : '-') : String(y);
+    const pick = type === 'month' ? `<label class="field"><span class="label">ส่วนที่ดู</span><select class="select" data-k="g">${all ? opt('room|', 'ห้องเรียนทุกอาคาร', g) + opt('area|', 'เขตพื้นที่ทุกระดับ', g) : ''}${grpOpts(gs, g)}</select></label><label class="field"><span class="label">ตั้งแต่เดือน</span><select class="select" data-k="m">${(ms.includes(m) ? ms : [m, ...ms]).map((x) => opt(x, monthTh(x), m)).join('')}</select></label><label class="field"><span class="label">ถึงเดือน</span><select class="select" data-k="m2">${(ms.includes(m2) ? ms : [m2, ...ms]).map((x) => opt(x, monthTh(x), m2)).join('')}</select></label>`
       : type === 'person' ? `<label class="field"><span class="label">เทอม</span><select class="select" data-k="t">${d.terms.map((t) => opt(t.id, termName(t), term && term.id)).join('')}</select></label>`
         : `<label class="field"><span class="label">ปีการศึกษา</span><select class="select" data-k="y">${years.map((x) => opt(x, x, y)).join('')}</select></label>`;
     const tb = tablesOf(type, kind, d), any = tb.some((t) => t.rows.length);
     setPage(T, top + `<div class="card fs-filter">${pick}<div class="fs-acts"><button type="button" class="btn secondary" id="fs-x" ${any ? '' : 'disabled'}>${icon('file-spreadsheet')}Excel</button><button type="button" class="btn primary" id="fs-p" ${any ? '' : 'disabled'}>${icon('printer')}พิมพ์ / PDF</button></div></div>
       ${note(`ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} รายการ${d.head.pending ? ` · <b>ยังไม่ยืนยัน ${d.head.pending} รายการ ไม่รวมในรายงาน</b>` : ''}`)}
       ${any ? tb.map((t) => `<div class="card">${t.title ? `<div class="card-head"><h3>${esc(t.title)}</h3></div>` : ''}<div class="card-body">${t.rows.length ? tableHtml(t) : UI.empty('ไม่มีข้อมูล', 'inbox')}</div></div>`).join('') : boxed(UI.empty('ไม่พบปัญหาในช่วงนี้', 'sparkles'))}`);
-    $$('[data-k]').forEach((s) => s.addEventListener('change', () => go('5s/report', { r: type === 'month' ? '' : type, g: type === 'month' ? g : '', m: type === 'month' ? m : '', [s.dataset.k]: s.value })));
+    $$('[data-k]').forEach((s) => s.addEventListener('change', () => go('5s/report', { r: type === 'month' ? '' : type, g: type === 'month' ? g : '', m: type === 'month' ? m : '', m2: type === 'month' && m2 !== m ? m2 : '', [s.dataset.k]: s.value })));
     const name = `5ส_${type === 'month' ? (kind === 'area' ? 'เขตพื้นที่' : 'ห้องเรียน') + (grp ? '_' + grp : '') : type === 'person' ? 'รายบุคคล' : 'รายปี'}_${label}`.replace(/[\\/:*?"<>|\s]+/g, '-');
-    $('#fs-p').addEventListener('click', () => doPrint(printHtml(type, kind, d, label, tb, grp), name));
+    $('#fs-p').addEventListener('click', () => doPrint(printHtml(type, kind, d, type === 'month' ? (m === m2 ? 'ประจำเดือน ' : 'ระหว่างเดือน ') + label : label, tb, grp), name));
     $('#fs-x').addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; try { await saveXlsx(tb.map((t) => ({ ...t, title: t.title || KIND[kind], top: [[`${name} · ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} · ยังไม่ยืนยัน ${d.head.pending}`]] })), name + '.xlsx'); } catch (er) { fail(er); } b.disabled = false; });
   }
 
