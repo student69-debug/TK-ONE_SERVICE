@@ -269,7 +269,7 @@
     if (location.hash !== here) return;
     L = L.filter((x) => x.can_edit);
     T().setPage('จัดการประกาศ', `<div class="page-head acts-only"><div class="actions"><button type="button" class="btn primary" id="nw-new">${icon('plus')}ลงประกาศ</button><button type="button" class="btn green" id="nw-newq">${icon('list-checks')}สร้างแบบสำรวจ</button></div></div>
-      <div class="card"><div class="card-head"><h3>ประกาศที่ฉันจัดการได้</h3></div><div class="card-body">${L.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>หัวข้อ</th><th>สถานะ</th><th>เผยแพร่</th><th>อ่าน</th><th>ตอบ</th><th></th></tr></thead><tbody>
+      <div class="card"><div class="card-head"><h3>ประกาศที่ฉันจัดการได้</h3></div><div class="card-body">${L.length ? `<div class="tbl-wrap nw-man"><table class="tbl"><thead><tr><th>หัวข้อ</th><th>สถานะ</th><th>เผยแพร่</th><th>อ่าน</th><th>ตอบ</th><th></th></tr></thead><tbody>
         ${L.map((x) => `<tr><td><b>${esc(x.title)}</b><div class="nw-bs">${badges({ ...x, status: null })}</div><div class="muted small">${esc(x.by_name || '')}</div></td><td><span class="badge ${ST[x.status][1]}">${ST[x.status][0]}</span></td>
           <td>${esc(when(x.published_at))}</td><td>${Number(x.reads || 0)}</td><td>${x.kind === 'survey' ? Number(x.answer_count || 0) : '-'}</td>
           <td><a class="btn secondary sm" href="#/news?id=${esc(x.id)}">${icon('arrow-right', 'i16')}เปิด</a></td></tr>`).join('')}</tbody></table></div>` : UI.empty('ยังไม่มีประกาศ · กด "ลงประกาศ" เพื่อเริ่ม', 'megaphone')}</div></div>`);

@@ -557,3 +557,6 @@ body.modal-open .tkf-mascot,.shell.nav-open .tkf-mascot{display:none}
 .nw-flist li{display:flex;gap:8px;align-items:center;min-width:0}
 .nw-flist .grow{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){.nw-tools .chip{height:44px}.nw-tools .input{max-width:none;height:44px}.nw-own .btn,.nw-survey .btn{min-height:44px}}
+
+/* manage table: open buttons 44 px on phones (25 Dec 2026) */
+@media (max-width:640px){.nw-man .btn.sm{height:44px;min-height:44px}}

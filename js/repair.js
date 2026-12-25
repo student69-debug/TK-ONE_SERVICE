@@ -146,6 +146,9 @@
     const d = data.find((r) => r.kind === 'deputy'); if (d) DEPUTY = [d.name, d.title || DEPUTY[1]];
     Store.org = data;
   };
+  // tk_org is read only when a page that shows the names opens (speed set ข, owner 25 Dec 2026): the repair form, a request (print view), จัดการระบบ
+  let orgJob = null, orgDone = false;
+  Store.orgReady = () => orgJob || (orgJob = Store.loadOrg().catch(() => null).finally(() => { orgDone = true; }));
   // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
   const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
   const RES = { fixed: 'ซ่อมเสร็จใช้งานได้', partial: 'ซ่อมได้บางส่วน', not_fixed: 'ซ่อมไม่ได้' };
@@ -183,7 +186,7 @@
     const it = (href, ic, label, ok = true) => (ok ? [[href, ic, label]] : []);
     const svcN = window.Svc && Svc.loaded ? Svc.waiting().length : 0, vehN = window.Veh && Veh.loaded ? Veh.waiting().length : 0;
     return [
-      { id: 'repair', ic: 'wrench', label: 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), home: 'board', re: /^(board|new|mine|approve|work|all|r\/)/,
+      { id: 'repair', ic: 'wrench', label: 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), home: 'board', re: /^((board|new|mine|approve|work|all)(\/|\?|$)|r\/)/,   // anchored: "new" must not catch "news" (25 Dec 2026)
         items: [...it('board', 'layout-dashboard', 'ภาพรวมงานซ่อม'), ...it('new', 'square-pen', 'แจ้งซ่อม'), ...it('mine', 'list', 'คำร้องของฉัน'),
           ...it('approve', 'stamp', 'รออนุมัติ', Store.staff() && Store.has('approver')), ...it('work', 'hammer', 'งานของช่าง', Store.staff() && Store.has('technician')),
           ...it('all', 'folder-open', 'ทุกรายการ', Store.staff())] },
@@ -1520,6 +1523,10 @@
       : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
+    if (!orgDone && /^(r\/|edit\/|new$|sys$)/.test(path)) {
+      Store.orgReady().then(() => { if (route === h) render(); });
+      return setPage('กำลังโหลด…', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    }
     if (path.startsWith('r/')) return detail(path.slice(2));
     if (path.startsWith('edit/')) { const x = Store.list.find((r) => r.id === path.slice(5) && r.status === 'draft' && r.requester_id === me()); return x ? form(x) : detail(path.slice(5)); }
     // a service switched off (or maintenance): its request forms are closed for everyone but TK ONE admins; the database refuses too (private.tk_gate)
@@ -1710,7 +1717,6 @@
         window.Svc && Svc.loaded ? Svc.loadList().catch(() => { /* the module may be unavailable: the rest works */ }) : null,
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
         window.Sec && Sec.loaded ? Sec.loadList().catch(() => { /* same for security */ }) : null,
-        wasStudent ? null : Store.loadOrg().catch(() => null), // names for the repair form (tk_org)
         window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
