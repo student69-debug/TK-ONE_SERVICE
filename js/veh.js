@@ -129,6 +129,7 @@
       <td>${esc(x.mode ? (x.mode === 'school' || x.mode === 'shared' ? vehName(veh(x.vehicle_id)) : MODE[x.mode]) : '-')}</td><td>${stBadge(x)}</td>
       <td><a class="btn ${waitsOnMe(x) ? 'primary' : 'secondary'} sm" href="#/veh/r/${esc(x.id)}">${icon('arrow-right', 'i16')}เปิด</a></td></tr>`).join('')}
     </tbody></table></div>` : UI.empty(empty, 'car'));
+  let allQ = '';
   function listPage(sub) {
     const mine = V.list.filter((x) => x.requester_id === me());
     const wait = V.waiting();
@@ -138,11 +139,19 @@
     // every tab: the highest document number on top (VEH-<พ.ศ.>-nnnn: year, then number; owner, 18 Dec 2026, like the room bookings);
     // drafts (no number yet) first, newest draft first
     const num = (x) => { const m = String(x.doc_no || '').match(/(\d+)-(\d+)$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) : Infinity; };
-    list = [...list].sort((a, z) => num(z) - num(a) || String(z.created_at || '').localeCompare(String(a.created_at || '')));
+    list = [...list].sort(sub === 'all' ? (a, z) => num(a) - num(z) || String(a.created_at || '').localeCompare(String(z.created_at || ''))
+      : (a, z) => num(z) - num(a) || String(z.created_at || '').localeCompare(String(a.created_at || '')));
     T().setPage('ขอใช้รถโรงเรียน', `<div class="svc-dh"><div><h2>${esc(title)}</h2><p class="muted">เที่ยวรถ ${RECENT_DAYS} วันล่าสุด และคำขอที่ยังไม่ปิดงาน</p></div>
         <div class="actions"><a class="btn secondary" href="#/veh">${icon('layout-dashboard', 'i16')}คิวการใช้รถ</a><a class="btn primary" href="#/veh/new">${icon('plus')}ขอใช้รถ</a></div></div>
       <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', `รอฉันดำเนินการ${wait.length ? ` (${wait.length})` : ''}`], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/veh/${k}">${esc(l)}</button>`).join('')}</div>
-      <div class="card"><div class="card-body">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "ขอใช้รถ" เพื่อเริ่ม')}</div></div>`);
+      <div class="card"><div class="card-body">${sub === 'all' ? `<div class="tk-q"><input class="input" type="search" id="veh-q" value="${esc(allQ)}" maxlength="60" placeholder="ค้นหา เลขที่ ไปที่ ผู้ขอ รถ" aria-label="ค้นหาคำขอ"></div>` : ''}<div id="veh-tbl">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "ขอใช้รถ" เพื่อเริ่ม')}</div></div></div>`);
+    // ทั้งหมดที่ฉันเห็น (owner, 25 Dec 2026): oldest number first + a search box that filters the loaded list (no new request)
+    if (sub === 'all') {
+      const inp = document.getElementById('veh-q'), box = document.getElementById('veh-tbl');
+      const draw = () => { allQ = inp.value; const k = allQ.trim().toLowerCase(); const l = k ? list.filter((x) => [x.doc_no, x.destination, x.requester_name, x.mode ? (x.mode === 'school' || x.mode === 'shared' ? vehName(veh(x.vehicle_id)) : MODE[x.mode]) : '', when(x)].join(' ').toLowerCase().includes(k)) : list;
+        box.innerHTML = table(l, k ? 'ไม่พบคำขอที่ตรงกับคำค้น' : 'ยังไม่มีคำขอ'); UI.refreshIcons(); UI.paginate(box); };
+      inp.addEventListener('input', draw); if (allQ.trim()) draw();
+    }
   }
 
   /* ---- dashboard: คิวการใช้รถ, in the mood of ภาพรวมห้องประชุม ---- */

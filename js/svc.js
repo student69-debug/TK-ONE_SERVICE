@@ -101,6 +101,7 @@
     ${list.map((b) => `<tr><td>${esc(b.doc_no || 'ร่าง')}</td><td>${esc(b.title)}<div class="muted small">${esc(b.requester_name || '')}</div></td><td>${esc(when(b))}</td><td>${esc(roomName(b))}</td>
       <td>${esc(b.attendees || '-')}</td><td>${badge(ST, b.status)}</td><td><a class="btn ${S.waiting().includes(b) ? 'primary' : 'secondary'} sm" href="#/svc/r/${esc(b.id)}">${icon('arrow-right', 'i16')}เปิด</a></td></tr>`).join('')}
     </tbody></table></div>` : UI.empty(empty, 'calendar-x'));
+  let allQ = '';
   function listPage(sub) {
     const mine = S.list.filter((b) => b.requester_id === me());
     const wait = S.waiting();
@@ -114,13 +115,22 @@
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = S.list.filter((b) => b.status !== 'draft' || b.requester_id === me()); }
     // every tab, every role: the newest request on top = the highest number (owner, 16 Dec 2026); drafts (no number yet) first, newest draft first
     const num = (b) => { const m = String(b.doc_no || '').match(/(\d+)-(\d+)(?:\/(\d+))?$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) - (Number(m[3]) || 1) / 100 : Infinity; };
-    list = [...list].sort((x, y) => num(y) - num(x) || String(y.created_at || '').localeCompare(String(x.created_at || '')));
+    const up = (b) => { const m = String(b.doc_no || '').match(/(\d+)-(\d+)(?:\/(\d+))?$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) + (Number(m[3]) || 1) / 100 : Infinity; };
+    list = [...list].sort(sub === 'all' ? (x, y) => up(x) - up(y) || String(x.created_at || '').localeCompare(String(y.created_at || ''))
+      : (x, y) => num(y) - num(x) || String(y.created_at || '').localeCompare(String(x.created_at || '')));
     T().setPage('จองห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a>
         <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${S.canSettings() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
       <div class="notice info">${icon('info', 'i16')}<span>${esc(leadText())} · ครูและบุคลากรเท่านั้น · ห้องเดียวกันจองซ้อนเวลาไม่ได้ · ระบบตรวจห้อง อุปกรณ์ และบุคลากรก่อนเสนออนุมัติ</span></div>
       <div class="cards-row">${cards.join('')}</div>
       <div class="tabs">${[['mine', 'คำขอของฉัน'], ['inbox', 'รอฉันดำเนินการ'], ['all', 'ทั้งหมดที่ฉันเห็น']].map(([k, l]) => `<button type="button" class="tab ${sub === k ? 'active' : ''}" data-href="#/svc/${k}">${esc(l)}</button>`).join('')}</div>
-      <div class="card"><div class="card-head"><h3>${esc(title)}</h3></div><div class="card-body">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "จองห้องประชุม" เพื่อเริ่ม')}</div></div>`);
+      <div class="card"><div class="card-head"><h3>${esc(title)}</h3></div><div class="card-body">${sub === 'all' ? `<div class="tk-q"><input class="input" type="search" id="svc-q" value="${esc(allQ)}" maxlength="60" placeholder="ค้นหา เลขที่ กิจกรรม ผู้ขอ สถานที่" aria-label="ค้นหาคำขอ"></div>` : ''}<div id="svc-tbl">${table(list, sub === 'inbox' ? 'ไม่มีงานที่รอคุณ' : 'ยังไม่มีคำขอ · กด "จองห้องประชุม" เพื่อเริ่ม')}</div></div></div>`);
+    // ทั้งหมดที่ฉันเห็น (owner, 25 Dec 2026): oldest number first + a search box that filters the loaded list (no new request)
+    if (sub === 'all') {
+      const inp = document.getElementById('svc-q'), box = document.getElementById('svc-tbl');
+      const draw = () => { allQ = inp.value; const k = allQ.trim().toLowerCase(); const l = k ? list.filter((x) => [x.doc_no, x.title, x.requester_name, roomName(x), when(x)].join(' ').toLowerCase().includes(k)) : list;
+        box.innerHTML = table(l, k ? 'ไม่พบคำขอที่ตรงกับคำค้น' : 'ยังไม่มีคำขอ'); UI.refreshIcons(); UI.paginate(box); };
+      inp.addEventListener('input', draw); if (allQ.trim()) draw();
+    }
   }
 
   /* ---- dashboard: today's numbers, room timeline of one day, upcoming bookings (owner's picture, 9 Dec 2026) ---- */

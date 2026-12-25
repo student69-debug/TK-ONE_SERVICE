@@ -505,3 +505,8 @@ body.modal-open .tkf-mascot,.shell.nav-open .tkf-mascot{display:none}
 .tk-org-row:has(>input:first-child){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 @media (max-width:640px){.tk-org-row,.tk-org-row:has(>input:first-child){grid-template-columns:minmax(0,1fr)}}
 .tkf-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}
+
+/* ทั้งหมดที่ฉันเห็น: search box (owner, 25 Dec 2026) */
+.tk-q{margin:0 0 12px}
+.tk-q .input{width:100%;max-width:420px}
+@media (max-width:640px){.tk-q .input{max-width:none;height:44px}}
