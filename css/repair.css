@@ -601,3 +601,8 @@ body.modal-open .tkf-mascot,.shell.nav-open .tkf-mascot{display:none}
   .srb-tbl.tbl-wrap .tbl td .btn.sm{height:44px;min-height:44px}
 }
 @media print{.srb-print .srb-sheet{border:0;border-radius:0;padding:0;max-width:none;font-size:16pt}}
+/* off-screen stage for the Drive PDF: A4 width whatever the screen (beats the phone rules above) */
+.srb-pdf{position:fixed;left:-10000px;top:0;width:794px;background:#fff;padding:45px 53px;box-sizing:border-box}
+.srb-pdf .srb-sheet{border:0;border-radius:0;padding:0;max-width:none;font-size:16pt}
+.srb-pdf .srb-ops{grid-template-columns:1fr 1fr}
+.srb-pdf .srb-op:nth-child(odd){border-right:1px solid #000}

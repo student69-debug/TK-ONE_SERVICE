@@ -225,6 +225,7 @@
     }
     if (x.owner_id === me() && ['draft', 'head', 'deputy'].includes(x.status) && x.submitted_at) acts.push(btn('cancel', 'ยกเลิกเรื่อง', 'ghost', 'x'));
     acts.push(btn('print', 'พิมพ์ / PDF', 'secondary', 'printer'));
+    if (canDrive(x)) acts.push(btn('drive', 'ส่งสำเนาเข้า Google Drive', 'green', 'cloud-upload'));
     const log = (x.log || []).slice().reverse().map((l) => `<li><b>${esc(l.action || '')}</b> · ${esc(l.by || '')} <span class="muted small">${esc(when(l.at))}</span>${l.note ? `<div class="small">${esc(l.note)}</div>` : ''}</li>`).join('');
     T().setPage('บันทึกข้อความ', `<div class="page-head acts-only"><div class="actions">${acts.join('')}</div></div>
       ${x.status === 'draft' && x.return_at ? `<div class="notice warn">${icon('undo-2', 'i16')} ส่งกลับแก้ไขโดย ${esc(x.return_by || '')}: ${esc(x.return_note || '')}</div>` : ''}
@@ -240,6 +241,7 @@
 
   async function action(x, a) {
     if (a === 'print') return printMemo(x);
+    if (a === 'drive') return toDrive(x, false);
     if (a === 'cancel') {
       if (!(await UI.confirm('ยกเลิกบันทึกนี้? ยกเลิกแล้วส่งต่อไม่ได้', { title: 'ยกเลิกเรื่อง', ok: 'ยกเลิกเรื่อง', tone: 'danger' }))) return;
       try { await rpc('sb_memo_action', { p_id: x.id, p_action: 'cancel', p: {} }); UI.toast('ยกเลิกแล้ว', 'success'); T().render(); } catch (e) { UI.toast(e.message, 'error'); }
@@ -269,11 +271,60 @@
         if (a === 'decide') p.decision = (form.querySelector('[name=decision]:checked') || {}).value;
         try { await rpc('sb_memo_action', { p_id: x.id, p_action: a === 'decide' ? 'decide' : a, p }); }
         catch (e) { UI.toast(e.message, 'error'); return false; }
-        UI.toast(a === 'return' ? 'ส่งกลับให้เจ้าของเรื่องแล้ว' : 'บันทึกแล้ว ส่งต่อขั้นถัดไป', 'success');
+        UI.toast(a === 'return' ? 'ส่งกลับให้เจ้าของเรื่องแล้ว' : a === 'decide' ? 'สั่งการแล้ว · กำลังเก็บสำเนาเข้า Google Drive' : 'บันทึกแล้ว ส่งต่อขั้นถัดไป', 'success');
         await S.loadMe(); T().nav(); T().render();
+        if (a === 'decide') load(true).then(() => { const y = S.list.find((r) => r.id === x.id); if (y && y.status === 'done') toDrive(y, true); }).catch(() => {});
         return true;
       } });
     const pad = sign ? T().signPad(d.form) : null;
+  }
+
+  /* ---------- Drive copy of a finished memo: PDF drawn here, saved as sb-files/<id>/memo.pdf, the shared retry copies it to Drive ---------- */
+  function canDrive(x) {
+    if (x.status !== 'done' || !x.doc_seq) return false;
+    const m = S.me || {};
+    return x.owner_id === me() || x.clerk_id === me() || x.director_id === me() || !!(m.clerk || m.director || m.admin);
+  }
+  const libs = {};
+  function script(src) {
+    if (!libs[src]) libs[src] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete libs[src]; no(new Error('โหลดตัวสร้าง PDF ไม่สำเร็จ')); }; document.head.appendChild(s); });
+    return libs[src];
+  }
+  async function memoPdf(x) {
+    await Promise.all([script('js/vendor/html2canvas-1.4.1.min.js'), script('js/vendor/jspdf-2.5.1.umd.min.js')]);
+    const stage = document.createElement('div');
+    stage.className = 'srb-pdf'; stage.setAttribute('aria-hidden', 'true');
+    stage.innerHTML = sheet(x);
+    stage.querySelectorAll('[data-file]').forEach((a) => a.removeAttribute('href'));
+    document.body.appendChild(stage);
+    try {
+      await UI.hydratePhotos(stage);
+      await Promise.all([...stage.querySelectorAll('img')].map((i) => (i.complete ? 0 : new Promise((ok) => { i.onload = i.onerror = ok; }))));
+      try { await Promise.all([document.fonts.load('16pt "TH Sarabun New"'), document.fonts.load('bold 16pt "TH Sarabun New"')]); } catch (e) { /* draw anyway */ }
+      const canvas = await window.html2canvas(stage, { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: 794 });
+      const pdf = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' });
+      const W = 595.28, H = 841.89, pagePx = Math.floor(canvas.width * H / W);
+      for (let y = 0, n = 0; y < canvas.height; y += pagePx, n++) {
+        const h = Math.min(pagePx, canvas.height - y), c = document.createElement('canvas');
+        c.width = canvas.width; c.height = h;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, h); g.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+        if (n) pdf.addPage();
+        pdf.addImage(c.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, W, h * W / canvas.width);
+      }
+      return pdf.output('blob');
+    } finally { stage.remove(); }
+  }
+  let driving = false;
+  async function toDrive(x, quiet) {
+    if (driving) return; driving = true;
+    try {
+      const blob = await memoPdf(x), path = `${x.id}/memo.pdf`;
+      const { error } = await sb().storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf', upsert: true });
+      if (error) throw new Error('บันทึกไฟล์ PDF ไม่สำเร็จ: ' + error.message);
+      sb().functions.invoke('drive-sync', { body: { bucket: BUCKET, path } }).catch(() => { /* the 15-minute retry copies it */ });
+      UI.toast('เก็บ PDF แล้ว · สำเนาจะเข้า Google Drive (งานสารบรรณ) ภายในประมาณ 15–30 นาที', 'success');
+    } catch (e) { UI.toast(e.message || 'ส่งสำเนาเข้า Drive ไม่สำเร็จ', quiet ? 'info' : 'error'); }
+    finally { driving = false; }
   }
 
   async function printMemo(x) {
