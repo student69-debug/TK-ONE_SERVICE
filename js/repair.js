@@ -1285,7 +1285,7 @@
       ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
       ${vehWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/veh/r/${esc(x.id)}">${icon('car-front', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(Veh.waitText(x))} · ${esc(x.destination || '')}</span></a>`).join('')}
       ${secWait.slice(0, 20).map((w) => `<a class="bell-item" href="${esc(w.href)}">${icon(w.ic, 'i16')}<span>${esc(w.mod)} · ${esc(w.st)} · ${esc(w.text)}</span></a>`).join('')}
-      ${sbN ? `<a class="bell-item" href="#/sb/inbox">${icon('file-text', 'i16')}<span>งานสารบรรณ · บันทึกข้อความรอคุณ ${sbN} เรื่อง</span></a>` : ''}
+      ${sbN ? `<a class="bell-item" href="#/sb/inbox">${icon('file-text', 'i16')}<span>งานสารบรรณ · เรื่องรอคุณ ${sbN} เรื่อง</span></a>` : ''}
       ${items.length || low.length || svcWait.length || vehWait.length || secWait.length || sbN ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${notes.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${notes.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }

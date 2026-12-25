@@ -606,3 +606,21 @@ body.modal-open .tkf-mascot,.shell.nav-open .tkf-mascot{display:none}
 .srb-pdf .srb-sheet{border:0;border-radius:0;padding:0;max-width:none;font-size:16pt}
 .srb-pdf .srb-ops{grid-template-columns:1fr 1fr}
 .srb-pdf .srb-op:nth-child(odd){border-right:1px solid #000}
+/* สารบรรณ หนังสือรับ / ส่ง (js/sbio.js) */
+.sio-dl{display:grid;gap:0;margin:0}
+.sio-row{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--border,#e5e7eb)}
+.sio-row dt{color:var(--muted,#6b7280);font-weight:600}
+.sio-row dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.sio-files{display:grid;gap:6px}
+.sio-files a{display:flex;align-items:center;gap:6px;min-height:32px}
+.sio-sign{margin-top:6px}
+.sio-sign img{max-height:56px;max-width:220px}
+.sio-people{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.sio-pick{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.sio-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 4px 4px 10px;border-radius:999px;background:var(--surface-2,#eef2ff);max-width:100%;overflow-wrap:anywhere}
+.sio-chip button{border:0;background:transparent;cursor:pointer;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}
+@media (max-width:640px){
+  .sio-row{grid-template-columns:1fr;gap:2px}
+  .sio-files a{min-height:44px}
+  .sio-chip button{min-width:44px;min-height:44px}
+}

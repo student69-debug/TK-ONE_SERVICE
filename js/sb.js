@@ -15,12 +15,14 @@
   const DEC = { approve: 'อนุมัติ', reject: 'ไม่อนุมัติ', ack: 'ทราบ' };
   const SCHOOL = 'โรงเรียนธรรมศาสตร์คลองหลวงวิทยาคม';
   const BUCKET = 'sb-files';
-  const S = window.Sb = { me: { waiting: 0 }, list: null, at: 0, units: null };
+  const S = window.Sb = { me: { waiting: 0 }, list: null, at: 0, units: null, people: [] };
+  const KIND = { memo: 'บันทึก', in: 'หนังสือรับ', out: 'หนังสือส่ง' };
 
   S.on = () => { const s = T().Store.tk; return !!(s && s.saraban !== undefined) && !T().hid('saraban'); };
   S.office = () => !!(S.me.clerk || S.me.director || S.me.admin);
   S.menu = () => [['sb', 'layout-dashboard', 'ภาพรวมสารบรรณ'], ['sb/new', 'file-plus', 'เขียนบันทึกข้อความ'], ['sb/mine', 'list', 'บันทึกของฉัน'],
     ['sb/inbox', 'inbox', S.me.waiting ? `รอฉันดำเนินการ (${S.me.waiting})` : 'รอฉันดำเนินการ'],
+    ['sb/in', 'mail-open', S.office() ? 'หนังสือรับ' : 'หนังสือรับที่มอบหมายให้ฉัน'], ['sb/out', 'send', S.office() ? 'หนังสือส่ง' : 'ขอเลขหนังสือส่ง'],
     ...(S.office() ? [['sb/reg', 'book-open', 'ทะเบียนบันทึกข้อความ']] : []), ...(S.me.admin ? [['sb/units', 'network', 'โครงสร้างหน่วยงาน']] : [])];
   // one call at start / on a notice: what waits on me, my office roles, the number prefix
   S.loadMe = async () => { try { S.me = (await rpc('sb_me')) || { waiting: 0 }; } catch (e) { /* keep */ } return S.me; };
@@ -28,21 +30,26 @@
 
   async function load(force) {
     if (!force && S.list && Date.now() - S.at < 60000) return S.list;
-    const [{ data, error }, u] = await Promise.all([
+    const [{ data, error }, u, pp] = await Promise.all([
       sb().from('sb_docs').select('*').order('created_at', { ascending: false }).limit(500),
-      S.units && !force ? { data: S.units } : sb().from('sb_units').select('id,kind,parent_id,name,head_id,sort,active').order('sort').order('name')]);
+      S.units && !force ? { data: S.units } : sb().from('sb_units').select('id,kind,parent_id,name,head_id,sort,active').order('sort').order('name'),
+      sb().from('sb_doc_people').select('doc_id,user_id,user_name,unit_id,role,status,result,at').limit(3000)]);
     if (error) throw new Error(error.message);
-    S.list = data || []; S.units = u.data || []; S.at = Date.now();
+    S.list = data || []; S.units = u.data || []; S.people = (pp && pp.data) || []; S.at = Date.now();
     return S.list;
   }
   const me = () => T().me();
   const unitName = (id) => ((S.units || []).find((u) => u.id === id) || {}).name || '';
+  const myRow = (x) => S.people.find((p) => p.doc_id === x.id && p.user_id === me() && p.role === 'assign');
   const waitsOnMe = (x) => (x.status === 'head' && x.head_id === me()) || (x.status === 'deputy' && x.deputy_id === me())
-    || (x.status === 'clerk' && S.me.clerk) || (x.status === 'director' && S.me.director);
+    || (x.status === 'clerk' && S.me.clerk) || (x.status === 'director' && S.me.director) || (x.status === 'send' && S.me.clerk)
+    || (x.status === 'assign' && !!myRow(x) && myRow(x).status !== 'done');
   S.waiting = () => (S.list || []).filter(waitsOnMe);
   function badge(x) {
     const m = { draft: x.return_at ? ['ส่งกลับแก้ไข', 'b-warning'] : ['ร่าง', 'b-neutral'], head: ['รอหัวหน้ากลุ่มงาน', 'b-info'], deputy: ['รอรองผู้อำนวยการ', 'b-info'],
-      clerk: ['รอธุรการออกเลข', 'b-info'], director: ['รอผู้อำนวยการ', 'b-info'], done: [DEC[x.director_decision] ? 'ผอ. ' + DEC[x.director_decision] : 'เสร็จสิ้น', x.director_decision === 'reject' ? 'b-danger' : 'b-success'],
+      clerk: ['รอธุรการออกเลข', 'b-info'], director: [x.kind === 'memo' ? 'รอผู้อำนวยการ' : x.kind === 'in' ? 'รอผู้อำนวยการสั่งการ' : 'รอผู้อำนวยการลงนาม', 'b-info'],
+      assign: ['รอผู้รับมอบดำเนินการ', 'b-info'], send: ['รอธุรการส่งหนังสือ', 'b-info'],
+      done: x.kind === 'out' && x.director_decision === 'approve' ? ['ส่งแล้ว', 'b-success'] : x.kind === 'in' ? ['เสร็จสิ้น', 'b-success'] : [DEC[x.director_decision] ? 'ผอ. ' + DEC[x.director_decision] : 'เสร็จสิ้น', x.director_decision === 'reject' ? 'b-danger' : 'b-success'],
       cancelled: ['ยกเลิก', 'b-neutral'] }[x.status] || [x.status, 'b-neutral'];
     return `<span class="badge ${m[1]}">${esc(m[0])}</span>`;
   }
@@ -51,7 +58,7 @@
     if (!list.length) return UI.empty(empty, 'inbox');
     return `<div class="tbl-wrap srb-tbl"><table class="tbl"><thead><tr><th>เลขที่</th><th>เรื่อง</th><th>หน่วยงาน</th><th>เจ้าของเรื่อง</th><th>สถานะ</th><th></th></tr></thead><tbody>
       ${list.map((x) => `<tr><td>${esc(x.doc_no ? x.doc_no.replace(/^ที่ /, '') : '—')}<div class="muted small">${esc(when(x.submitted_at || x.created_at))}</div></td>
-        <td>${esc(x.subject)}${urg(x)}</td><td>${esc(unitName(x.unit_id))}</td><td>${esc(x.owner_name || '')}</td><td>${badge(x)}</td>
+        <td>${x.kind !== 'memo' ? `<span class="badge b-neutral">${esc(KIND[x.kind] || '')}</span> ` : ''}${esc(x.subject)}${urg(x)}${x.secret ? ' <span class="badge b-danger">ลับ</span>' : ''}</td><td>${esc(unitName(x.unit_id))}</td><td>${esc(x.owner_name || '')}</td><td>${badge(x)}</td>
         <td><a class="btn ${waitsOnMe(x) ? 'primary' : 'secondary'} sm" href="#/sb?id=${esc(x.id)}">${icon(waitsOnMe(x) ? 'arrow-right' : 'eye', 'i16')}${waitsOnMe(x) ? 'ดำเนินการ' : 'ดู'}</a></td></tr>`).join('')}</tbody></table></div>`;
   }
   const loading = (title) => T().setPage(title, '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
@@ -62,10 +69,10 @@
     const here = location.hash; loading('งานสารบรรณ');
     try { await load(); } catch (e) { return fail('งานสารบรรณ', e); }
     if (location.hash !== here) return;
-    const L = S.list, mine = L.filter((x) => x.owner_id === me()), wait = S.waiting(), back = mine.filter((x) => x.status === 'draft' && x.return_at);
-    const year = new Date().getFullYear() + 543, issued = L.filter((x) => x.doc_year === year).length;
+    const L = S.list, mine = L.filter((x) => x.owner_id === me() && x.kind === 'memo'), wait = S.waiting(), back = L.filter((x) => x.owner_id === me() && x.status === 'draft' && x.return_at);
+    const year = new Date().getFullYear() + 543, issued = L.filter((x) => x.doc_year === year && x.kind === 'memo').length;
     const card = (label, n, href, tone, ic) => `<a class="stat card" href="#/${href}"><div class="stat-ic ${tone}">${icon(ic)}</div><div><div class="stat-label">${esc(label)}</div><div class="stat-val">${n}</div></div></a>`;
-    T().setPage('งานสารบรรณ', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/sb/new">${icon('file-plus')}เขียนบันทึกข้อความ</a></div></div>
+    T().setPage('งานสารบรรณ', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/sb/new">${icon('file-plus')}เขียนบันทึกข้อความ</a>${S.me.clerk ? `<a class="btn green" href="#/sb/in/new">${icon('mail-plus')}ลงรับหนังสือ</a>` : ''}<a class="btn blue" href="#/sb/out/new">${icon('send')}ขอเลขหนังสือส่ง</a></div></div>
       <div class="grid g4 srb-cards">${card('รอฉันดำเนินการ', wait.length, 'sb/inbox', 'red', 'inbox')}${card('ถูกส่งกลับแก้ไข', back.length, 'sb/mine', 'amber', 'undo-2')}
         ${card('บันทึกของฉัน', mine.length, 'sb/mine', 'blue', 'list')}${S.office() ? card('ออกเลขแล้ว ปี ' + year, issued, 'sb/reg', 'green', 'book-open') : ''}</div>
       <div class="card"><div class="card-head"><h3>รอฉันดำเนินการ</h3></div><div class="card-body">${table(wait.slice(0, 20), 'ไม่มีบันทึกที่รอคุณ')}</div></div>
@@ -78,7 +85,7 @@
     const here = location.hash; loading(title);
     try { await load(true); } catch (e) { return fail(title, e); }
     if (location.hash !== here) return;
-    let L = kind === 'mine' ? S.list.filter((x) => x.owner_id === me()) : kind === 'inbox' ? S.waiting() : S.list.filter((x) => x.doc_seq);
+    let L = kind === 'mine' ? S.list.filter((x) => x.owner_id === me() && x.kind === 'memo') : kind === 'inbox' ? S.waiting() : S.list.filter((x) => x.doc_seq && x.kind === 'memo');
     if (kind === 'reg') L = L.slice().sort((a, b) => (b.doc_year - a.doc_year) || (b.doc_seq - a.doc_seq));
     T().setPage(title, `${kind === 'reg' ? `<div class="page-head acts-only"><div class="actions"><button type="button" class="btn green" id="srb-csv">${icon('download')}ดาวน์โหลด CSV</button></div></div>` : ''}
       <div class="card"><div class="card-body"><div class="tk-q"><input class="input" id="srb-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / เจ้าของเรื่อง / หน่วยงาน" aria-label="ค้นหา"></div><div id="srb-box">${table(L, 'ไม่มีรายการ')}</div></div></div>`);
@@ -213,6 +220,7 @@
     try { await load(true); } catch (e) { return fail('บันทึกข้อความ', e); }
     if (location.hash !== here) return;
     const x = S.list.find((r) => r.id === id);
+    if (x && x.kind !== 'memo' && S.io) return S.io.detail(x);
     if (!x) return T().setPage('บันทึกข้อความ', `<div class="card"><div class="card-body">${UI.empty('ไม่พบบันทึกนี้ หรือคุณไม่มีสิทธิ์ดู', 'search-x')}</div></div>`);
     const btn = (a, label, cls, ic) => `<button type="button" class="btn ${cls}" data-act="${a}">${icon(ic)}${label}</button>`;
     const acts = [];
@@ -390,6 +398,8 @@
     document.querySelectorAll('[data-ed]').forEach((b) => b.addEventListener('click', () => { const u = U.find((v) => v.id === b.dataset.ed); edit(u, u.kind); }));
   }
 
+  // shared with js/sbio.js (หนังสือรับ / ส่ง)
+  S._ = { rpc, sb, esc, icon, day, when, URG, BUCKET, SCHOOL, KIND, load, me, unitName, waitsOnMe, myRow, badge, urg, table, loading, fail, openFile, groupOptions };
   S.route = (sub, q) => {
     if (q.get('id')) return detail(q.get('id'));
     if (sub === 'new') return form(null);
@@ -397,6 +407,7 @@
     if (sub === 'mine' || sub === 'inbox') return listPage(sub);
     if (sub === 'reg') return S.office() ? listPage('reg') : T().setPage('ทะเบียนบันทึกข้อความ', `<div class="card"><div class="card-body">${UI.empty('เฉพาะธุรการกลาง ผู้อำนวยการ และผู้ดูแลระบบ', 'lock')}</div></div>`);
     if (sub === 'units') return unitsPage();
+    if (/^(in|out)(\/|$)/.test(sub) && S.io) return S.io.route(sub, q);
     return overview();
   };
 })();
