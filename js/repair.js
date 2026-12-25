@@ -195,6 +195,9 @@
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
+      // ความเห็น / ร้องเรียน (js/fb.js, owner 25 Dec 2026); "ส่งถึงงานที่ฉันดูแล" only when tk_fb_list said this person reads a service
+      ...(window.Fb ? [{ id: 'fbg', ic: 'message-square-heart', label: 'ความเห็น / ร้องเรียน', home: 'fb?box=mine', re: /^fb(\/|$|\?)/, always: true,
+        items: [...it('fb?box=mine', 'send', 'ความเห็นของฉัน'), ...it('fb?box=in', 'inbox', 'ส่งถึงงานที่ฉันดูแล' + (Fb.newCount() ? ` (${Fb.newCount()})` : ''), !!(Fb.data && (Fb.data.reader_of || []).length))] }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
       { id: 'rep', ic: 'table-2', label: 'รายงานข้อมูล', re: /^report/, always: true,
         items: Store.reportOk ? [...it('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ', !hid('repair')), ...it('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง', !hid('veh')), ...it('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา', !hid('svc'))] : [] },
@@ -493,6 +496,7 @@
       secVeh && app('a7', 'circle-plus', 'ลงทะเบียนรถ', '#/sec/my?add=1'),
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
+      window.Fb && app('a8 fb-open', 'message-square-heart', 'ความเห็น / ร้องเรียน', '#/fb'), // owner, 25 Dec 2026: feedback for every service, opens as a popup
     ].filter(Boolean).join('');
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
@@ -515,6 +519,7 @@
           + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
       ${homeCards ? `<div class="hm-two">${homeCards}</div>` : ''}`);
     bindCarousel('hm-cr');
+    if (window.Fb) { const fo = document.querySelector('.hm-app.fb-open'); if (fo) fo.addEventListener('click', (e) => { e.preventDefault(); Fb.open(); }); Fb.checkPending(); }
   }
   /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026).
      10 Dec 2026 (owner: "ปรับ card และส่วนที่แสดงภาพรวมงานซ่อม ให้อยู่ใน mood ของภาพรวมห้องประชุม"): same header, gradient number cards and white cards as #/svc ---- */
@@ -1503,6 +1508,7 @@
     if (path === 'me') return mePage();
     if (path === 'my') return myAllPage(q);
     if (path === 'report' && window.Rep) return Rep.page(q);
+    if (path === 'fb' && window.Fb) return Fb.page(q); // ความเห็น / ร้องเรียน (js/fb.js)
     // ขอใช้รถโรงเรียน (js/veh.js)
     if ((path === 'veh' || path.startsWith('veh/')) && window.Veh) return Veh.route(path.slice(4), q);
     // จองห้องประชุม (js/svc.js)

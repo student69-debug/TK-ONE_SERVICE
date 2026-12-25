@@ -455,3 +455,25 @@ tr.row-help td{background:#FEF2F2}
 
 /* ผู้มาติดต่อ (21 Dec 2026) */
 img.vis-pic{max-height:60px;max-width:90px;border-radius:8px;object-fit:cover;display:block}
+
+/* ความเห็น / ร้องเรียน (js/fb.js, 25 Dec 2026): prefix tkf- because styles.css already owns .fb-* (Student Life mascot) */
+.tkf-stars{display:flex;gap:6px}
+.tkf-stars label{position:relative;cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;color:var(--ink-300);transition:transform .12s,color .12s}
+.tkf-stars label:hover{transform:scale(1.08)}
+.tkf-stars input{position:absolute;opacity:0;width:1px;height:1px}
+.tkf-stars input:focus-visible+span{outline:2px solid var(--navy-600,#2563eb);outline-offset:3px;border-radius:8px}
+.tkf-stars span svg{width:32px;height:32px}
+.tkf-stars label.on{color:#F59E0B}
+.tkf-stars label.on svg,.tkf-stars-ro svg.on{fill:currentColor}
+.tkf-stars-ro{display:inline-flex;gap:1px;color:#F59E0B;vertical-align:middle}
+.tkf-stars-ro svg:not(.on){color:var(--ink-300)}
+.tkf-err{color:var(--red-700,#b91c1c);min-height:1em;margin-top:4px}
+.tkf-cards{margin-bottom:12px}
+.tkf-list{display:grid;gap:10px}
+.tkf-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tkf-msg{margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tkf-ans{display:flex;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--navy-50,#eef2ff)}
+.tkf-ans p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.tkf-quote{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--ink-300);color:var(--ink-700);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
+.tkf-item .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+@media (max-width:640px){.tkf-item .actions .btn{height:44px}}
