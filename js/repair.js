@@ -253,7 +253,7 @@
       const fm = window.Fives ? Fives.menu() : [['5s', 'sparkles', 'ผลการตรวจ']], ck = fm.some(([h]) => h === '5s/check');
       $('#nav').innerHTML = fm.map(([h, ic, l]) => a(h, ic, l, is(h))).join('');
       const bs = $('#bnav');
-      if (bs) bs.innerHTML = `<a href="#/5s"${is('5s') ? ' class="on"' : ''}>${icon('sparkles')}<span>ผลการตรวจ</span></a>${ck ? `<a href="#/5s/check"${is('5s/check') ? ' class="on"' : ''}>${icon('clipboard-check')}<span>ตรวจ 5ส.</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
+      if (bs) bs.innerHTML = `${fm.some(([h]) => h === '5s') ? `<a href="#/5s"${is('5s') ? ' class="on"' : ''}>${icon('sparkles')}<span>ผลการตรวจ</span></a>` : ''}${ck ? `<a href="#/5s/check"${is('5s/check') ? ' class="on"' : ''}>${icon('clipboard-check')}<span>ตรวจ 5ส.</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
       return;
     }
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
@@ -1284,6 +1284,8 @@
     const top = Store.notices[0];
     if (lastNotice !== null && top && top.at > lastNotice) {
       const fresh = Store.notices.filter((x) => x.at > lastNotice && noteShown(x));
+      // 5ส. team changed for this person (fs_team_save): menu added / removed without reopening the page
+      if (window.Fives && fresh.some((x) => x.tag === 'fives-team')) Fives.refresh();
       if (fresh.length) UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
     }
     lastNotice = top ? top.at : (lastNotice || '');

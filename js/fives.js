@@ -108,7 +108,7 @@
     const wait = todo ? `${todo.pending ? `<a class="fs-todo" href="#/5s/confirm">${icon('clipboard-check')}<span><b>มี ${todo.pending} รายการรอคุณยืนยัน</b><small>กดเพื่อตรวจและยืนยัน</small></span>${icon('chevron-right', 'i16')}</a>` : ''}${todo.returned.map((x) => `<a class="fs-todo bad" href="${esc(hashOf('5s/check', { g: x.kind + '|' + x.grp, d: x.day }))}">${icon('undo-2')}<span><b>${esc(place(x))} ส่งกลับให้แก้ไข (${esc(day(x.day))})</b><small>${esc(x.reason || '')}</small></span>${icon('chevron-right', 'i16')}</a>`).join('')}` : '';
     const top = head(T, sub, acts) + wait;
     if (!t) return setPage(T, top + boxed(UI.empty(M.admin ? 'ไปที่ตั้งค่า 5ส. เพื่อสร้างและเปิดเทอม' : 'ผู้ดูแล 5ส. ยังไม่ได้เปิดเทอม', 'calendar-x')));
-    if (!sees()) return setPage(T, top + boxed(UI.empty('ขณะนี้ยังไม่เปิดให้นักเรียนดูผล', 'lock')));
+    if (!sees()) return setPage(T, top + boxed(UI.empty('ขณะนี้ยังไม่เปิดให้นักเรียนดูผล · ถ้าครูเพิ่มคุณเป็นทีมงาน 5ส. เมนูตรวจจะขึ้นเองภายใน 1 นาที และมีแจ้งเตือน', 'lock')));
     const filter = `<form class="fs-filter card" id="fs-f"><label class="field"><span class="label">เขตพื้นที่ / อาคารเรียน</span><select class="select" name="g"><option value="">ทั้งหมด</option>${opt('room|', 'ห้องเรียนทุกอาคาร', q.get('g') || '')}${opt('area|', 'เขตพื้นที่ทุกระดับ', q.get('g') || '')}${grpOpts(allGroups(), q.get('g') || '')}</select></label>
       <label class="field"><span class="label">ค้นหา</span><input class="input" type="search" name="q" maxlength="60" value="${esc(qs)}" placeholder="เลขห้อง ห้องเรียน หรือชื่อครู"></label>
       <label class="field"><span class="label">ตั้งแต่วันที่</span><input class="input" type="date" name="from" value="${esc(from)}"></label><label class="field"><span class="label">ถึงวันที่</span><input class="input" type="date" name="to" value="${esc(to)}"></label>
@@ -543,9 +543,24 @@
   function menu() {
     const it = (h, ic, l, ok = true) => (ok ? [[h, ic, l]] : []);
     if (!M || !M.on) return it('5s', 'sparkles', 'ผลการตรวจ');
+    // owner, 25 Dec 2026: a student who is not (or no longer) on the team and may not see results gets no 5ส. menu at all
+    if (!M.staff && !M.admin && !sees()) return [];
     const h = M.admin || myGroups(true).length > 0;
     return [...it('5s', 'sparkles', 'ผลการตรวจ'), ...it('5s/check', 'clipboard-check', 'ตรวจ', myGroups().length > 0), ...it('5s/confirm', 'check-check', todo && todo.pending ? `ยืนยันผล (${todo.pending})` : 'ยืนยันผล', h),
       ...it('5s/me', 'user-round', 'สรุปของฉัน', M.staff), ...it('5s/report', 'file-spreadsheet', 'รายงาน', h || M.executive), ...it('5s/team', 'users', 'ทีมงาน', M.admin), ...it('5s/setup', 'settings-2', 'ตั้งค่า 5ส.', M.admin)];
+  }
+  // owner, 25 Dec 2026: "เมื่อครูเพิ่มนักเรียนที่เป็น 5ส. ก็ให้เพิ่มอัตโนมัติ … ออกจากทีมงานก็ให้เมนูหายไป" — called when a fives-team notice arrives
+  // (fs_team_save sends it to the student): read the rights again, redraw the menu; a page no longer allowed goes back to ผลการตรวจ
+  async function refresh() {
+    if (!M) return;
+    const sig = () => JSON.stringify(menu().map(([h]) => h)), before = sig();
+    try { await load(true); } catch (e) { return; }
+    if (sig() === before) return;
+    if (window.TK.nav) window.TK.nav();
+    const path = location.hash.replace(/^#\/?/, '').split('?')[0];
+    if (!/^5s(\/|$)/.test(path) || document.querySelector('#dialog-root').innerHTML) return;
+    if (path !== '5s' && !menu().some(([h]) => h === path)) location.replace('#/5s');
+    else if (path === '5s') window.TK.render();
   }
   const PAGES = { '': results, check, confirm: confirmPage, me: mePage, report: reportPage, setup: setupPage, team: teamPage };
   async function route(sub, q) {
@@ -560,5 +575,5 @@
       $('#fs-again').addEventListener('click', () => { mAt = 0; render(); });
     }
   }
-  window.Fives = { menu, route, left, _test: { parseImport, tablesOf, printHtml, safe, thaiNum, lastDay } };
+  window.Fives = { menu, route, left, refresh, _test: { parseImport, tablesOf, printHtml, safe, thaiNum, lastDay } };
 })();
