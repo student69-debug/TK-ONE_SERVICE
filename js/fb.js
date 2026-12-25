@@ -37,7 +37,8 @@
         <div class="field tkf-rate" hidden><label>คะแนนความพึงพอใจ <span class="req">*</span></label>${starInput('rating')}</div>
         <div class="field"><label>ข้อความ <span class="req tkf-msg-req">*</span> <span class="muted small">(<span class="tkf-n">0</span>/2,000)</span></label>
           <textarea class="input" name="message" rows="4" maxlength="2000" placeholder="เล่าสิ่งที่พบ หรือสิ่งที่อยากให้ปรับปรุง"></textarea><div class="tkf-err small" aria-live="polite"></div></div>
-        <label class="chip"><input type="checkbox" name="anonymous" value="1"> ไม่แสดงชื่อของฉันกับผู้ดูแล</label>`,
+        <label class="chip"><input type="checkbox" name="anonymous" value="1"> ไม่แสดงชื่อของฉันกับผู้ดูแล</label>
+        <div class="tkf-links small"><a href="#/fb?box=mine" data-close>ความเห็นที่ฉันส่งและคำตอบ →</a><a href="#/fb?box=in" data-close>ความเห็นที่ส่งถึงงานที่ฉันดูแล →</a></div>`,
       onSubmit: async (v, form) => {
         const kind = v.kind || 'suggest', msg = (v.message || '').trim();
         if (kind === 'rate' && !v.rating) { UI.toast('แตะดาวเพื่อให้คะแนน'); return false; }
@@ -56,44 +57,36 @@
     f.message.addEventListener('input', () => { f.querySelector('.tkf-n').textContent = f.message.value.length.toLocaleString('th-TH'); f.querySelector('.tkf-err').textContent = ''; });
   };
 
-  /* ---- the owl on the home page only (owner, 25 Dec 2026: "เป็นรูปการ์ตูนที่ยืนอยู่หน้าแรก เฉพาะหน้าแรก … เหมือนรูปนก"; no per-job popup).
-     Drawn inside #content, so it disappears with every other page. Same owl as Student Life's help button, own class names (tkf-). */
-  const OWL = `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
-    <ellipse cx="25" cy="58.8" rx="3.3" ry="1.9" fill="#F2A93B"/><ellipse cx="35" cy="58.8" rx="3.3" ry="1.9" fill="#F2A93B"/>
-    <path d="M30 30c9 0 15.5 6.6 15.5 14.8S39 59 30 59 14.5 53 14.5 44.8 21 30 30 30z" fill="#6A3FC1"/>
-    <path d="M30 37c5.6 0 9.6 4.6 9.6 10.2S35.6 57.6 30 57.6s-9.6-4.8-9.6-10.4S24.4 37 30 37z" fill="#B9A3EF"/>
-    <path d="M25.5 45.2q1.5 1.4 3 0M31.5 45.2q1.5 1.4 3 0M28.5 49.6q1.5 1.4 3 0M25.5 53.6q1.5 1.2 3 0M31.5 53.6q1.5 1.2 3 0" stroke="#8F73DE" stroke-width="1.1" fill="none" stroke-linecap="round"/>
-    <path d="M17.5 38.5c-4.2 3.2-5.6 9.5-3.8 15.2.4 1.3 2 1.8 3 .9 2.4-2.4 3.4-6.6 3.1-11.1-.1-2.3-.8-4.1-2.3-5z" fill="#4B2A93"/>
-    <g class="tkf-head">
-      <path d="M15 17.5L11.2 4.8c-.2-.8.7-1.4 1.3-.9l9.3 7.6z" fill="#6A3FC1"/><path d="M12.6 7.4l2.8 6.8 3.6-3z" fill="#F4C542"/>
-      <path d="M45 17.5l3.8-12.7c.2-.8-.7-1.4-1.3-.9l-9.3 7.6z" fill="#6A3FC1"/><path d="M47.4 7.4l-2.8 6.8-3.6-3z" fill="#F4C542"/>
-      <path d="M30 8.5c11.6 0 20 7.3 20 17.2C50 35 41.2 41 30 41S10 35 10 25.7C10 15.8 18.4 8.5 30 8.5z" fill="#6A3FC1"/>
-      <path d="M30 16.2c-2.8-2.6-7.3-3.6-10.8-2.2-5.2 2.1-6.6 9.4-3 14.2 3 4 9 5.2 13.8 2.3 4.8 2.9 10.8 1.7 13.8-2.3 3.6-4.8 2.2-12.1-3-14.2-3.5-1.4-8-.4-10.8 2.2z" fill="#8E69E3"/>
-      <path d="M14.6 16.2c2.6-2.9 7.2-3.9 10.6-2.3M45.4 16.2c-2.6-2.9-7.2-3.9-10.6-2.3" stroke="#F4C542" stroke-width="2" fill="none" stroke-linecap="round"/>
-      <g class="tkf-eyes">
-        <circle cx="22.2" cy="24.8" r="6.2" fill="#fff"/><circle cx="37.8" cy="24.8" r="6.2" fill="#fff"/>
-        <g class="tkf-look">
-          <circle cx="23" cy="25.3" r="4" fill="#6C3CE0"/><circle cx="38.6" cy="25.3" r="4" fill="#6C3CE0"/>
-          <circle cx="23.3" cy="25.5" r="2.1" fill="#1B1035"/><circle cx="38.9" cy="25.5" r="2.1" fill="#1B1035"/>
-          <circle cx="21.8" cy="23.7" r="1.25" fill="#fff"/><circle cx="37.4" cy="23.7" r="1.25" fill="#fff"/>
-        </g>
-      </g>
-      <g fill="none" stroke="#E8B53A" stroke-width="1.7"><circle cx="22.2" cy="24.8" r="7.2"/><circle cx="37.8" cy="24.8" r="7.2"/><path d="M29.4 23.8q.6-.6 1.2 0"/></g>
-      <path d="M27.8 31.2h4.4c.6 0 .9.6.6 1.1L30.6 36c-.3.5-1 .5-1.2 0l-2.2-3.7c-.3-.5 0-1.1.6-1.1z" fill="#F59E0B"/>
-      <path d="M11.4 24.5C11.6 13.4 19.6 6.6 30 6.6s18.4 6.8 18.6 17.9" fill="none" stroke="#231D3D" stroke-width="2.6" stroke-linecap="round"/>
-      <rect x="7" y="20.5" width="7" height="10.5" rx="3.2" fill="#2E2752"/><rect x="8.3" y="22.2" width="2.1" height="7" rx="1.05" fill="#5A4F96"/>
-      <rect x="46" y="20.5" width="7" height="10.5" rx="3.2" fill="#2E2752"/><rect x="49.6" y="22.2" width="2.1" height="7" rx="1.05" fill="#5A4F96"/>
-      <path d="M10.5 30.6c.4 4.6 4.2 7.4 10 7.2" fill="none" stroke="#231D3D" stroke-width="1.7" stroke-linecap="round"/><rect x="19.8" y="36.1" width="4.2" height="3.2" rx="1.6" fill="#231D3D"/>
-    </g>
+  /* ---- the eagle on the home page only (owner, 25 Dec 2026: first an owl like Student Life's, then "เปลี่ยนจากรูปนกฮูก เป็น นกอินทรีย์ จะได้สื่อถึงมุมมองสูง ความรวดเร็ว ฉับไว").
+     Original flat SVG drawn for TK ONE (white head, sharp brows, wing that flaps, speed lines, lightning badge). Drawn inside #content, so only the home page has it. */
+  const EAGLE = `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+    <g class="tkf-speed" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round"><path d="M2 37h7M0.8 42.5h8.4M3 48h6"/></g>
+        <path d="M24 51.5l-4.2 9.2 6.2-3 4 3.8 4-3.8 6.2 3-4.2-9.2z" fill="#F8FAFC" stroke="#CBD5E1" stroke-width=".7" stroke-linejoin="round"/>
+    <path d="M30 29c8.5 0 14 6.5 14 14.5S38.5 57 30 57 16 51.5 16 43.5 21.5 29 30 29z" fill="#5B3A1E"/>
+    <path d="M24.5 55.2l-2.4 4.6h3l1.2-2.8 1.2 2.8h3l-2.4-4.6z" fill="#F5B301"/><path d="M33.5 55.2l-2.4 4.6h3l1.2-2.8 1.2 2.8h3l-2.4-4.6z" fill="#F5B301"/>
+    <path d="M25 41.5q2.5 2 5 0q2.5 2 5 0M24 46.5q3 2 6 0q3 2 6 0M26 51.5q2 1.6 4 0q2 1.6 4 0" stroke="#8A5E36" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <path d="M18 34c-5 4-7 12-5 19 .5 1.6 2.4 2 3.4.8 3-3.6 4.4-9.6 4-15.2-.2-2.4-1-4-2.4-4.6z" fill="#3F2812"/>
     <g class="tkf-wing">
-      <path d="M41.6 48.4C39.6 44.2 41.4 39.6 45.6 37.4L55.6 29.2C56.6 28.6 57.6 29.6 57 30.6L48.8 41.8C46.8 44.6 44.4 46.8 41.6 48.4z" fill="#4B2A93"/>
-      <path d="M44.2 44.4L52.8 34.2" stroke="#6A3FC1" stroke-width="1.2" stroke-linecap="round"/>
+      <path d="M41 40.5c3-6.4 8.2-11.4 15.2-15.4l2 1.6-3 3.4 4 .4-3.6 3.4 3.6.6-4.6 3.6 2.6 1.2c-4 3-9.6 4.4-16.2 3.9z" fill="#3F2812"/>
+      <path d="M43.4 39.2l10.2-9" stroke="#6B4423" stroke-width="1.1" stroke-linecap="round"/>
     </g>
-    <g class="tkf-spark"><circle cx="56" cy="8.5" r="6.2" fill="#C70E14" stroke="#fff" stroke-width="1.8"/><path d="M56 5.4v3.7M56 11.4v.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="tkf-head">
+      <path d="M25 9.6l2-4.2 1.6 3.3 1.4-4.1 1.4 4.1 1.6-3.3 2 4.2" fill="#FFFFFF" stroke="#D6D9E0" stroke-width=".8" stroke-linejoin="round"/>
+      <path d="M30 8c8.6 0 14.5 6 14.5 13.6 0 2.6-.7 5-2 7.1l3.2 2.6-5.4-.4C37.6 33.4 34 35 30 35s-7.6-1.6-10.3-4.1l-5.4.4 3.2-2.6c-1.3-2.1-2-4.5-2-7.1C15.5 14 21.4 8 30 8z" fill="#FFFFFF" stroke="#D6D9E0" stroke-width=".8"/>
+      <g class="tkf-eyes">
+        <circle cx="23.8" cy="20.2" r="3.8" fill="#F5B301"/><circle cx="36.2" cy="20.2" r="3.8" fill="#F5B301"/>
+        <g class="tkf-look"><circle cx="24.4" cy="20.5" r="2" fill="#1B1035"/><circle cx="36.8" cy="20.5" r="2" fill="#1B1035"/>
+          <circle cx="23.7" cy="19.6" r=".8" fill="#fff"/><circle cx="36.1" cy="19.6" r=".8" fill="#fff"/></g>
+      </g>
+      <path d="M19.4 16.4l8 1.6M40.6 16.4l-8 1.6" stroke="#3F2812" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M25.5 23.6c2.8-1.2 6.2-1.2 9 0l-2.2 6.4c-.5 1.4-1.6 2.4-2.3 2.4s-1.8-1-2.3-2.4z" fill="#F5B301" stroke="#D08A00" stroke-width=".7" stroke-linejoin="round"/>
+      <path d="M28.4 25.4h.01M31.6 25.4h.01" stroke="#8A5A00" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+    <g class="tkf-spark"><circle cx="56" cy="8.5" r="6.4" fill="#C70E14" stroke="#fff" stroke-width="1.8"/><path d="M57.2 4.4l-3.6 4.8h2.6l-1.3 4 3.8-5h-2.6z" fill="#FFD43B"/></g>
   </svg>`;
-  F.mascot = () => `<div class="tkf-owl"><span class="tkf-bubble" aria-hidden="true">ติชม / ร้องเรียน</span>
-    <button type="button" class="tkf-fab" data-tkf-owl aria-label="ส่งความเห็น ข้อเสนอแนะ หรือร้องเรียน ได้ทุกงาน" title="ส่งความเห็น / ร้องเรียน ได้ทุกงาน">${OWL}</button></div>`;
-  F.bindMascot = (root) => { const b = (root || document).querySelector('[data-tkf-owl]'); if (b) b.addEventListener('click', () => F.open()); };
+  F.mascot = () => `<div class="tkf-mascot"><span class="tkf-bubble" aria-hidden="true">ติชม / ร้องเรียน</span>
+    <button type="button" class="tkf-fab" data-tkf-mascot aria-label="ส่งความเห็น ข้อเสนอแนะ หรือร้องเรียน ได้ทุกงาน" title="ส่งความเห็น / ร้องเรียน ได้ทุกงาน">${EAGLE}</button></div>`;
+  F.bindMascot = (root) => { const b = (root || document).querySelector('[data-tkf-mascot]'); if (b) b.addEventListener('click', () => F.open()); };
 
   /* ---- page #/fb: my feedback · feedback sent to the services I look after ---- */
   F.page = async function (q) {
@@ -123,6 +116,7 @@
           <button type="button" class="btn ghost sm" data-fb-close="${esc(x.id)}">${icon('archive', 'i16')}ปิดเรื่อง</button></div>` : ''}
       </div></div>`;
     T().setPage('ความเห็น / ร้องเรียน', `<div class="page-head acts-only"><div class="actions"><button type="button" class="btn primary" data-fb-new>${icon('message-square-plus')}ส่งความเห็น / ร้องเรียน</button></div></div>
+      ${reader ? `<nav class="svc-sub" aria-label="ความเห็น / ร้องเรียน"><a href="#/fb?box=mine" class="${tab === 'mine' ? 'on' : ''}">${icon('send', 'i16')}<span>ความเห็นของฉัน</span></a><a href="#/fb?box=in" class="${tab === 'in' ? 'on' : ''}">${icon('inbox', 'i16')}<span>ส่งถึงงานที่ฉันดูแล${newN ? ` (${newN})` : ''}</span></a></nav>` : ''}
       ${cards}
       <div class="tkf-list">${shown.map(row).join('') || `<div class="card"><div class="card-body">${UI.empty(tab === 'in' ? 'ยังไม่มีความเห็นส่งถึงงานที่คุณดูแล' : 'คุณยังไม่ได้ส่งความเห็น', 'message-square')}</div></div>`}</div>`);
     const root = document.querySelector('#content') || document;

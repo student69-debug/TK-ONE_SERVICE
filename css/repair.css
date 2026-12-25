@@ -477,9 +477,9 @@ img.vis-pic{max-height:60px;max-width:90px;border-radius:8px;object-fit:cover;di
 .tkf-quote{margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--ink-300);color:var(--ink-700);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
 .tkf-item .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 @media (max-width:640px){.tkf-item .actions .btn{height:44px}}
-/* the owl on the home page (25 Dec 2026): same drawing / motion as Student Life's help owl, own names; never covers a button */
-.tkf-owl{position:fixed;right:20px;bottom:20px;z-index:45;display:flex;align-items:center;gap:6px;pointer-events:none}
-.tkf-owl>*{pointer-events:auto}
+/* the eagle (was an owl) on the home page (25 Dec 2026): same drawing / motion as Student Life's help owl, own names; never covers a button */
+.tkf-mascot{position:fixed;right:20px;bottom:20px;z-index:45;display:flex;align-items:center;gap:6px;pointer-events:none}
+.tkf-mascot>*{pointer-events:auto}
 .tkf-bubble{background:#fff;border:1px solid var(--line,#e2e8f0);border-radius:14px 14px 4px 14px;padding:5px 10px;font:500 13px var(--font-display);color:var(--navy-800,#1e3a8a);box-shadow:0 6px 16px rgba(8,33,51,.14);white-space:nowrap}
 .tkf-fab{width:64px;height:64px;border:0;background:transparent;padding:0;cursor:pointer;border-radius:50%;display:grid;place-items:center;filter:drop-shadow(0 6px 12px rgba(8,33,51,.28));animation:fb-bob 3.2s ease-in-out infinite;transition:transform .15s}
 .tkf-fab:hover{transform:scale(1.08)}
@@ -488,11 +488,20 @@ img.vis-pic{max-height:60px;max-width:90px;border-radius:8px;object-fit:cover;di
 .tkf-fab .tkf-head{transform-origin:30px 40px;animation:fb-tilt 7s ease-in-out infinite}
 .tkf-fab .tkf-eyes{transform-origin:30px 24.8px;animation:fb-blink 5s infinite}
 .tkf-fab .tkf-look{animation:fb-look 7s ease-in-out infinite}
-.tkf-fab .tkf-wing{transform-origin:42.5px 46.5px;animation:fb-wave 3.2s ease-in-out infinite}
+.tkf-fab .tkf-wing{transform-origin:42px 40px;animation:tkf-flap 2.6s ease-in-out infinite}
+.tkf-fab .tkf-speed path{animation:tkf-dash 2.6s ease-in-out infinite}
+.tkf-fab .tkf-speed path:nth-child(2){animation-delay:.15s}
+@keyframes tkf-flap{0%,46%,100%{transform:rotate(0)}10%{transform:rotate(-18deg)}20%{transform:rotate(6deg)}30%{transform:rotate(-12deg)}38%{transform:rotate(3deg)}}
+@keyframes tkf-dash{0%,40%,100%{transform:translateX(0);opacity:.9}20%{transform:translateX(-3px);opacity:.35}}
 .tkf-fab .tkf-spark{transform-origin:56px 8.5px;animation:fb-pop 3.2s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.tkf-fab,.tkf-fab *{animation:none}}
-body.modal-open .tkf-owl,.shell.nav-open .tkf-owl{display:none}
-.content:has(.tkf-owl){padding-bottom:104px}
+body.modal-open .tkf-mascot,.shell.nav-open .tkf-mascot{display:none}
+.content:has(.tkf-mascot){padding-bottom:104px}
 /* phones / tablets: above the bottom bar */
-@media (max-width:820px){.tkf-owl{right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}.content:has(.tkf-owl){padding-bottom:180px}}
+@media (max-width:820px){.tkf-mascot{right:12px;bottom:calc(84px + env(safe-area-inset-bottom))}.content:has(.tkf-mascot){padding-bottom:180px}}
 @media (max-width:640px){.tkf-fab{width:56px;height:56px}.tkf-fab svg{width:50px;height:50px}.tkf-bubble{font-size:12px;padding:4px 8px}}
+/* จัดการระบบ → รายชื่อในแบบฟอร์มแจ้งซ่อม */
+.tk-org-row{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
+.tk-org-row:has(>input:first-child){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media (max-width:640px){.tk-org-row,.tk-org-row:has(>input:first-child){grid-template-columns:minmax(0,1fr)}}
+.tkf-links{display:flex;gap:12px;flex-wrap:wrap;margin-top:6px}

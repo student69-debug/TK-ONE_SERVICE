@@ -231,7 +231,7 @@
     if (b && b.layout_file && !(inp && inp.files[0]) && (!tablesOn || (del && del.checked))) await rpc('svc_set_layout', { p_id: id, p_path: null, p_name: null });
   }
   async function openLayout(b) {
-    const w = window.open('', '_blank');
+    const w = window.open('', '_blank'); if (w) w.opener = null; // the file page cannot reach back into this tab
     const { data, error } = await sb().storage.from('svc-files').createSignedUrl(b.layout_file, 600);
     if (error || !data) { if (w) w.close(); return UI.toast('เปิดไฟล์ไม่ได้: ' + (error ? error.message : ''), 'error'); }
     if (w) w.location = data.signedUrl; else location.href = data.signedUrl;

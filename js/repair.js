@@ -116,11 +116,9 @@
   };
   const URG = { normal: 'ปกติ', urgent: 'เร่งด่วน', emergency: 'ฉุกเฉิน' };
   /* the choices of the school's Google Form "แบบบันทึกแจ้งซ่อม งานอาคารสถานที่และงานสาธารณูปโภค" (owner, 8 Dec 2026) — edit here when they change */
-  // both heads of every building, as in the order 621/2569 (owner, 20 Dec 2026): the spelling must match the teacher's account, the signing right is found by name
-  const HEADS = ['งานสาธารณูปโภค (ส่วนกลาง)', 'นายปวรุตม์ จันทวงศ์ (อ.1)', 'นางสาวภูชิชย์เทียร เมธาพิศุทธิ์ (อ.1)', 'นางสาวศิรินันท์ ทัพสมุทร (อ.2)', 'นางสาวจรรยารัตน์ เรื่องลือ (อ.2)',
-    'นางสาวศศิรัศม์ รักชาติ (อ.3 ช.2-3)', 'นางสาวกันยากร รัตนนันท์พงษ์ (อ.3 ช.4-6)', 'นายดนุพล ยิ้มมี (อ.5)', 'นางสาวกัลยา เที่ยงแท้ (อ.5)', 'นางสาวธนภรณ์ แก้วเลื่อนมา (อ.6)', 'นายรุจิภาส ปรมสุข (อ.6)',
-    'นายประวัติ นวนแสง (อ.7)', 'นางสาววรท วงค์กำภู (อ.7)', 'นางสาวชัญญา จารุเนตร (อ.8 ช.1-2)', 'นางสาวสิรินทรา ช่วงชู (อ.8 ช.3-4)', 'นายกำพู อักษร (อ.9)', 'นายประทาน สระพลอย (อ.9)',
-    'นางสาวศรัญญา โม้ทอง (อ.ชค)', 'นายภาณุวัฒน์ พรหมทัศน์ (อ.ชค)', 'นายภาณุวัฒน์ พรหมทัศน์ (โรงฝึกงาน)', 'นางสาวศรัญญา โม้ทอง (โรงฝึกงาน)'];
+  // both heads of every building, as in the order 621/2569 (owner, 20 Dec 2026): the spelling must match the teacher's account, the signing right is found by name.
+  // The names live in public.tk_org since 25 Dec 2026 (owner: "ย้ายรายชื่อไปฐานข้อมูล": no staff names in this public repo); filled by Store.loadOrg() at start.
+  let HEADS = [];
   const POSITIONS = ['ครู', 'ครูผู้ช่วย', 'ผู้บริหาร', 'บุคลากร'];
   const DEPTS = ['กลุ่มสาระการเรียนรู้วิทยาศาสตร์และเทคโนโลยี', 'กลุ่มสาระการเรียนรู้เทคโนโลยีคอมพิวเตอร์', 'กลุ่มสาระการเรียนรู้สังคมศึกษาฯ', 'กลุ่มสาระการเรียนรู้การงานอาชีพ',
     'กลุ่มสาระการเรียนรู้คณิตศาสตร์', 'กลุ่มสาระการเรียนรู้ภาษาไทย', 'กลุ่มสาระการเรียนรู้สุขศึกษาฯ', 'กลุ่มสาระการเรียนรู้ศิลปะ', 'กลุ่มสาระการเรียนรู้ภาษาต่างประเทศ',
@@ -129,8 +127,7 @@
   const BUILDINGS = ['อาคาร 1', 'อาคาร 2', 'อาคาร 3', 'อาคาร 5', 'อาคาร 6', 'อาคาร 7', 'อาคาร 8', 'อาคาร 9', 'อาคารชั่วคราว', 'โรงฝึกงาน', 'นอกอาคารเรียน'];
   // printed on the form: the work head per type of job, and the deputy who approves (as on the school's paper form)
   // the work head of each type of job (owner, 8 Dec 2026): chosen automatically by the type, printed under "รายงานผล…"
-  const WORK_HEAD = { AIR: ['นายศิวกร กตัญญูนุสรณ์', 'สาธารณูปโภค (เครื่องปรับอากาศ)'], ELEC: ['นายญาณกร วิชาชัย', 'สาธารณูปโภค (อุปกรณ์ไฟฟ้า)'],
-    PLUMB: ['นายพิสิษฐ์ สมใจ', 'สาธารณูปโภค (น้ำและประปา)'], PLACE: ['นายสามารถ ทรงสุภาพ', 'สาธารณูปโภค (วัสดุอุปกรณ์)'] };
+  let WORK_HEAD = {};   // { AIR: [name, title], … } from tk_org (kind work_head)
   // choosing a building head fills อาคาร (owner, 8 Dec 2026): the code in brackets names the building; the central team = outside the buildings
   const HEAD_BUILDING = (h) => {
     if (/ส่วนกลาง/.test(h)) return 'นอกอาคารเรียน';
@@ -139,7 +136,15 @@
     const m = String(h || '').match(/\(อ\.(\d)/);
     return m && BUILDINGS.includes('อาคาร ' + m[1]) ? 'อาคาร ' + m[1] : '';
   };
-  const DEPUTY = ['นางสาวอรอนงค์ ครองพงษ์', 'รองผู้อำนวยการ กลุ่มบริหารทั่วไป'];
+  let DEPUTY = ['', 'รองผู้อำนวยการ กลุ่มบริหารทั่วไป'];   // from tk_org (kind deputy)
+  Store.loadOrg = async () => {
+    const { data, error } = await sb.from('tk_org').select('kind,code,name,title,sort').order('sort');
+    if (error || !data) return;   // the form still works: saved values stay selectable, the print leaves the names blank
+    HEADS = data.filter((r) => r.kind === 'building_head').map((r) => r.name);
+    WORK_HEAD = {}; data.filter((r) => r.kind === 'work_head' && r.code).forEach((r) => { WORK_HEAD[r.code] = [r.name, r.title || '']; });
+    const d = data.find((r) => r.kind === 'deputy'); if (d) DEPUTY = [d.name, d.title || DEPUTY[1]];
+    Store.org = data;
+  };
   // a <select> of a list; a saved value that is no longer in the list stays as its own option so nothing is lost
   const opts = (list, cur) => `<option value="">— เลือก —</option>${(cur && !list.includes(cur) ? [cur, ...list] : list).map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('')}`;
   const RES = { fixed: 'ซ่อมเสร็จใช้งานได้', partial: 'ซ่อมได้บางส่วน', not_fixed: 'ซ่อมไม่ได้' };
@@ -195,9 +200,6 @@
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
-      // ความเห็น / ร้องเรียน (js/fb.js, owner 25 Dec 2026); "ส่งถึงงานที่ฉันดูแล" only when tk_fb_list said this person reads a service
-      ...(window.Fb ? [{ id: 'fbg', ic: 'message-square-heart', label: 'ความเห็น / ร้องเรียน', home: 'fb?box=mine', re: /^fb(\/|$|\?)/, always: true,
-        items: [...it('fb?box=mine', 'send', 'ความเห็นของฉัน'), ...it('fb?box=in', 'inbox', 'ส่งถึงงานที่ฉันดูแล' + (Fb.newCount() ? ` (${Fb.newCount()})` : ''), !!(Fb.data && (Fb.data.reader_of || []).length))] }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
       { id: 'rep', ic: 'table-2', label: 'รายงานข้อมูล', re: /^report/, always: true,
         items: Store.reportOk ? [...it('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ', !hid('repair')), ...it('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง', !hid('veh')), ...it('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา', !hid('svc'))] : [] },
@@ -1384,7 +1386,27 @@
           <div class="tk-note"><input class="input" id="tk-note" maxlength="300" value="${esc(s.note || '')}" placeholder="เช่น ปรับปรุงระบบ เปิดใช้อีกครั้ง 14:00 น."><button type="button" class="btn secondary" id="tk-note-save">${icon('save', 'i16')}บันทึกข้อความ</button></div></label>
         <div class="notice info">${icon('info', 'i16')}<span>การแก้หน้าเว็บขึ้นออนไลน์ทันทีที่ส่งขึ้น GitHub จึงใช้โหมดนี้แทนการหยุด deploy: เปิดโหมดก่อนแก้ ทดสอบด้วยบัญชีผู้ดูแล แล้วปิดเมื่อพร้อม</span></div>
         ${s.by_name ? `<p class="muted small">เปลี่ยนล่าสุดโดย ${esc(s.by_name)} · ${esc(fmtDate(s.updated_at, true))}</p>` : ''}
+      </div></div>
+      <div class="card"><div class="card-head"><h3>${icon('users')} รายชื่อในแบบฟอร์มแจ้งซ่อม</h3><button type="button" class="btn blue" id="tk-org-edit">${icon('pencil')}แก้รายชื่อ</button></div><div class="card-body">
+        <p class="muted small" style="margin-top:0">หัวหน้าอาคาร / งาน ${HEADS.length} รายการ · หัวหน้างานตามประเภท ${Object.keys(WORK_HEAD).length} งาน · รองผู้อำนวยการ ${DEPUTY[0] ? '1 คน' : 'ยังไม่ได้ใส่'} — เก็บในฐานข้อมูล (ไม่อยู่ในโค้ดเว็บ) ชื่อต้องสะกดตรงกับบัญชีครู</p>
       </div></div>`);
+    $('#tk-org-edit').addEventListener('click', () => {
+      const wh = Object.keys(CAT).map((c) => `<div class="tk-org-row"><b>${esc(CAT[c][0])}</b><input class="input" data-wh-name="${c}" maxlength="200" placeholder="ชื่อ - นามสกุล" value="${esc((WORK_HEAD[c] || [''])[0])}"><input class="input" data-wh-title="${c}" maxlength="200" placeholder="ตำแหน่ง" value="${esc((WORK_HEAD[c] || ['', ''])[1])}"></div>`).join('');
+      UI.dialog({ title: 'รายชื่อในแบบฟอร์มแจ้งซ่อม', size: 'lg', submitLabel: 'บันทึกรายชื่อ',
+        body: `<div class="field"><label>หัวหน้าอาคาร / งาน (บรรทัดละ 1 รายการ ตามลำดับที่แสดง เช่น ชื่อ นามสกุล (อ.1))</label><textarea class="input" name="heads" rows="10">${esc(HEADS.join('\n'))}</textarea></div>
+          <div class="field"><label>หัวหน้างานตามประเภทงาน (พิมพ์ใต้ "รายงานผล")</label>${wh}</div>
+          <div class="field"><label>รองผู้อำนวยการ (พิมพ์ในแบบฟอร์ม)</label><div class="tk-org-row"><input class="input" name="dep_name" maxlength="200" placeholder="ชื่อ - นามสกุล" value="${esc(DEPUTY[0])}"><input class="input" name="dep_title" maxlength="200" value="${esc(DEPUTY[1])}"></div></div>`,
+        onSubmit: async (v, form) => {
+          const heads = String(v.heads || '').split('\n').map((x) => x.trim()).filter(Boolean).map((name) => ({ name }));
+          const works = Object.keys(CAT).map((code) => ({ code, name: form.querySelector(`[data-wh-name="${code}"]`).value.trim(), title: form.querySelector(`[data-wh-title="${code}"]`).value.trim() })).filter((x) => x.name);
+          const dep = v.dep_name && v.dep_name.trim() ? [{ name: v.dep_name.trim(), title: (v.dep_title || '').trim() }] : [];
+          for (const [k, items] of [['building_head', heads], ['work_head', works], ['deputy', dep]]) {
+            const { error } = await sb.rpc('tk_org_set', { p_kind: k, p_items: items });
+            if (error) throw new Error(error.message);
+          }
+          await Store.loadOrg(); sysPage();
+        } });
+    });
     const save = async (patch, msg) => {
       const { data, error } = await Store.sb.rpc('tk_set_status', { p: patch });
       if (error) { UI.toast('บันทึกไม่สำเร็จ: ' + error.message, 'error'); return sysPage(); }
@@ -1679,6 +1701,7 @@
         window.Svc && Svc.loaded ? Svc.loadList().catch(() => { /* the module may be unavailable: the rest works */ }) : null,
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
         window.Sec && Sec.loaded ? Sec.loadList().catch(() => { /* same for security */ }) : null,
+        wasStudent ? null : Store.loadOrg().catch(() => null), // names for the repair form (tk_org)
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       // the narrow sidebar is gone with the top menu button (owner, 20 Dec 2026)

@@ -217,7 +217,7 @@
   let qrP = null;
   const loadQr = () => qrP || (qrP = new Promise((ok, no) => {
     if (window.qrcode) return ok();
-    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; s.onload = ok; s.onerror = () => { qrP = null; no(); };
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js'; s.integrity = 'sha384-lQXOAyZwHXE55JFyrOMB7nY2Wv+m5ZWNtJcHrd1rceRQXAYNLak8ukN5TjBTcIwz'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = () => { qrP = null; no(); };
     document.head.appendChild(s);
   }));
   function carForm(x) {

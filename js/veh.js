@@ -362,7 +362,7 @@
 
   /* ---- request page ---- */
   async function openFile(path) {
-    const w = window.open('', '_blank');
+    const w = window.open('', '_blank'); if (w) w.opener = null; // the file page cannot reach back into this tab
     const { data, error } = await sb().storage.from(BUCKET).createSignedUrl(path, 600);
     if (error || !data) { if (w) w.close(); return UI.toast('เปิดไฟล์ไม่ได้: ' + (error ? error.message : ''), 'error'); }
     if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
