@@ -200,6 +200,8 @@
         items: [...it('veh', 'layout-dashboard', 'คิวการใช้รถ'), ...it('veh/new', 'car-front', 'ขอใช้รถ'), ...it('veh/mine', 'list-checks', 'คำขอของฉัน'),
           ...it('veh/inbox', 'inbox', vehN ? `รอฉันดำเนินการ (${vehN})` : 'รอฉันดำเนินการ'),
           ...it('veh/admin', 'settings-2', 'ตั้งค่ารถ', !!(window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin'))))] },
+      // งานสารบรรณ (js/sb.js, owner 25 Dec 2026): switch tk_status().saraban; the number = memos waiting on me
+      ...(window.Sb && Sb.on() ? [{ id: 'sbg', ic: 'file-text', label: 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : '') + offL('saraban'), home: 'sb', re: /^sb(\/|$|\?)/, always: true, items: Sb.menu() }] : []),
       // งานรักษาความปลอดภัย (js/sec.js): emergency always; vehicle pages hidden with the "sec" switch; ป้อมยาม = plate search for every teacher (guards get the gate tablet page)
       ...(S ? [{ id: 'secg', ic: 'shield', label: 'งานรักษาความปลอดภัย' + offL('sec'), home: 'sec', re: /^sec(\/|$|\?)/, always: true,
         items: [...it('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย'), ...it('sec/my', 'car-front', 'รถของฉัน', !hid('sec')), ...it('sec/move', 'car', 'แจ้งย้ายรถ', !hid('sec')),
@@ -505,6 +507,7 @@
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
+      window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
     ].filter(Boolean).join('');
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
@@ -1262,7 +1265,7 @@
   const seenAt = () => ls.get(seenKey()) || '';
   // notices of a service switched off are not shown (by tag: repair… / svc… / veh…)
   // emergency notices (sec-alert / -declared / -ended / -help / -dismissed) show even when the vehicle part ("sec") is switched off
-  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
+  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news', 'saraban'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
   function bell() {
     const items = hid('repair') ? [] : Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
@@ -1271,7 +1274,8 @@
     const svcWait = window.Svc && Svc.loaded && !hid('svc') ? Svc.waiting() : [];
     const vehWait = window.Veh && Veh.loaded && !hid('veh') ? Veh.waiting() : [];
     const secWait = window.Sec && Sec.loaded ? Sec.waiting() : [];
-    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length + secWait.length;
+    const sbN = window.Sb && Sb.on() ? Sb.me.waiting || 0 : 0;   // งานสารบรรณ: one line with the count (sb_me)
+    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length + secWait.length + sbN;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
     document.querySelectorAll('.hm-notif-n').forEach((el) => { el.textContent = String(n); });
     document.querySelectorAll('.bn-n').forEach((el) => { el.textContent = n ? (n > 99 ? '99+' : String(n)) : ''; });
@@ -1281,7 +1285,8 @@
       ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
       ${vehWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/veh/r/${esc(x.id)}">${icon('car-front', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(Veh.waitText(x))} · ${esc(x.destination || '')}</span></a>`).join('')}
       ${secWait.slice(0, 20).map((w) => `<a class="bell-item" href="${esc(w.href)}">${icon(w.ic, 'i16')}<span>${esc(w.mod)} · ${esc(w.st)} · ${esc(w.text)}</span></a>`).join('')}
-      ${items.length || low.length || svcWait.length || vehWait.length || secWait.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${sbN ? `<a class="bell-item" href="#/sb/inbox">${icon('file-text', 'i16')}<span>งานสารบรรณ · บันทึกข้อความรอคุณ ${sbN} เรื่อง</span></a>` : ''}
+      ${items.length || low.length || svcWait.length || vehWait.length || secWait.length || sbN ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${notes.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${notes.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }
   // new notices since the last check pop up as a toast (the device's own push does the same when the page is closed)
@@ -1295,6 +1300,7 @@
       if (window.Fives && fresh.some((x) => x.tag === 'fives-team')) Fives.refresh();
       // a new announcement: refresh the unread number in the menu
       if (window.News && fresh.some((x) => x.tag === 'news')) News.onNotice();
+      if (window.Sb && fresh.some((x) => x.tag === 'saraban')) Sb.onNotice();
       if (fresh.length) UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
     }
     lastNotice = top ? top.at : (lastNotice || '');
@@ -1520,7 +1526,7 @@
     // a guard tablet stays on the security pages
     if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
-      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news'
+      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news' : /^sb(\/|$)/.test(path) ? 'saraban'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (!orgDone && /^(r\/|edit\/|new$|sys$)/.test(path)) {
@@ -1534,6 +1540,7 @@
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
     if (/^5s(\/|$)/.test(path) && fivesOn()) return fivesPage(path.slice(3), q);
     if (/^news(\/|$)/.test(path) && window.News && News.on()) return News.route(path.slice(5), q);
+    if (/^sb(\/|$)/.test(path) && window.Sb && Sb.on()) return Sb.route(path.slice(3), q);
     if (path === 'sys') return sysPage();
     if (path === 'log') return logPage(q);
     if (path === 'new') return form(null);
@@ -1718,6 +1725,7 @@
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
         window.Sec && Sec.loaded ? Sec.loadList().catch(() => { /* same for security */ }) : null,
         window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
+        window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null, // สารบรรณ: memos waiting on me (menu / bell number)
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       // the narrow sidebar is gone with the top menu button (owner, 20 Dec 2026)
