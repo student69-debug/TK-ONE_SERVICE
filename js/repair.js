@@ -244,9 +244,11 @@
     const cur = groupOf();
     // a student of the 5S team: only that service
     if (Store.student) {
-      $('#nav').innerHTML = a('5s', 'sparkles', 'กิจกรรม 5ส.', true);
+      // owner, 25 Dec 2026 (item 2): the student team member gets every 5S page they may use, with ตรวจ as its own menu button
+      const fm = window.Fives ? Fives.menu() : [['5s', 'sparkles', 'ผลการตรวจ']], ck = fm.some(([h]) => h === '5s/check');
+      $('#nav').innerHTML = fm.map(([h, ic, l]) => a(h, ic, l, is(h))).join('');
       const bs = $('#bnav');
-      if (bs) bs.innerHTML = `<a href="#/5s" class="on">${icon('sparkles')}<span>5ส.</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
+      if (bs) bs.innerHTML = `<a href="#/5s"${is('5s') ? ' class="on"' : ''}>${icon('sparkles')}<span>ผลการตรวจ</span></a>${ck ? `<a href="#/5s/check"${is('5s/check') ? ' class="on"' : ''}>${icon('clipboard-check')}<span>ตรวจ 5ส.</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
       return;
     }
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
@@ -1748,7 +1750,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce, hid };
+  window.TK = { Store, setPage, me, DEPTS, render, nav, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce, hid };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();

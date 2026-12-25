@@ -28,6 +28,19 @@
   const myGroups = (head) => (M.admin ? allGroups() : allGroups().filter((g) => M.roles.some((r) => r.kind === g.kind && r.grp === g.grp && (r.role === 'head' || !head))));
   const isHead = (kind, grp) => M.admin || M.roles.some((r) => r.role === 'head' && r.kind === kind && r.grp === grp);
   const sees = () => M.staff || M.admin || M.settings.students_view || M.roles.length > 0;
+  // item 5 (owner, 25 Dec 2026): every person sees which 5S role they have this term (the database decides what each may do)
+  const myRoleText = () => {
+    const l = [];
+    if (M.admin) l.push('ผู้ดูแล 5ส. (ตั้งค่า ทีมงาน ยืนยันผล รายงานทั้งหมด)');
+    const by = (role, kind) => M.roles.filter((r) => r.role === role && r.kind === kind).map((r) => r.grp);
+    const hd = by('head', 'room'), ir = by('inspector', 'room'), ia = by('inspector', 'area');
+    if (hd.length) l.push(`หัวหน้า${hd.join(', ')} (ตรวจห้องเรียนหลังเลิกเรียน)`);
+    if (ir.length) l.push(`ผู้ตรวจห้องเรียน ${ir.join(', ')}`);
+    if (ia.length) l.push(`${M.staff ? 'ผู้ตรวจ' : 'นักเรียนทีมงาน ตรวจ'}เขตพื้นที่ ${ia.join(', ')}`);
+    if (M.executive) l.push('ผู้บริหาร (ดูรายงาน)');
+    if (!l.length) l.push(M.staff ? 'ครู · ดูผลการตรวจและสรุปของฉัน (ครูเจ้าของห้อง / คาบสุดท้าย / ที่ปรึกษา)' : 'ดูผลการตรวจ');
+    return l.join(' · ');
+  };
 
   /* ---- words ---- */
   const at = (d) => new Date(d + 'T05:00:00Z');   // noon in Bangkok
@@ -68,7 +81,7 @@
     return path;
   }
   // two camera inputs; get() = { wide, close }, each null | stored path (string) | Blob
-  const photoFields = (x) => `<div class="fs-cams" data-cams>${[['wide', 'รูปมุมกว้าง', 'ถ่ายให้เห็นทั้งห้อง / ทั้งบริเวณ'], ['close', 'รูปมุมแคบ', 'ถ่ายจุดที่ไม่สะอาดใกล้ ๆ']].map(([k, l, h]) => `<label class="fs-cam"><span class="fs-cam-v" data-v="${k}">${x[k] && typeof x[k] === 'string' ? UI.picImg(BUCKET, x[k], 'alt=""') : icon('camera')}</span><b>${l} <span class="req">*</span></b><small class="muted">${h}</small><input type="file" accept="image/*" capture="environment" data-cam="${k}"></label>`).join('')}
+  const photoFields = (x) => `<div class="fs-cams" data-cams>${[['wide', 'รูปมุมกว้าง', 'ถ่ายให้เห็นทั้งห้อง / ทั้งบริเวณ'], ['close', 'รูปมุมแคบ', 'ถ่ายจุดที่พบปัญหาใกล้ ๆ (ขยะ ไฟ พัดลม แอร์ ทีวีที่เปิดค้าง)']].map(([k, l, h]) => `<label class="fs-cam"><span class="fs-cam-v" data-v="${k}">${x[k] && typeof x[k] === 'string' ? UI.picImg(BUCKET, x[k], 'alt=""') : icon('camera')}</span><b>${l} <span class="req">*</span></b><small class="muted">${h}</small><input type="file" accept="image/*" capture="environment" data-cam="${k}"></label>`).join('')}
     <p class="muted small fs-cams-n">${icon('user-x', 'i16')} ถ่ายเฉพาะสถานที่ ไม่ให้ติดหน้านักเรียน</p></div>`;
   function bindPhotos(root, start) {
     const val = { wide: start.wide || null, close: start.close || null }; let busy = 0;
@@ -89,21 +102,22 @@
   /* ---- 1. results (everybody signed in) ---- */
   async function results(q) {
     const here = location.hash, T = 'ผลการตรวจ 5ส.';
-    const [k, g] = (q.get('g') || '').split('|'), from = isDay(q.get('from')) ? q.get('from') : '', to = isDay(q.get('to')) ? q.get('to') : '', off = Math.max(0, parseInt(q.get('o'), 10) || 0);
-    const t = M.term, sub = t ? `${termName(t)} · แสดงเฉพาะห้องและเขตที่พบปัญหาและยืนยันแล้ว` : 'ยังไม่มีเทอมที่เปิดใช้งาน';
+    const [k, g] = (q.get('g') || '').split('|'), from = isDay(q.get('from')) ? q.get('from') : '', to = isDay(q.get('to')) ? q.get('to') : '', off = Math.max(0, parseInt(q.get('o'), 10) || 0), qs = (q.get('q') || '').slice(0, 60);
+    const t = M.term, sub = t ? `${termName(t)} · แสดงเฉพาะห้องและเขตที่พบปัญหาและยืนยันแล้ว<br><span class="small">${icon('badge-check', 'i16')} สิทธิ์ของคุณ: ${esc(myRoleText())}</span>` : 'ยังไม่มีเทอมที่เปิดใช้งาน';
     const acts = (myGroups().length && t ? `<a class="btn primary" href="#/5s/check">${icon('clipboard-check')}ตรวจ</a>` : '') + (M.staff ? `<a class="btn secondary" href="#/5s/me">${icon('user-round')}สรุปของฉัน</a>` : '');
     const wait = todo ? `${todo.pending ? `<a class="fs-todo" href="#/5s/confirm">${icon('clipboard-check')}<span><b>มี ${todo.pending} รายการรอคุณยืนยัน</b><small>กดเพื่อตรวจและยืนยัน</small></span>${icon('chevron-right', 'i16')}</a>` : ''}${todo.returned.map((x) => `<a class="fs-todo bad" href="${esc(hashOf('5s/check', { g: x.kind + '|' + x.grp, d: x.day }))}">${icon('undo-2')}<span><b>${esc(place(x))} ส่งกลับให้แก้ไข (${esc(day(x.day))})</b><small>${esc(x.reason || '')}</small></span>${icon('chevron-right', 'i16')}</a>`).join('')}` : '';
     const top = head(T, sub, acts) + wait;
     if (!t) return setPage(T, top + boxed(UI.empty(M.admin ? 'ไปที่ตั้งค่า 5ส. เพื่อสร้างและเปิดเทอม' : 'ผู้ดูแล 5ส. ยังไม่ได้เปิดเทอม', 'calendar-x')));
     if (!sees()) return setPage(T, top + boxed(UI.empty('ขณะนี้ยังไม่เปิดให้นักเรียนดูผล', 'lock')));
-    const filter = `<form class="fs-filter card" id="fs-f"><label class="field"><span class="label">อาคาร / ระดับชั้น</span><select class="select" name="g"><option value="">ทั้งหมด</option>${grpOpts(allGroups(), q.get('g') || '')}</select></label>
+    const filter = `<form class="fs-filter card" id="fs-f"><label class="field"><span class="label">เขตพื้นที่ / อาคารเรียน</span><select class="select" name="g"><option value="">ทั้งหมด</option>${opt('room|', 'ห้องเรียนทุกอาคาร', q.get('g') || '')}${opt('area|', 'เขตพื้นที่ทุกระดับ', q.get('g') || '')}${grpOpts(allGroups(), q.get('g') || '')}</select></label>
+      <label class="field"><span class="label">ค้นหา</span><input class="input" type="search" name="q" maxlength="60" value="${esc(qs)}" placeholder="เลขห้อง ห้องเรียน หรือชื่อครู"></label>
       <label class="field"><span class="label">ตั้งแต่วันที่</span><input class="input" type="date" name="from" value="${esc(from)}"></label><label class="field"><span class="label">ถึงวันที่</span><input class="input" type="date" name="to" value="${esc(to)}"></label>
       <button class="btn primary" type="submit">${icon('search', 'i16')}แสดง</button></form>`;
-    const draw = (html) => { setPage(T, top + filter + html); $('#fs-f').addEventListener('submit', (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); go('5s', v); }); $$('[data-fs-o]').forEach((b) => b.addEventListener('click', () => { go('5s', { g: q.get('g'), from, to, o: b.dataset.fsO }); window.scrollTo(0, 0); })); };
+    const draw = (html) => { setPage(T, top + filter + html); $('#fs-f').addEventListener('submit', (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(e.target)); go('5s', v); }); $$('[data-fs-o]').forEach((b) => b.addEventListener('click', () => { go('5s', { g: q.get('g'), from, to, q: qs, o: b.dataset.fsO }); window.scrollTo(0, 0); })); };
     draw(boxed('<span class="muted">กำลังโหลด…</span>'));
-    const d = await rpc('fs_feed', { p_kind: k || null, p_grp: g || null, p_from: from || null, p_to: to || null, p_offset: off });
+    const d = await rpc('fs_feed', { p_kind: k || null, p_grp: g || null, p_from: from || null, p_to: to || null, p_offset: off, p_q: qs.trim() || null });
     if (location.hash !== here) return;
-    draw((d.rows.length ? `<div class="fs-cards">${d.rows.map((x) => `<article class="card fs-res"><div class="fs-res-h"><div><b>${esc(place(x))}</b><small class="muted">${esc(x.kind === 'area' ? '' : x.grp + ' · ')}${esc(day(x.day))}</small></div><div class="fs-bs">${badges(x.issues)}</div></div>${pics(x)}${who(x)}</article>`).join('')}</div>` : boxed(UI.empty('ไม่พบห้องหรือเขตที่มีปัญหาในช่วงนี้', 'sparkles')))
+    draw((d.rows.length ? `<div class="fs-cards">${d.rows.map((x) => `<article class="card fs-res"><div class="fs-res-h"><div><b>${esc(place(x))}</b><small class="muted">${esc(x.kind === 'area' ? '' : x.grp + ' · ')}${esc(day(x.day))}</small></div><div class="fs-bs">${badges(x.issues)}</div></div>${pics(x)}${who(x)}</article>`).join('')}</div>` : boxed(UI.empty(qs ? 'ไม่พบผลที่ตรงกับคำค้น' : 'ไม่พบห้องหรือเขตที่มีปัญหาในช่วงนี้', 'sparkles')))
       + (d.total > 30 ? `<div class="pager"><span class="muted small">แสดง ${off + 1}–${Math.min(off + 30, d.total)} จาก ${d.total}</span><button type="button" class="btn secondary" data-fs-o="${Math.max(0, off - 30)}" ${off ? '' : 'disabled'}>‹ ก่อนหน้า</button><button type="button" class="btn secondary" data-fs-o="${off + 30}" ${off + 30 < d.total ? '' : 'disabled'}>ถัดไป ›</button></div>` : ''));
   }
 
@@ -167,17 +181,17 @@
       let cam; const dl = UI.dialog({ title: place({ kind, code: p.code }) + ' · ' + day(d), submitLabel: 'เก็บผลห้องนี้', submitClass: 'primary',
         body: `${r && r.reason ? note(`<b>${r.status === 'returned' ? 'หัวหน้าส่งกลับ' : 'ยกเลิก'}:</b> ${esc(r.reason)}`, 'undo-2', 'warn') : ''}${r && r.status === 'pending' ? note(`ส่งแล้วโดย ${esc(r.by_name || '-')} รอยืนยัน${r.mine ? '' : ' · ถ้าส่งใหม่จะแทนผลเดิม'}`, 'clock') : ''}${was && was.stale ? note(`มีคนส่งผลห้องนี้ระหว่างที่คุณตรวจ ผลล่าสุด: ${r ? esc(r.issues.map((i) => ISS[i][0]).join(', ') || 'เรียบร้อย') : '-'} · กดเก็บเพื่อใช้ผลของคุณแทน`, 'refresh-cw', 'warn') : ''}
           ${p.detail ? `<p class="muted">${esc(p.detail)}</p>` : ''}${who({ kind, keepers: p.keepers, last: p.last })}
-          <div class="field full"><label>สิ่งที่พบ</label>${issueChips(kind, x.issues)}<span class="help">ไม่เลือกข้อใด = เรียบร้อย</span></div><div data-need hidden>${photoFields(x)}</div>
+          <div class="field full"><label>สิ่งที่พบ</label>${issueChips(kind, x.issues)}<span class="help">ไม่เลือกข้อใดเลย = สะอาด เรียบร้อย · พบปัญหาข้อใดต้องถ่ายรูป 2 รูป</span></div><div data-need hidden>${photoFields(x)}</div>
           <div class="field full"><label>หมายเหตุ (ไม่บังคับ)</label><textarea class="input" name="note" rows="2" maxlength="500">${esc(x.note || '')}</textarea></div>${was ? `<button type="button" class="btn ghost" data-drop>${icon('eraser', 'i16')}ล้างผลที่ยังไม่ส่งของห้องนี้</button>` : ''}`,
         onSubmit: (v, f) => {
-          const iss = picked(f), dirty = iss.includes('dirty');
+          const iss = picked(f), dirty = iss.length > 0;   // 7.4: every issue needs the two photos
           if (cam.busy()) { UI.toast('กำลังเตรียมรูป รอสักครู่', 'info'); return false; }
-          if (dirty && (!cam.val.wide || !cam.val.close)) { UI.toast('ไม่สะอาด: ต้องถ่ายทั้งมุมกว้างและมุมแคบ', 'error'); return false; }
+          if (dirty && (!cam.val.wide || !cam.val.close)) { UI.toast('พบปัญหา: ต้องถ่ายทั้งรูปมุมกว้างและมุมแคบ', 'error'); return false; }
           D.set(p.place_id, { code: p.code, version: r ? r.version : null, issues: iss, note: v.note.trim(), wide: dirty ? cam.val.wide : null, close: dirty ? cam.val.close : null });
           UI.toast('เก็บไว้แล้ว กด "ส่งผล" เมื่อตรวจครบ', 'ok'); shown();
         } });
       cam = bindPhotos(dl.form, { wide: x.wide, close: x.close });
-      const need = () => { $('[data-need]', dl.form).hidden = !picked(dl.form).includes('dirty'); }; need();
+      const need = () => { $('[data-need]', dl.form).hidden = !picked(dl.form).length; }; need();
       dl.form.addEventListener('change', need);
       const drop = $('[data-drop]', dl.form); if (drop) drop.addEventListener('click', () => { D.delete(p.place_id); dl.close(); shown(); });
     }
@@ -215,20 +229,20 @@
   }
   function editDialog(x, after) {
     let cam; const dl = UI.dialog({ title: 'แก้ไข ' + place(x) + ' · ' + day(x.day), submitLabel: 'บันทึกการแก้ไข', submitClass: 'primary',
-      body: `<div class="field full"><label>สิ่งที่พบ</label>${issueChips(x.kind, x.issues)}<span class="help">ไม่เลือกข้อใด = เรียบร้อย</span></div><div data-need hidden>${photoFields({ wide: x.photo_wide, close: x.photo_close })}</div>
+      body: `<div class="field full"><label>สิ่งที่พบ</label>${issueChips(x.kind, x.issues)}<span class="help">ไม่เลือกข้อใดเลย = สะอาด เรียบร้อย · พบปัญหาข้อใดต้องถ่ายรูป 2 รูป</span></div><div data-need hidden>${photoFields({ wide: x.photo_wide, close: x.photo_close })}</div>
         ${x.kind === 'room' ? `<div class="field full"><label>ครูคาบสุดท้ายของวันนั้น</label><input class="input" name="last" maxlength="400" value="${esc(x.last.join(', '))}"><span class="help">ใช้เมื่อมีการแลกคาบ · หลายคนคั่นด้วยเครื่องหมาย ,</span></div>` : ''}
         <div class="field full"><label>หมายเหตุ</label><textarea class="input" name="note" rows="2" maxlength="500">${esc(x.note || '')}</textarea></div>
         <div class="field full"><label>เหตุผลที่แก้ <span class="req">*</span></label><textarea class="input" name="r" rows="2" required minlength="3" maxlength="300"></textarea></div>`,
       onSubmit: async (v, f) => {
-        const iss = picked(f), dirty = iss.includes('dirty'), ph = {};
+        const iss = picked(f), dirty = iss.length > 0, ph = {};
         if (cam.busy()) { UI.toast('กำลังเตรียมรูป รอสักครู่', 'info'); return false; }
-        if (dirty && (!cam.val.wide || !cam.val.close)) { UI.toast('ไม่สะอาด: ต้องมีทั้งรูปมุมกว้างและมุมแคบ', 'error'); return false; }
+        if (dirty && (!cam.val.wide || !cam.val.close)) { UI.toast('พบปัญหา: ต้องมีทั้งรูปมุมกว้างและมุมแคบ', 'error'); return false; }
         for (const k of ['wide', 'close']) { if (cam.val[k] instanceof Blob) cam.val[k] = await upload(x.place_id, x.day, k, cam.val[k]); ph['photo_' + k] = dirty ? cam.val[k] : null; }
         await rpc('fs_edit', { p_id: x.id, p_version: x.version, p: { issues: iss, note: v.note.trim(), ...ph, ...(x.kind === 'room' ? { last: v.last.split(',').map((s) => s.trim()).filter(Boolean) } : {}) }, p_reason: v.r.trim() });
         UI.toast('บันทึกการแก้ไขแล้ว', 'ok'); after();
       } });
     cam = bindPhotos(dl.form, { wide: x.photo_wide, close: x.photo_close });
-    const need = () => { $('[data-need]', dl.form).hidden = !picked(dl.form).includes('dirty'); }; need(); dl.form.addEventListener('change', need);
+    const need = () => { $('[data-need]', dl.form).hidden = !picked(dl.form).length; }; need(); dl.form.addEventListener('change', need);
   }
   const LOGT = { send: 'ส่งผล', confirm: 'ยืนยัน', return: 'ส่งกลับ', cancel: 'ยกเลิก', edit: 'แก้ไข' };
   async function oneReport(id, after) {
@@ -293,6 +307,14 @@
       ? [{ title: '', headers: ['ระดับชั้น', 'ไม่สะอาด (จำนวนครั้ง)', 'ครูที่ปรึกษา'], rows: [...d.rows].sort(byCode).map((r) => [r.code, r.dirty, r.keepers]) }]
       : [{ title: '', ...pl(d.rows) }];
     const pe = (rows) => [...rows].sort((a, b) => natural.compare(a.name, b.name) || a.as_role.localeCompare(b.as_role));
+    // 9.1–9.3 (owner, 25 Dec 2026): building heads who did not report, teachers by role, rooms / areas with their responsible teacher
+    if (type === 'summary') return [
+      { title: '9.1 หัวหน้าอาคาร: วันที่ไม่ได้รายงาน', note: 'นับเฉพาะวันจันทร์–ศุกร์ที่มีอาคารอื่นรายงาน (โรงเรียนเปิด) แต่อาคารนี้ไม่มีผลตรวจเลย',
+        headers: ['อาคาร', 'หัวหน้าอาคาร', 'วันที่ต้องรายงาน', 'ไม่ได้รายงาน (ครั้ง)', 'วันที่ไม่ได้รายงาน'],
+        rows: [...d.rows.heads].sort((a, b) => natural.compare(a.grp, b.grp)).map((r) => [r.grp, r.heads, r.open_days, r.missed, (r.days || []).map((x) => day(x))]) },
+      { title: '9.2 ครูที่ถูกรายงาน แยกตามฐานะ', headers: ['ชื่อ', 'ในฐานะ', 'จำนวนครั้ง', ...iKeys.map((k) => ISS[k][0])], rows: pe(d.rows.people).map((r) => [r.name, ROLE[r.as_role], r.times, ...iKeys.map((k) => r[k])]) },
+      { title: '9.3 ห้องเรียน / เขตพื้นที่ที่ถูกรายงาน', headers: ['ชนิด', 'อาคาร / ระดับ', 'ห้อง / เขต', 'จำนวนครั้ง', 'ครูที่ปรึกษา / ครูเจ้าของห้อง', 'ครูคาบสุดท้าย'],
+        rows: [...d.rows.places].sort((a, b) => (a.kind === b.kind ? byCode(a, b) : a.kind === 'room' ? -1 : 1)).map((r) => [KIND[r.kind], r.grp, r.code, r.times, r.keepers, r.kind === 'area' ? '-' : r.last]) }];
     if (type === 'person') return [{ title: 'สรุปรายบุคคล', headers: ['ชื่อ', 'ในฐานะ', 'จำนวนครั้ง', ...iKeys.map((k) => ISS[k][0])], rows: pe(d.rows).map((r) => [r.name, ROLE[r.as_role], r.times, ...iKeys.map((k) => r[k])]) },
       { title: 'รายละเอียดแต่ละครั้ง', headers: ['ชื่อ', 'ในฐานะ', 'วันที่', 'ห้อง / เขต', 'สิ่งที่พบ'], rows: pe(d.rows).flatMap((r) => (r.items || []).map((i) => [r.name, ROLE[r.as_role], day(i.day), i.code, i.issues.map((k) => ISS[k][0]).join(', ')])) }];
     return [{ title: 'รายห้อง / เขต ทั้งปี', ...pl(d.rows.places, true) }, { title: 'รายบุคคล ทั้งปี', headers: ['ชื่อ', 'ในฐานะ', 'จำนวนครั้ง', ...iKeys.map((k) => ISS[k][0])], rows: pe(d.rows.people).map((r) => [r.name, ROLE[r.as_role], r.times, ...iKeys.map((k) => r[k])]) }];
@@ -307,7 +329,7 @@
       : type === 'month'
         ? `<table><thead><tr><th rowspan="2" style="width:11%">ห้องเรียน</th><th colspan="5">รายการประเมิน (จำนวนครั้ง)</th><th rowspan="2" style="width:25%">ผู้ใช้คาบสุดท้าย</th><th rowspan="2" style="width:25%">ผู้รับผิดชอบ</th></tr><tr>${iKeys.map((k) => `<th>${ISS[k][0]}</th>`).join('')}</tr></thead><tbody>${tabs[0].rows.map((r) => `<tr>${r.map((c, i) => `<td${i < 6 ? ' class="c"' : ''}>${tcell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
         : tabs.map((t) => `<h3>${esc(t.title)}</h3><table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((c) => `<td${typeof c === 'number' ? ' class="c"' : ''}>${tcell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`).join('');
-    const title = type === 'month' ? `สรุปผลการตรวจความสะอาดบริเวณ${kind === 'area' ? 'เขตพื้นที่' : 'อาคารเรียน'}${part ? ' ' + part : ''} ${label}` : `สรุปผลการตรวจกิจกรรม ๕ส ${type === 'person' ? 'รายบุคคล' : 'ประจำปีการศึกษา'} ${label}`;
+    const title = type === 'summary' ? `สรุปผู้รับผิดชอบกิจกรรม ๕ส${part ? ' ' + part : ''} ${label}` : type === 'month' ?`สรุปผลการตรวจความสะอาดบริเวณ${kind === 'area' ? 'เขตพื้นที่' : 'อาคารเรียน'}${part ? ' ' + part : ''} ${label}` : `สรุปผลการตรวจกิจกรรม ๕ส ${type === 'person' ? 'รายบุคคล' : 'ประจำปีการศึกษา'} ${label}`;
     return `<section class="fs-print">${logo}<h2>${thaiNum(esc(title))}</h2>${type === 'month' ? `<p class="ind">${INTRO[kind]}</p>` : ''}<p class="s">${thaiNum(`ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} รายการ${d.head.pending ? ` · ยังไม่ยืนยัน ${d.head.pending} รายการ (ไม่รวมในรายงาน)` : ''}`)}</p>${body}</section>`;
   }
   async function doPrint(html, name) {
@@ -331,33 +353,33 @@
   async function reportPage(q) {
     const T = 'รายงาน 5ส.', here = location.hash, all = M.admin || M.executive, gs = all ? allGroups() : myGroups(true);
     if (!gs.length && !all) return setPage(T, head(T, '') + boxed(UI.empty('หน้านี้สำหรับหัวหน้า ผู้ดูแล 5ส. และผู้บริหาร', 'lock')));
-    const type = all && ['person', 'year'].includes(q.get('r')) ? q.get('r') : 'month', ms = months(), okM = (v) => /^\d{4}-\d{2}$/.test(v || '');
+    const type = q.get('r') === 'summary' || (all && ['person', 'year'].includes(q.get('r'))) ? q.get('r') : 'month', rng = type === 'month' || type === 'summary', ms = months(), okM = (v) => /^\d{4}-\d{2}$/.test(v || '');
     // month range ตั้งแต่เดือน – ถึงเดือน (owner, 23 Dec 2026); at most 12 months (the database allows 366 days)
     let m = okM(q.get('m')) ? q.get('m') : ms[0], m2 = okM(q.get('m2')) ? q.get('m2') : m;
     if (m2 < m) [m, m2] = [m2, m];
     const span = (a, b) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5));
     if (span(m, m2) > 11) { const [yy, mm] = m2.split('-').map(Number); m = new Date(Date.UTC(yy, mm - 12, 1)).toISOString().slice(0, 7); }
-    let g = q.get('g') || ''; if (!gs.some((x) => x.kind + '|' + x.grp === g) && !(all && ['room|', 'area|'].includes(g))) g = all ? 'room|' : gs[0].kind + '|' + gs[0].grp;
+    let g = q.get('g') ?? (all && type === 'summary' ? '' : null) ?? ''; if (!gs.some((x) => x.kind + '|' + x.grp === g) && !(all && ['room|', 'area|'].includes(g)) && !(all && type === 'summary' && g === '')) g = all ? 'room|' : gs[0].kind + '|' + gs[0].grp;
     const [kind, grp] = g.split('|');
-    const tabs = all ? `<div class="tabs fs-tabs" role="tablist">${[['month', 'รายเดือน'], ['person', 'รายบุคคลทั้งเทอม'], ['year', 'รายปี']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === type}" class="${k === type ? 'on' : ''}" data-href="${hashOf('5s/report', { r: k })}">${l}</button>`).join('')}</div>` : '';
+    const tabs = `<div class="tabs fs-tabs" role="tablist">${[['month', 'รายเดือน'], ['summary', 'สรุปผู้รับผิดชอบ'], ...(all ? [['person', 'รายบุคคลทั้งเทอม'], ['year', 'รายปี']] : [])].map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === type}" class="${k === type ? 'on' : ''}" data-href="${hashOf('5s/report', { r: k })}">${l}</button>`).join('')}</div>`;
     const top = head(T, 'นับเฉพาะผลที่ยืนยันแล้ว') + tabs;
     setPage(T, top + boxed('<span class="muted">กำลังโหลด…</span>'));
     const y = parseInt(q.get('y'), 10) || (M.term ? M.term.year : Number(M.today.slice(0, 4)) + 543);
-    const d = await rpc('fs_report', { p_type: type, p: type === 'month' ? { kind, grp, from: m + '-01', to: lastDay(m2) } : type === 'person' ? { term: q.get('t') || (M.term && M.term.id) || null } : { year: y } });
+    const d = await rpc('fs_report', { p_type: type, p: rng ? { kind: kind || null, grp: grp || null, from: m + '-01', to: lastDay(m2) } : type === 'person' ? { term: q.get('t') || (M.term && M.term.id) || null } : { year: y } });
     if (location.hash !== here) return;
     const years = [...new Set([y, ...d.terms.map((t) => t.year)])].sort((a, b) => b - a), term = d.terms.find((t) => t.id === q.get('t')) || d.terms.find((t) => M.term && t.id === M.term.id);
-    const label = type === 'month' ? (m === m2 ? monthTh(m) : monthTh(m) + ' – ' + monthTh(m2)) : type === 'person' ? (term ? termName(term) : '-') : String(y);
-    const pick = type === 'month' ? `<label class="field"><span class="label">ส่วนที่ดู</span><select class="select" data-k="g">${all ? opt('room|', 'ห้องเรียนทุกอาคาร', g) + opt('area|', 'เขตพื้นที่ทุกระดับ', g) : ''}${grpOpts(gs, g)}</select></label><label class="field"><span class="label">ตั้งแต่เดือน</span><select class="select" data-k="m">${(ms.includes(m) ? ms : [m, ...ms]).map((x) => opt(x, monthTh(x), m)).join('')}</select></label><label class="field"><span class="label">ถึงเดือน</span><select class="select" data-k="m2">${(ms.includes(m2) ? ms : [m2, ...ms]).map((x) => opt(x, monthTh(x), m2)).join('')}</select></label>`
+    const label = rng ? (m === m2 ? monthTh(m) : monthTh(m) + ' – ' + monthTh(m2)) : type === 'person' ? (term ? termName(term) : '-') : String(y);
+    const pick = rng ? `<label class="field"><span class="label">ส่วนที่ดู</span><select class="select" data-k="g">${all && type === 'summary' ? opt('', 'ทุกส่วน (ห้องเรียนและเขตพื้นที่)', g) : ''}${all ? opt('room|', 'ห้องเรียนทุกอาคาร', g) + opt('area|', 'เขตพื้นที่ทุกระดับ', g) : ''}${grpOpts(gs, g)}</select></label><label class="field"><span class="label">ตั้งแต่เดือน</span><select class="select" data-k="m">${(ms.includes(m) ? ms : [m, ...ms]).map((x) => opt(x, monthTh(x), m)).join('')}</select></label><label class="field"><span class="label">ถึงเดือน</span><select class="select" data-k="m2">${(ms.includes(m2) ? ms : [m2, ...ms]).map((x) => opt(x, monthTh(x), m2)).join('')}</select></label>`
       : type === 'person' ? `<label class="field"><span class="label">เทอม</span><select class="select" data-k="t">${d.terms.map((t) => opt(t.id, termName(t), term && term.id)).join('')}</select></label>`
         : `<label class="field"><span class="label">ปีการศึกษา</span><select class="select" data-k="y">${years.map((x) => opt(x, x, y)).join('')}</select></label>`;
     const tb = tablesOf(type, kind, d), any = tb.some((t) => t.rows.length);
     setPage(T, top + `<div class="card fs-filter">${pick}<div class="fs-acts"><button type="button" class="btn secondary" id="fs-x" ${any ? '' : 'disabled'}>${icon('file-spreadsheet')}Excel</button><button type="button" class="btn primary" id="fs-p" ${any ? '' : 'disabled'}>${icon('printer')}พิมพ์ / PDF</button></div></div>
       ${note(`ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} รายการ${d.head.pending ? ` · <b>ยังไม่ยืนยัน ${d.head.pending} รายการ ไม่รวมในรายงาน</b>` : ''}`)}
-      ${any ? tb.map((t) => `<div class="card">${t.title ? `<div class="card-head"><h3>${esc(t.title)}</h3></div>` : ''}<div class="card-body">${t.rows.length ? tableHtml(t) : UI.empty('ไม่มีข้อมูล', 'inbox')}</div></div>`).join('') : boxed(UI.empty('ไม่พบปัญหาในช่วงนี้', 'sparkles'))}`);
-    $$('[data-k]').forEach((s) => s.addEventListener('change', () => go('5s/report', { r: type === 'month' ? '' : type, g: type === 'month' ? g : '', m: type === 'month' ? m : '', m2: type === 'month' && m2 !== m ? m2 : '', [s.dataset.k]: s.value })));
-    const name = `5ส_${type === 'month' ? (kind === 'area' ? 'เขตพื้นที่' : 'ห้องเรียน') + (grp ? '_' + grp : '') : type === 'person' ? 'รายบุคคล' : 'รายปี'}_${label}`.replace(/[\\/:*?"<>|\s]+/g, '-');
-    $('#fs-p').addEventListener('click', () => doPrint(printHtml(type, kind, d, type === 'month' ? (m === m2 ? 'ประจำเดือน ' : 'ระหว่างเดือน ') + label : label, tb, grp), name));
-    $('#fs-x').addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; try { await saveXlsx(tb.map((t) => ({ ...t, title: t.title || KIND[kind], top: [[`${name} · ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} · ยังไม่ยืนยัน ${d.head.pending}`]] })), name + '.xlsx'); } catch (er) { fail(er); } b.disabled = false; });
+      ${any ? tb.map((t) => `<div class="card">${t.title ? `<div class="card-head"><h3>${esc(t.title)}</h3></div>` : ''}<div class="card-body">${t.note ? `<p class="muted small">${esc(t.note)}</p>` : ''}${t.rows.length ? tableHtml(t) : UI.empty('ไม่มีข้อมูล', 'inbox')}</div></div>`).join('') : boxed(UI.empty('ไม่พบปัญหาในช่วงนี้', 'sparkles'))}`);
+    $$('[data-k]').forEach((s) => s.addEventListener('change', () => go('5s/report', { r: type === 'month' ? '' : type, g: rng ? g : '', m: rng ? m : '', m2: rng && m2 !== m ? m2 : '', [s.dataset.k]: s.value })));
+    const name = `5ส_${type === 'summary' ? 'สรุปผู้รับผิดชอบ' + (grp ? '_' + grp : kind ? '_' + KIND[kind] : '') : type === 'month' ? (kind === 'area' ? 'เขตพื้นที่' : 'ห้องเรียน') + (grp ? '_' + grp : '') : type === 'person' ? 'รายบุคคล' : 'รายปี'}_${label}`.replace(/[\\/:*?"<>|\s]+/g, '-');
+    $('#fs-p').addEventListener('click', () => doPrint(printHtml(type, kind, d, rng ? (m === m2 ? 'ประจำเดือน ' : 'ระหว่างเดือน ') + label : label, tb, grp), name));
+    $('#fs-x').addEventListener('click', async (e) => { const b = e.currentTarget; b.disabled = true; try { await saveXlsx(tb.map((t) => ({ ...t, title: t.title || KIND[kind] || 'รายงาน', top: [[`${name} · ตรวจ ${d.head.days} วัน · ยืนยันแล้ว ${d.head.confirmed} · ยังไม่ยืนยัน ${d.head.pending}`]] })), name + '.xlsx'); } catch (er) { fail(er); } b.disabled = false; });
   }
 
   /* ---- 6. set-up (5S admins): terms, rooms, areas, teachers, Excel, switches ---- */
@@ -420,7 +442,7 @@
           <div class="field"><label>วันเริ่มเทอม</label><input class="input" type="date" name="starts" required value="${t ? esc(t.starts) : ''}"></div><div class="field"><label>วันจบเทอม</label><input class="input" type="date" name="ends" required value="${t ? esc(t.ends) : ''}"></div></div>`,
         onSubmit: async (v) => { await rpc('fs_term_save', { p: { ...v, id: t ? t.id : null } }); UI.toast('บันทึกเทอมแล้ว', 'ok'); again(); } });
       setPage(T, top + `<div class="card"><div class="card-head fs-ch"><h3>${icon('calendar-range')} เทอม</h3><button type="button" class="btn primary" id="fs-add">${icon('plus')}เพิ่มเทอม</button></div><div class="card-body">${S.terms.length ? S.terms.map((t) => `<div class="fs-row"><div class="grow"><b>${termName(t)}</b> <span class="badge ${TST[t.status][1]}">${TST[t.status][0]}</span><small class="muted">${esc(day(t.starts))} – ${esc(day(t.ends))}</small></div><div class="fs-acts">
-        ${t.status !== 'closed' ? `<button type="button" class="btn secondary" data-href="${hashOf('5s/team', { t: t.id })}">${icon('users', 'i16')}ทีมงาน</button><button type="button" class="btn secondary" data-e="${esc(t.id)}">${icon('pencil', 'i16')}แก้ไข</button>${S.terms.length > 1 ? `<button type="button" class="btn secondary" data-c="${esc(t.id)}">${icon('copy', 'i16')}คัดลอกห้องและเขต</button>` : ''}` : ''}
+        ${t.status !== 'closed' ? `<a class="btn secondary" href="${hashOf('5s/team', { t: t.id })}">${icon('users', 'i16')}ทีมงาน</a><button type="button" class="btn secondary" data-e="${esc(t.id)}">${icon('pencil', 'i16')}แก้ไข</button>${S.terms.length > 1 ? `<button type="button" class="btn secondary" data-c="${esc(t.id)}">${icon('copy', 'i16')}คัดลอกห้องและเขต</button>` : ''}` : ''}
         ${t.status === 'active' ? `<button type="button" class="btn accent" data-s="closed" data-id="${esc(t.id)}">ปิดเทอม</button>` : `<button type="button" class="btn primary" data-s="active" data-id="${esc(t.id)}">เปิดใช้เทอมนี้</button>`}</div></div>`).join('') : UI.empty('ยังไม่มีเทอม', 'calendar-x')}</div></div>${note('เปิดใช้ได้ครั้งละ 1 เทอม เปิดเทอมใหม่แล้วเทอมเดิมปิดเอง ข้อมูลเดิมยังอยู่ในรายงาน')}`);
       $('#fs-add').addEventListener('click', () => form(null));
       const tOf = (id) => S.terms.find((t) => t.id === id);
@@ -440,7 +462,7 @@
         const lines = (v) => [...new Set(String(v || '').split('\n').map(clean).filter(Boolean))].map((n) => ({ name: n, ...(ids.has(n) ? { user_id: ids.get(n) } : {}) }));
         UI.dialog({ title: 'ครูของ ' + place(p), submitLabel: 'บันทึก', submitClass: 'primary',
           body: `${note('ใส่ชื่อคนละบรรทัด ระบบจับคู่กับบัญชีครูจากชื่อ-นามสกุล')}${cl.map((c, i) => `<div class="field full"><label>${tab === 'room' ? 'ครูเจ้าของห้อง' : 'ครูที่ปรึกษา ' + esc(c || p.code)}</label><textarea class="input" name="k${i}" rows="3" maxlength="1500">${esc(keep(c))}</textarea></div>`).join('')}
-            ${tab === 'room' ? `<h4>ครูคาบสุดท้ายของแต่ละวัน</h4>${[1, 2, 3, 4, 5].map((n) => { const l = p.last.filter((x) => x.dow === n); return `<div class="fs-last"><b>${DOW[n]}</b><input class="input" type="number" name="p${n}" min="1" max="15" placeholder="คาบ" aria-label="คาบสุดท้ายวัน${DOW[n]}" value="${l.length ? l[0].period : ''}"><input class="input" name="l${n}" maxlength="400" placeholder="ชื่อครู (หลายคนคั่นด้วย ,)" aria-label="ครูคาบสุดท้ายวัน${DOW[n]}" value="${esc(l.map((x) => x.name).join(', '))}"></div>`; }).join('')}` : ''}
+            ${tab === 'room' ? `<h4>ครูคาบสุดท้ายของแต่ละวัน</h4><p class="muted small">เว้นว่าง = ใช้ตารางสอนของฝ่ายวิชาการ (ห้องที่สอนคาบสุดท้าย · วันพุธคาบชุมนุมเป็นครูเจ้าของห้อง · ไม่นับ PLC) · กรอกชื่อเฉพาะวันที่ต้องการแทนตารางสอน</p>${[1, 2, 3, 4, 5].map((n) => { const l = p.last.filter((x) => x.dow === n); return `<div class="fs-last"><b>${DOW[n]}</b><input class="input" type="number" name="p${n}" min="1" max="15" placeholder="คาบ" aria-label="คาบสุดท้ายวัน${DOW[n]}" value="${l.length ? l[0].period : ''}"><input class="input" name="l${n}" maxlength="400" placeholder="ชื่อครู (หลายคนคั่นด้วย ,)" aria-label="ครูคาบสุดท้ายวัน${DOW[n]}" value="${esc(l.map((x) => x.name).join(', '))}"></div>`; }).join('')}` : ''}
             ${p.keepers.length + p.last.length ? `<h4>เลือกหรือเปลี่ยนบัญชีของชื่อที่บันทึกแล้ว</h4><div class="fs-accs">${[...new Set([...p.keepers, ...p.last].map((k) => k.name))].map(accBtn).join('')}</div>` : ''}`,
           onSubmit: async (v) => {
             const last = []; for (let n = 1; n <= 5; n++) { const nm = lines(String(v['l' + n] || '').replace(/,/g, '\n')); if (nm.length && !v['p' + n]) { UI.toast(`วัน${DOW[n]}: ใส่คาบด้วย`, 'error'); return false; } nm.forEach((x) => last.push({ ...x, dow: n, period: Number(v['p' + n]) })); }
@@ -450,7 +472,9 @@
       };
       const nm = (l) => [...new Map(l.map((k) => [k.name, k])).values()].map((k) => `${esc(k.name)}${k.user_id ? '' : ' <span class="badge b-warning">ยังไม่พบบัญชี</span>'}`).join('<br>') || '<span class="muted">-</span>';
       setPage(T, top + `<div class="card"><div class="card-head fs-ch"><h3>${KIND[tab]} ${list.filter((p) => p.active).length} รายการ</h3><div class="fs-acts">${gs.length > 1 ? `<select class="select" id="fs-pg" aria-label="${tab === 'room' ? 'อาคาร' : 'ระดับชั้น'}"><option value="">ทั้งหมด</option>${gs.map((x) => opt(x, x, g)).join('')}</select>` : ''}${open ? `<button type="button" class="btn secondary" id="fs-link">${icon('link', 'i16')}จับคู่บัญชีครูใหม่</button><button type="button" class="btn primary" id="fs-add">${icon('plus')}เพิ่ม</button>` : ''}</div></div><div class="card-body">
-        ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${tab === 'room' ? 'อาคาร' : 'ระดับ'}</th><th>${tab === 'room' ? 'ห้อง' : 'ห้องเรียน'}</th><th>${tab === 'room' ? 'ครูเจ้าของห้อง' : 'ครูที่ปรึกษา'}</th>${tab === 'room' ? '<th>คาบสุดท้าย</th>' : ''}<th></th></tr></thead><tbody>${list.filter((p) => !g || p.grp === g).map((p) => `<tr><td>${esc(p.grp)}</td><td><b>${esc(p.code)}</b>${p.active ? '' : ' <span class="badge b-neutral">ปิดใช้</span>'}${p.detail ? `<div class="muted small">${esc(p.detail)}</div>` : ''}</td><td>${nm(p.keepers)}</td>${tab === 'room' ? `<td>${new Set(p.last.map((l) => l.dow)).size}/5 วัน</td>` : ''}<td>${open ? `<div class="fs-acts"><button type="button" class="btn secondary sm" data-t="${esc(p.id)}">${icon('users', 'i16')}ครู</button><button type="button" class="btn secondary sm" data-e="${esc(p.id)}">${icon('pencil', 'i16')}แก้ไข</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : UI.empty('ยังไม่มีข้อมูล นำเข้าจาก Excel ได้', 'building-2')}</div></div>`);
+        ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${tab === 'room' ? 'อาคาร' : 'ระดับ'}</th><th>${tab === 'room' ? 'ห้อง' : 'ห้องเรียน'}</th><th>${tab === 'room' ? 'ครูเจ้าของห้อง' : 'ครูที่ปรึกษา'}</th>${tab === 'room' ? '<th>คาบสุดท้าย</th>' : ''}<th></th></tr></thead><tbody>${list.filter((p) => !g || p.grp === g).map((p) => `<tr><td>${esc(p.grp)}</td><td><b>${esc(p.code)}</b>${p.active ? '' : ' <span class="badge b-neutral">ปิดใช้</span>'}${p.detail ? `<div class="muted small">${esc(p.detail)}</div>` : ''}</td><td>${nm(p.keepers)}</td>${tab === 'room' ? `<td data-ttc="${esc(p.id)}" data-own="${new Set(p.last.map((l) => l.dow)).size}">กรอกเอง ${new Set(p.last.map((l) => l.dow)).size}/5 วัน</td>` : ''}<td>${open ? `<div class="fs-acts"><button type="button" class="btn secondary sm" data-t="${esc(p.id)}">${icon('users', 'i16')}ครู</button><button type="button" class="btn secondary sm" data-e="${esc(p.id)}">${icon('pencil', 'i16')}แก้ไข</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : UI.empty('ยังไม่มีข้อมูล นำเข้าจาก Excel ได้', 'building-2')}</div></div>`);
+      // last-period teachers from THK-Academic's timetable (item 4 / 10): one request, rooms tab only, filled in after the list is drawn
+      if (tab === 'room' && $('[data-ttc]')) rpc('fs_tt_cover', { p_term: S.term }).then((c) => { if (location.hash !== here) return; $$('[data-ttc]').forEach((td) => { const n = (c[td.dataset.ttc] || []).length, own = Number(td.dataset.own); td.textContent = n || own ? [n ? `ตารางสอน ${n} วัน` : 'ไม่พบในตารางสอน', own ? `กรอกเอง ${own} วัน` : ''].filter(Boolean).join(' · ') : 'ไม่พบในตารางสอน'; }); }, () => { /* the names entered here still show */ });
       const pOf = (id) => S.places.find((p) => p.id === id), pg = $('#fs-pg');
       if (pg) pg.addEventListener('change', () => go('5s/setup', { tab, t: q.get('t'), g: pg.value }));
       if (open) { $('#fs-add').addEventListener('click', () => pForm(null)); act($('#fs-link'), async () => { const n = await rpc('fs_relink', { p_term: S.term }); UI.toast(`จับคู่ใหม่ได้ ${n} รายชื่อ`, 'ok'); again(); }); }
@@ -495,12 +519,13 @@
     const form = (u) => { const has = (r, g) => u.rows.some((m) => m.role === r && (r === 'admin' || (m.kind === g.kind && m.grp === g.grp)));
       UI.dialog({ title: u.name, submitLabel: 'บันทึกหน้าที่', submitClass: 'primary', body: `<p class="muted">${u.student ? 'นักเรียน · เป็นผู้ตรวจได้เท่านั้น ผลรอหัวหน้ายืนยัน' : 'บุคลากร · หัวหน้าส่งผลแล้วยืนยันทันที และยืนยันผลของทีมได้'} · ${termName(term)}</p>
         ${M.tk_admin && !u.student ? `<label class="fs-chk"><span><input type="checkbox" name="admin" value="1" ${has('admin') ? 'checked' : ''}> ผู้ดูแล 5ส. (ตั้งค่า ทีมงาน และรายงานทั้งหมด)</span></label>` : ''}
-        ${gs.length ? ['room', 'area'].map((k) => { const l = gs.filter((g) => g.kind === k); return l.length ? `<h4>${KIND[k]}</h4><div class="fs-duty">${l.map((g) => `<label><span>${esc(g.grp)}</span><select class="select" data-g="${esc(k + '|' + g.grp)}"><option value="">—</option>${opt('inspector', 'ผู้ตรวจ', has('inspector', g) && !has('head', g) ? 'inspector' : '')}${u.student ? '' : opt('head', 'หัวหน้า', has('head', g) ? 'head' : '')}</select></label>`).join('')}</div>` : ''; }).join('') : note('ยังไม่มีอาคารหรือเขต นำเข้าก่อน', 'info', 'warn')}`,
+        ${note(u.student ? 'นักเรียนทีมงานตรวจได้เฉพาะเขตพื้นที่ (สลับกันตรวจ พบปัญหาต้องแนบรูป) ผลรอผู้ดูแล 5ส. ยืนยัน' : 'บุคลากรตรวจได้เฉพาะห้องเรียน · หัวหน้าอาคารตรวจห้องหลังเลิกเรียน ส่งแล้วยืนยันทันที · เขตพื้นที่ให้นักเรียนทีมงานตรวจ')}
+        ${gs.length ? [u.student ? 'area' : 'room'].map((k) => { const l = gs.filter((g) => g.kind === k); return l.length ? `<h4>${KIND[k]}</h4><div class="fs-duty">${l.map((g) => `<label><span>${esc(g.grp)}</span><select class="select" data-g="${esc(k + '|' + g.grp)}"><option value="">—</option>${opt('inspector', 'ผู้ตรวจ', has('inspector', g) && !has('head', g) ? 'inspector' : '')}${u.student ? '' : opt('head', 'หัวหน้าอาคาร', has('head', g) ? 'head' : '')}</select></label>`).join('')}</div>` : note(`ยังไม่มี${KIND[k]}ในเทอมนี้`, 'info', 'warn'); }).join('') : note('ยังไม่มีอาคารหรือเขต นำเข้าก่อน', 'info', 'warn')}`,
       onSubmit: async (v, f) => { const rows = $$('[data-g]', f).filter((s) => s.value).map((s) => { const [kind, grp] = s.dataset.g.split('|'); return { role: s.value, kind, grp }; }); if (M.tk_admin ? v.admin === '1' : has('admin')) rows.push({ role: 'admin' });
         await rpc('fs_team_save', { p_term: S.term, p_user: u.user_id, p_rows: rows }); UI.toast('บันทึกหน้าที่แล้ว', 'ok'); again(); } }); };
     const ts = S.terms.filter((t) => t.status !== 'closed');   // a draft term can get its team before it is opened
     setPage(T, head(T, `${termName(term)}${term.status === 'draft' ? ' (ร่าง ยังไม่เปิดใช้)' : ''} · หัวหน้าต้องเป็นบุคลากร · ตั้งใหม่ทุกเทอม`, ts.length > 1 ? `<select class="select" id="fs-t" aria-label="เทอม">${ts.map((t) => opt(t.id, termName(t), S.term)).join('')}</select>` : '') + `<div class="card"><div class="card-head"><h3>${icon('user-plus')} เพิ่มคน</h3></div><div class="card-body"><form class="fs-find" id="fs-q"><input class="input" name="q" required minlength="2" maxlength="60" placeholder="ชื่อครู หรือรหัสนักเรียน 5 หลัก" aria-label="ชื่อครู หรือรหัสนักเรียน 5 หลัก"><button class="btn primary" type="submit">${icon('search', 'i16')}ค้นหา</button></form><div id="fs-hits"></div></div></div>
-      <div class="card"><div class="card-head"><h3>${icon('users')} ทีมงาน ${ppl.size} คน</h3></div><div class="card-body">${ppl.size ? [...ppl.values()].map((u) => `<div class="fs-row"><div class="grow"><b>${esc(u.name)}</b> ${u.student ? '<span class="badge b-info">นักเรียน</span>' : ''}<div class="fs-bs">${u.rows.map((m) => `<span class="badge ${m.role === 'admin' ? 'b-navy' : m.role === 'head' ? 'b-success' : 'b-neutral'}">${m.role === 'admin' ? 'ผู้ดูแล 5ส.' : (m.role === 'head' ? 'หัวหน้า ' : 'ผู้ตรวจ ') + esc(m.grp)}</span>`).join('')}</div></div><button type="button" class="btn secondary" data-u="${esc(u.user_id)}">${icon('pencil', 'i16')}แก้หน้าที่</button></div>`).join('') : UI.empty('ยังไม่มีทีมงาน', 'users')}</div></div>`);
+      <div class="card"><div class="card-head"><h3>${icon('users')} ทีมงาน ${ppl.size} คน</h3></div><div class="card-body">${ppl.size ? [...ppl.values()].map((u) => `<div class="fs-row"><div class="grow"><b>${esc(u.name)}</b> ${u.student ? '<span class="badge b-info">นักเรียน</span>' : ''}<div class="fs-bs">${u.rows.map((m) => `<span class="badge ${m.role === 'admin' ? 'b-navy' : m.role === 'head' ? 'b-success' : 'b-neutral'}">${m.role === 'admin' ? 'ผู้ดูแล 5ส.' : (m.role === 'head' ? 'หัวหน้า' + (m.kind === 'room' ? '' : ' ') : 'ผู้ตรวจ ') + esc(m.grp)}</span>`).join('')}</div></div><button type="button" class="btn secondary" data-u="${esc(u.user_id)}">${icon('pencil', 'i16')}แก้หน้าที่</button></div>`).join('') : UI.empty('ยังไม่มีทีมงาน', 'users')}</div></div>`);
     if ($('#fs-t')) $('#fs-t').addEventListener('change', (e) => go('5s/team', { t: e.target.value }));
     $$('[data-u]').forEach((b) => b.addEventListener('click', () => form(ppl.get(b.dataset.u))));
     $('#fs-q').addEventListener('submit', async (e) => {
@@ -526,7 +551,7 @@
   async function route(sub, q) {
     const here = location.hash, T = 'กิจกรรม 5ส.';
     try {
-      if (!M || Date.now() - mAt >= 60000) { if (!M) setPage(T, boxed('<span class="muted">กำลังโหลด…</span>')); await load(); if (location.hash !== here) return; }
+      if (!M || Date.now() - mAt >= 60000) { const first = !M; if (first) setPage(T, boxed('<span class="muted">กำลังโหลด…</span>')); await load(); if (location.hash !== here) return; if (first && window.TK.nav) window.TK.nav(); }
       if (!M.on) return setPage(T, boxed(UI.empty('กิจกรรม 5ส. ยังไม่เปิดให้ใช้งาน', 'circle-pause')));
       await (PAGES[sub] || results)(q);
     } catch (e) {
