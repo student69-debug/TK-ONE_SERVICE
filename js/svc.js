@@ -29,7 +29,7 @@
   const bkkDate = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(iso));
   const bkkTime = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
   const thDate = (iso) => new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' });
-  const when = (b) => (b.starts_at ? `${thDate(b.starts_at)} · ${bkkTime(b.starts_at)}–${bkkTime(b.ends_at)}` : '-');
+  const when = (b) => (!b.starts_at ? '-' : bkkDate(b.starts_at) === bkkDate(new Date(new Date(b.ends_at) - 1000).toISOString()) ? `${thDate(b.starts_at)} · ${bkkTime(b.starts_at)}–${bkkTime(b.ends_at)}` : `${thDate(b.starts_at)} ${bkkTime(b.starts_at)} – ${thDate(b.ends_at)} ${bkkTime(b.ends_at)}`); // a long booking runs over several days (25 Dec 2026)
   // people a room takes: "20–40 คน" (owner, 16 Dec 2026: min–max per room; over max refused in the database, under min a note)
   const rng = (r) => (r && r.capacity ? (r.cap_min ? `${r.cap_min}–${r.capacity} คน` : `${r.capacity} คน`) : '');
   const roomName = (b) => (b.room_id ? (S.rooms.find((r) => r.id === b.room_id) || {}).name || 'ห้อง' : b.place_text || '-');
@@ -113,7 +113,7 @@
     if (sub === 'inbox') { title = 'รอฉันดำเนินการ (ให้ความเห็น / อนุมัติ)'; list = wait; }
     if (sub === 'all') { title = 'คำขอที่ฉันเห็นทั้งหมด'; list = S.list.filter((b) => b.status !== 'draft' || b.requester_id === me()); }
     // every tab, every role: the newest request on top = the highest number (owner, 16 Dec 2026); drafts (no number yet) first, newest draft first
-    const num = (b) => { const m = String(b.doc_no || '').match(/(\d+)-(\d+)$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) : Infinity; };
+    const num = (b) => { const m = String(b.doc_no || '').match(/(\d+)-(\d+)(?:\/(\d+))?$/); return m ? Number(m[1]) * 1e6 + Number(m[2]) - (Number(m[3]) || 1) / 100 : Infinity; };
     list = [...list].sort((x, y) => num(y) - num(x) || String(y.created_at || '').localeCompare(String(x.created_at || '')));
     T().setPage('จองห้องประชุม', `<div class="page-head acts-only"><div class="actions"><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a>
         <a class="btn blue" href="#/svc">${icon('layout-dashboard')}ภาพรวมห้อง</a><a class="btn green" href="#/svc/cal">${icon('calendar-days')}ปฏิทินรายสัปดาห์</a>${S.canSettings() ? `<a class="btn amber" href="#/svc/admin">${icon('settings')}ตั้งค่า</a>` : ''}</div></div>
@@ -248,6 +248,9 @@
     if (!t0) { t0 = PERIODS.am[1]; t1 = PERIODS.am[2]; }
     const per = Object.keys(PERIODS).find((k) => PERIODS[k][1] === t0 && PERIODS[k][2] === t1) || 'custom';
     const roomSel = b ? b.room_id : q.get('room') || '';
+    // a booking over several days (25 Dec 2026): long = one request start → end; multi = a set of one-day requests
+    const long0 = !!(b && b.starts_at && b.ends_at && bkkDate(b.starts_at) !== bkkDate(new Date(new Date(b.ends_at) - 1000).toISOString()));
+    const sid = crypto.randomUUID(), ids = [id], idAt = (i) => ids[i] || (ids[i] = crypto.randomUUID());
     const minD = addDays(today(), Math.max(0, Number(S.rules.min_days_ahead) || 0)), maxD = addDays(today(), Number(S.rules.max_days_ahead) || 30);
     const sel = (name, cur) => `<select class="select" name="${name}" aria-label="${name === 't0' ? 'เวลาเริ่ม' : 'เวลาสิ้นสุด'}">${SLOTS.map((s) => `<option ${s === cur ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
     const R = '<span class="req">*</span>';
@@ -260,7 +263,14 @@
       <div class="field"><label>เบอร์โทรติดต่อ</label><input class="input" name="phone" ${UI.numAttrs('phone')} value="${v('phone')}"></div>
       <div class="field"><label>ห้องประชุม ${R}</label><select class="select" name="room_id"><option value="">— เลือกห้อง —</option>
         ${S.rooms.filter((r) => r.active || (b && b.room_id === r.id)).map((r) => `<option value="${esc(r.id)}" ${roomSel === r.id ? 'selected' : ''}>${esc(r.name)}${r.capacity ? ` (${esc(rng(r))})` : ''}</option>`).join('')}</select></div>
-      <div class="field"><label>วันที่ ${R} <span class="muted small">(${esc(leadText())})</span></label><input class="input" type="date" name="date" min="${esc(minD)}" max="${esc(maxD)}" value="${esc(date0)}"></div>
+      ${!b ? `<div class="field full"><label>รูปแบบการจอง</label><div class="chips" id="sf-mode">
+        <label class="chip"><input type="radio" name="mode" value="one" checked> วันเดียว</label>
+        <label class="chip"><input type="radio" name="mode" value="multi"> หลายวัน (เวลาเดิมทุกวัน)</label>
+        <label class="chip"><input type="radio" name="mode" value="long"> ช่วงยาวต่อเนื่อง (ไม่เกิน 7 วัน)</label></div></div>` : ''}
+      <div class="field"><label><span id="sf-dlabel">${long0 ? 'วันที่เริ่ม' : 'วันที่'}</span> ${R} <span class="muted small">(${esc(leadText())})</span></label><input class="input" type="date" name="date" min="${esc(minD)}" max="${esc(maxD)}" value="${esc(date0)}"></div>
+      <div class="field" data-m="multi" style="display:none"><label>ถึงวันที่ ${R} <span class="muted small">(รวม 2–10 วัน)</span></label><input class="input" type="date" name="date_to" min="${esc(minD)}" max="${esc(maxD)}">
+        <label class="chip" style="margin-top:6px"><input type="checkbox" name="no_wkend" checked> ไม่รวมวันเสาร์–อาทิตย์</label></div>
+      <div class="field" data-m="long" style="${long0 ? '' : 'display:none'}"><label>วันที่สิ้นสุด ${R} <span class="muted small">(เวลาสิ้นสุดเป็นของวันนี้)</span></label><input class="input" type="date" name="date_end" min="${esc(minD)}" value="${esc(long0 ? bkkDate(b.ends_at) : '')}"></div>
       <div class="field full"><label>ช่วงเวลา ${R}</label><div class="chips">${Object.entries(PERIODS).map(([k, p]) => `<label class="chip"><input type="radio" name="period" value="${k}" ${per === k ? 'checked' : ''}> ${esc(p[0])}${p[1] ? ` <span class="muted small">${p[1]}–${p[2]}</span>` : ''}</label>`).join('')}</div></div>
       <div class="field"><label>เวลาเริ่ม – สิ้นสุด ${R} <span class="muted small">(ทีละ 30 นาที)</span></label><div class="svc-times">${sel('t0', t0)}<span>ถึง</span>${sel('t1', t1)}</div></div>
       <div class="field"><label>จำนวนผู้เข้าร่วม ${R}</label><input class="input" type="number" name="attendees" min="1" max="5000" value="${v('attendees')}"></div>
@@ -280,14 +290,40 @@
           : `<button type="submit" class="btn primary">${icon('save', 'i16')}บันทึกการแก้ไข</button>`}</div>
     </div></form>`);
     const f = document.querySelector('#sf');
+    const mode = () => { const m = f.querySelector('[name=mode]:checked'); return m ? m.value : long0 ? 'long' : 'one'; };
+    const multiDates = () => {
+      const out = [], z = f.date_to.value; let d = f.date.value;
+      if (!d || !z || z < d) return out;
+      while (d <= z && out.length <= 31) { const w = new Date(d + 'T12:00:00Z').getUTCDay(); if (!(f.no_wkend.checked && (w === 0 || w === 6))) out.push(d); d = addDays(d, 1); }
+      return out;
+    };
+    const endDay = () => (mode() === 'long' ? f.date_end.value : f.date.value);
+    const longBad = () => { // '' = fine
+      if (mode() !== 'long') return '';
+      if (!f.date_end.value) return 'เลือกวันที่สิ้นสุด';
+      const s = new Date(`${f.date.value}T${f.t0.value}:00+07:00`), z = new Date(`${f.date_end.value}T${f.t1.value}:00+07:00`);
+      if (!(z > s)) return 'วันเวลาสิ้นสุดต้องหลังวันเวลาเริ่ม';
+      if (z - s > 7 * 864e5) return 'ช่วงยาวต่อเนื่องได้ไม่เกิน 7 วัน';
+      return '';
+    };
+    const showMode = () => {
+      const m = mode();
+      f.querySelectorAll('[data-m]').forEach((x) => { x.style.display = x.dataset.m === m ? '' : 'none'; });
+      f.querySelector('#sf-dlabel').textContent = m === 'one' ? 'วันที่' : m === 'multi' ? 'ตั้งแต่วันที่' : 'วันที่เริ่ม';
+    };
     const hint = () => {
       const room = S.rooms.find((r) => r.id === f.room_id.value), n = Number(f.attendees.value) || 0, msgs = [];
+      if (mode() === 'multi') {
+        const ds = multiDates(), out = ds.filter((x) => x < minD || x > maxD);
+        if (f.date_to.value) msgs.push(`<span class="badge ${ds.length >= 2 && ds.length <= 10 && !out.length ? 'b-success' : 'b-danger'}">จอง ${ds.length} วัน</span> ${ds.length > 10 ? 'ได้ไม่เกิน 10 วันต่อคำขอ' : ds.length < 2 ? 'ต้องมีอย่างน้อย 2 วัน' : out.length ? 'บางวันอยู่นอกช่วงที่จองได้' : esc(ds.map((x) => thDate(x + 'T12:00:00+07:00')).join(', '))}`);
+      }
+      if (mode() === 'long' && longBad()) msgs.push(`<span class="badge b-danger">วันเวลาไม่ถูกต้อง</span> ${esc(longBad())}`);
       if (f.date.value) {
         const days = Math.round((new Date(f.date.value + 'T00:00:00Z') - new Date(today() + 'T00:00:00Z')) / 864e5);
         const okd = f.date.value >= minD && f.date.value <= maxD;
         msgs.push(`<span class="badge ${okd ? 'b-success' : 'b-danger'}">${okd ? 'วันพร้อม' : days < 0 ? 'วันที่ผ่านมาแล้ว' : 'วันไม่อยู่ในช่วงที่จองได้'}</span> ${days < 0 ? 'เลือกวันนี้หรือหลังจากนี้' : `จองล่วงหน้า ${days} วัน`}`);
       }
-      if (f.t1.value <= f.t0.value) msgs.push('<span class="badge b-danger">เวลาไม่ถูกต้อง</span> เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
+      if (mode() !== 'long' && f.t1.value <= f.t0.value) msgs.push('<span class="badge b-danger">เวลาไม่ถูกต้อง</span> เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
       if (room && room.capacity && n) {
         const over = n > room.capacity, under = !over && room.cap_min && n < room.cap_min;
         msgs.push(`<span class="badge ${over ? 'b-danger' : under ? 'b-warning' : 'b-success'}">${over ? 'เกินที่ห้องรองรับ · ส่งไม่ได้' : under ? 'น้อยกว่าขั้นต่ำ · จองได้' : 'จำนวนคนเหมาะกับห้อง'}</span> ${esc(room.name)} รองรับ ${esc(rng(room))}`);
@@ -295,7 +331,8 @@
       if (room && !room.capacity) msgs.push('<span class="badge b-warning">รอตรวจ</span> ห้องนี้ยังไม่ได้กำหนดความจุ');
       document.querySelector('#sf-hint').innerHTML = msgs.length ? msgs.join('<br>') + '<div class="muted small">ระบบตรวจห้องซ้อน อุปกรณ์ และบุคลากรอีกครั้งหลังส่ง</div>' : 'กรอกวันที่ สถานที่ และจำนวนคน ระบบจะบอกความพร้อมเบื้องต้น';
     };
-    f.addEventListener('input', hint); hint();
+    f.addEventListener('input', hint); showMode(); hint();
+    f.querySelectorAll('[name=mode]').forEach((r) => r.addEventListener('change', () => { showMode(); hint(); }));
     f.querySelectorAll('[name=period]').forEach((r) => r.addEventListener('change', () => { const p = PERIODS[r.value]; if (p && p[1]) { f.t0.value = p[1]; f.t1.value = p[2]; hint(); } }));
     const syncPer = () => { const k = Object.keys(PERIODS).find((x) => PERIODS[x][1] === f.t0.value && PERIODS[x][2] === f.t1.value) || 'custom'; f.querySelector(`[name=period][value=${k}]`).checked = true; };
     f.t0.addEventListener('change', () => { if (f.t1.value <= f.t0.value) f.t1.value = plus(f.t0.value, 60); syncPer(); hint(); });
@@ -304,10 +341,10 @@
     const lfi = f.querySelector('#sf-layout'); if (lfi) lfi.addEventListener('change', () => { const x = lfi.files[0]; f.querySelector('#sf-layout-n').textContent = x ? `${x.name} (${(x.size / 1048576).toFixed(1)} MB)${x.size > LAYOUT_MAX ? ' · ใหญ่เกิน 10 MB' : ''}` : ''; });
     const payload = (submit) => {
       const d = Object.fromEntries(new FormData(f));
-      const iso = (t) => (d.date && t ? `${d.date}T${t}:00+07:00` : '');
+      const iso = (t, day) => (day && t ? `${day}T${t}:00+07:00` : '');
       const services = [...f.querySelectorAll('[data-kind]:checked')].map((c) => { const k = c.dataset.kind; return { kind: k, qty: f.querySelector(`[data-qty="${k}"]`).value || '1', detail: f.querySelector(`[data-det="${k}"]`).value }; });
       return { id, submit, title: d.title, unit_name: d.unit_name, phone: UI.numValue('phone', d.phone || ''), room_id: d.room_id, place_text: '',
-        starts_at: iso(d.t0), ends_at: iso(d.t1), attendees: d.attendees, est_budget: '', detail: d.detail, note: d.note, services };
+        starts_at: iso(d.t0, d.date), ends_at: iso(d.t1, endDay()), attendees: d.attendees, est_budget: '', detail: d.detail, note: d.note, services };
     };
     const busy = (on) => f.querySelectorAll('button').forEach((x) => { x.disabled = on; });
     const save = async (submit) => {
@@ -316,7 +353,11 @@
       const rm = S.rooms.find((r) => r.id === f.room_id.value);
       if (rm && rm.capacity && Number(f.attendees.value) > rm.capacity) return UI.toast(`จำนวนผู้เข้าร่วมเกินที่ห้องรองรับ (${rng(rm)}) เลือกห้องที่ใหญ่กว่า`, 'error');
       if (f.date.value && f.date.value < today()) return UI.toast('เลือกวันที่ย้อนหลังไม่ได้', 'error');
-      if (f.t1.value <= f.t0.value) return UI.toast('เวลาสิ้นสุดต้องหลังเวลาเริ่ม', 'error');
+      if (mode() !== 'long' && f.t1.value <= f.t0.value) return UI.toast('เวลาสิ้นสุดต้องหลังเวลาเริ่ม', 'error');
+      if (longBad() && (submit || f.date_end.value)) return UI.toast(longBad(), 'error');
+      const ds = mode() === 'multi' ? multiDates() : null;
+      if (ds && (ds.length < 2 || ds.length > 10)) return UI.toast('จองหลายวัน: เลือกช่วงที่มี 2–10 วัน (นับเฉพาะวันที่จอง)', 'error');
+      if (ds && ds.some((x) => x < minD || x > maxD)) return UI.toast(`จองหลายวัน: ทุกวันต้องอยู่ในช่วงที่จองได้ (${leadText()})`, 'error');
       const lf = f.querySelector('#sf-layout'), lfile = lf && lf.files[0];
       const tablesOn = !!f.querySelector('[data-kind="tables"]:checked');
       if (tablesOn && (submit || (b && ['pending_review', 'ready_for_approval', 'approved'].includes(b.status)))) {
@@ -328,6 +369,15 @@
       if (lfile && (lfile.size > LAYOUT_MAX || !['application/pdf', 'image/jpeg', 'image/png'].includes(lfile.type))) { busy(false); return UI.toast('ไฟล์ผังต้องเป็น PDF / JPG / PNG ไม่เกิน 10 MB', 'error'); }
       try {
         let lay = {};
+        if (ds) { // a set of one-day requests with the same details; approve / send back / cancel works on the whole set
+          const items = ds.map((x, i) => ({ id: idAt(i), starts_at: `${x}T${f.t0.value}:00+07:00`, ends_at: `${x}T${f.t1.value}:00+07:00` }));
+          const sp = (s, extra) => ({ p: { ...payload(s), ...(extra || {}), series_id: sid, submit: s, items } });
+          if (tablesOn && lfile) { await rpc('svc_series_save', sp(false)); lay = await uploadLayout(id, lfile); }
+          const r = await rpc('svc_series_save', sp(submit, lay));
+          const first = ((r && r.items) || [])[0] || {};
+          UI.toast(submit ? `ส่งคำขอ ${items.length} วันแล้ว เลขที่ ${first.doc_no || ''}` : `บันทึกร่าง ${items.length} วันแล้ว`, 'success'); S.at = 0; location.hash = '#/svc/r/' + id;
+          return;
+        }
         if (tablesOn && lfile) {
           if (!b) await rpc('svc_save', { p: payload(false) }); // the file can only go into a request that already exists
           lay = await uploadLayout(id, lfile);
@@ -350,6 +400,13 @@
     const [ck, au, cal] = await Promise.all([sb().from('svc_checks').select('*').eq('booking_id', id).order('id'), sb().from('svc_audit').select('*').eq('booking_id', id).order('at', { ascending: false }).limit(50),
       b.starts_at ? sb().rpc('svc_calendar', { p_from: bkkDate(b.starts_at), p_to: bkkDate(b.starts_at) }) : Promise.resolve({ data: [] })]);
     const checks = ck.data || [], audit = au.data || [], day = (cal.data || []).filter((e) => e.room_id && e.room_id === b.room_id);
+    // a multi-day set: every day of it, one line each (25 Dec 2026)
+    const ser = b.series_id ? ((await sb().from('svc_bookings').select('id,doc_no,starts_at,ends_at,status,series_no').eq('series_id', b.series_id).order('series_no')).data || []) : [];
+    const serHtml = ser.length > 1 ? `<div class="card"><div class="card-head"><h3>${icon('calendar-range')} คำขอชุดหลายวัน (${ser.length} วัน)</h3></div><div class="card-body">
+        <div class="notice">${icon('info', 'i16')}<span>อนุมัติ ส่งกลับ ขอข้อมูล หรือยกเลิกวันใดวันหนึ่ง มีผลกับทุกวันในชุดที่ยังไม่ปิด · แก้วันเวลาแยกเป็นรายวันได้</span></div>
+        <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>วันที่</th><th>เลขที่</th><th>สถานะ</th></tr></thead><tbody>
+        ${ser.map((x) => `<tr${x.id === b.id ? ' class="on"' : ''}><td>${x.id === b.id ? `<b>${esc(when(x))}</b>` : `<a href="#/svc/r/${esc(x.id)}">${esc(when(x))}</a>`}</td><td>${esc(x.doc_no || 'ร่าง')}</td><td>${badge(ST, x.status)}</td></tr>`).join('')}
+        </tbody></table></div></div></div>` : '';
     const svc = S.services.filter((s) => s.booking_id === id);
     const blocking = checks.filter((c) => c.blocking).length, total = checks.length;
     const units = unitsOf(b);
@@ -393,6 +450,7 @@
         ${kv('ผลการพิจารณา', b.decided_at ? `${!b.decided_by && b.status !== 'rejected' ? esc(b.decided_name || 'อนุมัติอัตโนมัติ') : `${esc(b.status === 'rejected' ? 'ไม่อนุมัติ' : 'อนุมัติ')} โดย ${esc(b.decided_name)}`} · ${fmt(b.decided_at)}${b.override ? ' <span class="badge b-warning">ข้อยกเว้น</span>' : ''}${b.decision_note ? '<br>' + esc(b.decision_note) : ''}` : '')}
         ${kv('ยกเลิก', esc(b.status === 'cancelled' ? b.cancel_note || 'ผู้จองยกเลิก' : ''))}
       </div></div></div>
+      ${serHtml}
       ${b.status !== 'draft' ? `<div class="grid g2 svc-two">
         <div class="card"><div class="card-head"><h3>${icon('shield-check')} ด่านตรวจก่อนอนุมัติ</h3><span class="badge ${blocking ? 'b-danger' : 'b-success'}">${blocking ? `ปัญหาบังคับ ${blocking}` : 'ผ่านครบ'}</span></div>
           <div class="card-body"><div class="svc-meter"><i style="width:${total ? Math.round(((total - blocking) / total) * 100) : 0}%"></i></div>
@@ -465,7 +523,7 @@
     const ev = error ? [] : data || [];
     const rooms = S.rooms.filter((r) => r.active);
     const shift = (n) => { const d = new Date(mon); d.setDate(d.getDate() + n); return ymd(d); };
-    const cell = (room, d) => ev.filter((e) => e.room_id === room.id && bkkDate(e.starts_at) === ymd(d)).map((e) => `<a class="svc-ev ${e.status === 'approved' ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}" href="${e.mine || approver() ? '#/svc/r/' + esc(e.id) : '#/svc/cal'}" title="${esc(e.title)}">${esc(bkkTime(e.starts_at))} ${esc(e.title)}</a>`).join('');
+    const cell = (room, d) => ev.filter((e) => e.room_id === room.id && bkkDate(e.starts_at) <= ymd(d) && bkkDate(new Date(new Date(e.ends_at) - 1000).toISOString()) >= ymd(d)).map((e) => `<a class="svc-ev ${e.status === 'approved' ? 'ok' : 'wait'}${e.mine ? ' mine' : ''}" href="${e.mine || approver() ? '#/svc/r/' + esc(e.id) : '#/svc/cal'}" title="${esc(e.title)}">${esc(bkkTime(e.starts_at))} ${esc(e.title)}</a>`).join('');
     const other = ev.filter((e) => !e.room_id);
     T().setPage('ปฏิทินห้อง', `<div class="page-head acts-only"><div class="actions"><a class="btn secondary" href="#/svc/cal?w=${shift(-7)}">${icon('chevron-left', 'i16')}สัปดาห์ก่อน</a>
         <a class="btn secondary" href="#/svc/cal">สัปดาห์นี้</a><a class="btn secondary" href="#/svc/cal?w=${shift(7)}">สัปดาห์ถัดไป${icon('chevron-right', 'i16')}</a><a class="btn primary" href="#/svc/new">${icon('plus')}จองห้องประชุม</a></div></div>

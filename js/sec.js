@@ -887,7 +887,7 @@
       <input type="file" class="input" id="im-f" accept=".xlsx,.xls,.csv"><div id="im-p"></div></div></div>`);
     // owner, 22 Dec 2026: "รายการที่มีครูเจ้าของแจ้งยกเลิกแล้ว และที่มีครูลงทะเบียนเข้ามาใหม่ให้ตรวจก่อนจะลงข้อมูล" → a dry run (p_dry) shows what would happen; nothing is written until นำเข้า
     const run = async (rows, dry) => {
-      const tot = { added: 0, existing: 0, bad: 0, matched: 0, phones: 0, cancelled: 0, self_kept: 0 }, cp = [];
+      const tot = { added: 0, existing: 0, bad: 0, matched: 0, phones: 0, cancelled: 0, self_kept: 0, new_stickers: 0 }, cp = [];
       for (let i = 0; i < rows.length; i += 500) {
         const x = await rpc('sec_import', { p_rows: rows.slice(i, i + 500), p_dry: dry });
         Object.keys(tot).forEach((k) => { tot[k] += x[k] || 0; }); (x.cancelled_plates || []).forEach((c) => cp.push(c));
@@ -908,7 +908,7 @@
       p.innerHTML = `<h4>ผลตรวจก่อนนำเข้า (ยังไม่บันทึก)</h4>
         <div class="tbl-wrap"><table class="tbl" data-no-page><tbody>
           <tr><td>แถวที่อ่านได้ในไฟล์</td><td><b>${r.rows.length}</b> คัน (มีเบอร์โทร ${withPh})</td></tr>
-          <tr><td>จะเพิ่มเป็นรถใหม่</td><td><b>${t.added}</b> คัน (ผูกบัญชีครูได้ ${t.matched})</td></tr>
+          <tr><td>จะเพิ่มเป็นรถใหม่</td><td><b>${t.added}</b> คัน (ผูกบัญชีครูได้ ${t.matched}${t.new_stickers ? ` · ไม่มีเลขสติกเกอร์ ${t.new_stickers} คัน ระบบออกเลขต่อจากล่าสุดให้` : ''})</td></tr>
           <tr><td>มีในระบบแล้ว (ไม่เพิ่มซ้ำ)</td><td>${t.existing} คัน · จะใส่ / ปรับเบอร์โทร <b>${t.phones}</b> คัน</td></tr>
           <tr><td>ครูลงทะเบียนเองและใส่เบอร์ไว้แล้ว</td><td>${t.self_kept} คัน · <b>ไม่เปลี่ยน</b>เบอร์ที่ครูใส่</td></tr>
           <tr><td>ครูแจ้งเลิกใช้ / ไม่อนุมัติไว้แล้ว</td><td>${t.cancelled ? `<span class="badge b-warning">${t.cancelled} คัน · ข้าม ไม่เพิ่มกลับ</span>` : '0'}</td></tr>
@@ -923,7 +923,7 @@
       document.querySelector('#im-go').onclick = () => UI.confirm(`เพิ่มรถใหม่ ${t.added} คัน และใส่ / ปรับเบอร์โทร ${t.phones} คัน?`, { title: 'นำเข้า', ok: 'นำเข้า', run: async () => {
         const { tot } = await run(r.rows, false);
         await S.loadList();
-        p.innerHTML = `<div class="notice">${icon('circle-check', 'i16')}<span>เพิ่ม ${tot.added} คัน · ผูกบัญชีอัตโนมัติ ${tot.matched} · มีในระบบแล้ว ${tot.existing} · ใส่ / ปรับเบอร์โทร ${tot.phones} คัน · ข้ามรถที่ครูเลิกใช้ ${tot.cancelled} · ไม่เปลี่ยนเบอร์ที่ครูใส่เอง ${tot.self_kept} · ไม่ถูกต้อง ${tot.bad}</span></div>`; UI.refreshIcons();
+        p.innerHTML = `<div class="notice">${icon('circle-check', 'i16')}<span>เพิ่ม ${tot.added} คัน${tot.new_stickers ? ` (ออกเลขสติกเกอร์ใหม่ ${tot.new_stickers})` : ''} · ผูกบัญชีอัตโนมัติ ${tot.matched} · มีในระบบแล้ว ${tot.existing} · ใส่ / ปรับเบอร์โทร ${tot.phones} คัน · ข้ามรถที่ครูเลิกใช้ ${tot.cancelled} · ไม่เปลี่ยนเบอร์ที่ครูใส่เอง ${tot.self_kept} · ไม่ถูกต้อง ${tot.bad}</span></div>`; UI.refreshIcons();
       } });
     });
   }
