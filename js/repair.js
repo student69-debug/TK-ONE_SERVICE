@@ -496,7 +496,6 @@
       secVeh && app('a7', 'circle-plus', 'ลงทะเบียนรถ', '#/sec/my?add=1'),
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
-      window.Fb && app('a8 fb-open', 'message-square-heart', 'ความเห็น / ร้องเรียน', '#/fb'), // owner, 25 Dec 2026: feedback for every service, opens as a popup
     ].filter(Boolean).join('');
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
@@ -517,9 +516,9 @@
       <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
           + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
-      ${homeCards ? `<div class="hm-two">${homeCards}</div>` : ''}`);
+      ${homeCards ? `<div class="hm-two">${homeCards}</div>` : ''}${window.Fb ? Fb.mascot() : ''}`);
     bindCarousel('hm-cr');
-    if (window.Fb) { const fo = document.querySelector('.hm-app.fb-open'); if (fo) fo.addEventListener('click', (e) => { e.preventDefault(); Fb.open(); }); Fb.checkPending(); }
+    if (window.Fb) Fb.bindMascot($('#content')); // the owl (home page only): feedback / complaints for any service
   }
   /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026).
      10 Dec 2026 (owner: "ปรับ card และส่วนที่แสดงภาพรวมงานซ่อม ให้อยู่ใน mood ของภาพรวมห้องประชุม"): same header, gradient number cards and white cards as #/svc ---- */

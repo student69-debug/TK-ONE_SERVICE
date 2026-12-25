@@ -1,6 +1,6 @@
 /* ความเห็น / ข้อเสนอแนะ / ร้องเรียน (owner, 25 Dec 2026): one box on the TK ONE home page for every service.
    Sent to the unit of that service (the database decides who reads: private.tk_fb_reader), the sender may hide their name,
-   and after a job of theirs is finished the home page asks once for a 1–5 star rating (tk_fb_pending).
+   Opened from the owl on the home page (F.mascot). The per-job rating popup was removed the same day on the owner's word (tk_fb_pending stays in the DB, unused).
    The page only calls tk_fb_* functions; nothing is read from the table directly. */
 (function () {
   const T = () => window.TK;
@@ -56,31 +56,44 @@
     f.message.addEventListener('input', () => { f.querySelector('.tkf-n').textContent = f.message.value.length.toLocaleString('th-TH'); f.querySelector('.tkf-err').textContent = ''; });
   };
 
-  /* ---- popup after a job of mine is finished: once per job (send or "ไม่ต้องถาม"), "ภายหลัง" = ask again next session ---- */
-  F.checkPending = async function () {
-    if (F.asked || sessionStorage.getItem('tk-fb-later')) return;
-    F.asked = true;
-    let list; try { list = await rpc('tk_fb_pending'); } catch (e) { return; }
-    const x = (list || [])[0];
-    if (!x || document.querySelector('#dialog-root .scrim') || !document.querySelector('.hm-apps')) return; // still on the home page, nothing else open
-    const d = UI.dialog({ title: 'งานของคุณเสร็จแล้ว ช่วยให้คะแนนบริการ', submitLabel: 'ส่งคะแนน',
-      body: `<p style="margin-top:0"><span class="badge b-info">${esc(SVC[x.svc] || '')}</span> <b>${esc(x.label || '')}</b></p>
-        <div class="field"><label>พึงพอใจกับบริการแค่ไหน <span class="req">*</span></label>${starInput('rating')}</div>
-        <div class="field"><label>ความเห็นเพิ่มเติม <span class="muted small">(ไม่บังคับ)</span></label><textarea class="input" name="message" rows="3" maxlength="2000" placeholder="สิ่งที่ชอบ หรือสิ่งที่อยากให้ปรับปรุง"></textarea></div>
-        <label class="chip"><input type="checkbox" name="anonymous" value="1"> ไม่แสดงชื่อของฉันกับผู้ดูแล</label>`,
-      footer: `<button type="button" class="btn ghost" data-fb="skip">ไม่ต้องถามงานนี้</button><button type="button" class="btn ghost" data-close data-fb="later">ภายหลัง</button><button type="submit" class="btn primary">ส่งคะแนน</button>`,
-      onSubmit: async (v) => {
-        if (!v.rating) { UI.toast('แตะดาวเพื่อให้คะแนน'); return false; }
-        await rpc('tk_fb_send', { p: { svc: x.svc, kind: 'rate', ref_id: x.ref_id, rating: v.rating, message: (v.message || '').trim(), anonymous: !!v.anonymous } });
-        F.data = null; UI.toast('ขอบคุณสำหรับคะแนน', 'success');
-      } });
-    bindStars(d.form);
-    d.form.querySelector('[data-fb=later]').addEventListener('click', () => sessionStorage.setItem('tk-fb-later', '1'));
-    d.form.querySelector('[data-fb=skip]').addEventListener('click', async (e) => {
-      e.target.disabled = true;
-      try { await rpc('tk_fb_send', { p: { svc: x.svc, kind: 'skip', ref_id: x.ref_id } }); d.close(); } catch (err) { e.target.disabled = false; UI.toast(err.message); }
-    });
-  };
+  /* ---- the owl on the home page only (owner, 25 Dec 2026: "เป็นรูปการ์ตูนที่ยืนอยู่หน้าแรก เฉพาะหน้าแรก … เหมือนรูปนก"; no per-job popup).
+     Drawn inside #content, so it disappears with every other page. Same owl as Student Life's help button, own class names (tkf-). */
+  const OWL = `<svg viewBox="0 0 64 64" width="58" height="58" aria-hidden="true">
+    <ellipse cx="25" cy="58.8" rx="3.3" ry="1.9" fill="#F2A93B"/><ellipse cx="35" cy="58.8" rx="3.3" ry="1.9" fill="#F2A93B"/>
+    <path d="M30 30c9 0 15.5 6.6 15.5 14.8S39 59 30 59 14.5 53 14.5 44.8 21 30 30 30z" fill="#6A3FC1"/>
+    <path d="M30 37c5.6 0 9.6 4.6 9.6 10.2S35.6 57.6 30 57.6s-9.6-4.8-9.6-10.4S24.4 37 30 37z" fill="#B9A3EF"/>
+    <path d="M25.5 45.2q1.5 1.4 3 0M31.5 45.2q1.5 1.4 3 0M28.5 49.6q1.5 1.4 3 0M25.5 53.6q1.5 1.2 3 0M31.5 53.6q1.5 1.2 3 0" stroke="#8F73DE" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    <path d="M17.5 38.5c-4.2 3.2-5.6 9.5-3.8 15.2.4 1.3 2 1.8 3 .9 2.4-2.4 3.4-6.6 3.1-11.1-.1-2.3-.8-4.1-2.3-5z" fill="#4B2A93"/>
+    <g class="tkf-head">
+      <path d="M15 17.5L11.2 4.8c-.2-.8.7-1.4 1.3-.9l9.3 7.6z" fill="#6A3FC1"/><path d="M12.6 7.4l2.8 6.8 3.6-3z" fill="#F4C542"/>
+      <path d="M45 17.5l3.8-12.7c.2-.8-.7-1.4-1.3-.9l-9.3 7.6z" fill="#6A3FC1"/><path d="M47.4 7.4l-2.8 6.8-3.6-3z" fill="#F4C542"/>
+      <path d="M30 8.5c11.6 0 20 7.3 20 17.2C50 35 41.2 41 30 41S10 35 10 25.7C10 15.8 18.4 8.5 30 8.5z" fill="#6A3FC1"/>
+      <path d="M30 16.2c-2.8-2.6-7.3-3.6-10.8-2.2-5.2 2.1-6.6 9.4-3 14.2 3 4 9 5.2 13.8 2.3 4.8 2.9 10.8 1.7 13.8-2.3 3.6-4.8 2.2-12.1-3-14.2-3.5-1.4-8-.4-10.8 2.2z" fill="#8E69E3"/>
+      <path d="M14.6 16.2c2.6-2.9 7.2-3.9 10.6-2.3M45.4 16.2c-2.6-2.9-7.2-3.9-10.6-2.3" stroke="#F4C542" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <g class="tkf-eyes">
+        <circle cx="22.2" cy="24.8" r="6.2" fill="#fff"/><circle cx="37.8" cy="24.8" r="6.2" fill="#fff"/>
+        <g class="tkf-look">
+          <circle cx="23" cy="25.3" r="4" fill="#6C3CE0"/><circle cx="38.6" cy="25.3" r="4" fill="#6C3CE0"/>
+          <circle cx="23.3" cy="25.5" r="2.1" fill="#1B1035"/><circle cx="38.9" cy="25.5" r="2.1" fill="#1B1035"/>
+          <circle cx="21.8" cy="23.7" r="1.25" fill="#fff"/><circle cx="37.4" cy="23.7" r="1.25" fill="#fff"/>
+        </g>
+      </g>
+      <g fill="none" stroke="#E8B53A" stroke-width="1.7"><circle cx="22.2" cy="24.8" r="7.2"/><circle cx="37.8" cy="24.8" r="7.2"/><path d="M29.4 23.8q.6-.6 1.2 0"/></g>
+      <path d="M27.8 31.2h4.4c.6 0 .9.6.6 1.1L30.6 36c-.3.5-1 .5-1.2 0l-2.2-3.7c-.3-.5 0-1.1.6-1.1z" fill="#F59E0B"/>
+      <path d="M11.4 24.5C11.6 13.4 19.6 6.6 30 6.6s18.4 6.8 18.6 17.9" fill="none" stroke="#231D3D" stroke-width="2.6" stroke-linecap="round"/>
+      <rect x="7" y="20.5" width="7" height="10.5" rx="3.2" fill="#2E2752"/><rect x="8.3" y="22.2" width="2.1" height="7" rx="1.05" fill="#5A4F96"/>
+      <rect x="46" y="20.5" width="7" height="10.5" rx="3.2" fill="#2E2752"/><rect x="49.6" y="22.2" width="2.1" height="7" rx="1.05" fill="#5A4F96"/>
+      <path d="M10.5 30.6c.4 4.6 4.2 7.4 10 7.2" fill="none" stroke="#231D3D" stroke-width="1.7" stroke-linecap="round"/><rect x="19.8" y="36.1" width="4.2" height="3.2" rx="1.6" fill="#231D3D"/>
+    </g>
+    <g class="tkf-wing">
+      <path d="M41.6 48.4C39.6 44.2 41.4 39.6 45.6 37.4L55.6 29.2C56.6 28.6 57.6 29.6 57 30.6L48.8 41.8C46.8 44.6 44.4 46.8 41.6 48.4z" fill="#4B2A93"/>
+      <path d="M44.2 44.4L52.8 34.2" stroke="#6A3FC1" stroke-width="1.2" stroke-linecap="round"/>
+    </g>
+    <g class="tkf-spark"><circle cx="56" cy="8.5" r="6.2" fill="#C70E14" stroke="#fff" stroke-width="1.8"/><path d="M56 5.4v3.7M56 11.4v.2" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+  </svg>`;
+  F.mascot = () => `<div class="tkf-owl"><span class="tkf-bubble" aria-hidden="true">ติชม / ร้องเรียน</span>
+    <button type="button" class="tkf-fab" data-tkf-owl aria-label="ส่งความเห็น ข้อเสนอแนะ หรือร้องเรียน ได้ทุกงาน" title="ส่งความเห็น / ร้องเรียน ได้ทุกงาน">${OWL}</button></div>`;
+  F.bindMascot = (root) => { const b = (root || document).querySelector('[data-tkf-owl]'); if (b) b.addEventListener('click', () => F.open()); };
 
   /* ---- page #/fb: my feedback · feedback sent to the services I look after ---- */
   F.page = async function (q) {
