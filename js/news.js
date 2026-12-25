@@ -15,9 +15,11 @@
   const N = window.News = { unread: 0, list: null, at: 0, manage: null };
 
   N.on = () => { const s = T().Store.tk; return !!(s && s.news !== undefined) && !T().hid('news'); };
-  N.canPost = () => T().Store.has('news');
+  // who may post is decided by the database (private.tk_news_poster: TK admin, approver, deputy director, work heads; owner 25 Dec 2026)
+  N.can = false;
+  N.canPost = () => N.can;
   N.menu = () => [['news', 'megaphone', 'ประกาศทั้งหมด'], ...(N.canPost() ? [['news/manage', 'pencil-line', 'จัดการประกาศ']] : [])];
-  N.loadUnread = async () => { try { N.unread = (await rpc('tk_news_unread')) || 0; } catch (e) { /* keep the old number */ } return N.unread; };
+  N.loadUnread = async () => { try { const m = (await rpc('tk_news_me')) || {}; N.unread = m.unread || 0; N.can = !!m.can_post; } catch (e) { /* keep the old values */ } return N.unread; };
   async function load(force) {
     if (!force && N.list && Date.now() - N.at < 60000) return N.list;
     N.list = (await rpc('tk_news_list', { p_manage: false })) || []; N.at = Date.now();
@@ -263,7 +265,7 @@
   /* ---- manage (announcers) ---- */
   async function managePage() {
     const here = location.hash;
-    if (!N.canPost()) return T().setPage('จัดการประกาศ', UI.empty('เฉพาะผู้ลงประกาศ (ผู้ดูแลตั้งได้ที่ ผู้ใช้และสิทธิ์)', 'lock'));
+    if (!N.canPost()) return T().setPage('จัดการประกาศ', UI.empty('ลงประกาศได้เฉพาะผู้ดูแลระบบ รองผู้อำนวยการ หัวหน้างาน และผู้อนุมัติ', 'lock'));
     T().setPage('จัดการประกาศ', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
     let L; try { L = N.manage = (await rpc('tk_news_list', { p_manage: true })) || []; } catch (e) { return T().setPage('จัดการประกาศ', `<div class="notice warn">${esc(e.message)}</div>`); }
     if (location.hash !== here) return;

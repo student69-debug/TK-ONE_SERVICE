@@ -186,6 +186,8 @@
     const it = (href, ic, label, ok = true) => (ok ? [[href, ic, label]] : []);
     const svcN = window.Svc && Svc.loaded ? Svc.waiting().length : 0, vehN = window.Veh && Veh.loaded ? Veh.waiting().length : 0;
     return [
+      // ประกาศ / ข่าวสาร first, right under หน้าแรก (owner, 25 Dec 2026: "ย้าย ข่าวสาร/ประกาศ ตรง sidebar ไว้บน แจ้งซ่อมอาคารสถานที่"); the number = not read yet
+      ...(window.News && News.on() ? [{ id: 'news', ic: 'megaphone', label: 'ประกาศ / ข่าวสาร' + (News.unread ? ` (${News.unread})` : '') + offL('news'), home: 'news', re: /^news(\/|$|\?)/, items: News.menu() }] : []),
       { id: 'repair', ic: 'wrench', label: 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), home: 'board', re: /^((board|new|mine|approve|work|all)(\/|\?|$)|r\/)/,   // anchored: "new" must not catch "news" (25 Dec 2026)
         items: [...it('board', 'layout-dashboard', 'ภาพรวมงานซ่อม'), ...it('new', 'square-pen', 'แจ้งซ่อม'), ...it('mine', 'list', 'คำร้องของฉัน'),
           ...it('approve', 'stamp', 'รออนุมัติ', Store.staff() && Store.has('approver')), ...it('work', 'hammer', 'งานของช่าง', Store.staff() && Store.has('technician')),
@@ -203,8 +205,6 @@
         items: [...it('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย'), ...it('sec/my', 'car-front', 'รถของฉัน', !hid('sec')), ...it('sec/move', 'car', 'แจ้งย้ายรถ', !hid('sec')),
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
-      // ประกาศ / ข่าวสาร (js/news.js, owner, 25 Dec 2026): switch tk_status().news; the number = announcements not read yet
-      ...(window.News && News.on() ? [{ id: 'news', ic: 'megaphone', label: 'ประกาศ / ข่าวสาร' + (News.unread ? ` (${News.unread})` : '') + offL('news'), home: 'news', re: /^news(\/|$|\?)/, items: News.menu() }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
       { id: 'rep', ic: 'table-2', label: 'รายงานข้อมูล', re: /^report/, always: true,
@@ -1238,7 +1238,7 @@
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
-    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['news', 'ผู้ลงประกาศ'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
+    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น · ผู้ดูแลระบบแจ้งซ่อมแยกจากผู้ดูแล Student Life และทำได้ทุกบทบาท · ต้องมีผู้ดูแลอย่างน้อย 1 คน</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
