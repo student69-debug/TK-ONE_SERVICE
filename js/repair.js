@@ -22,7 +22,8 @@
     isAdmin() { return this.roles.has('admin'); },
     has(r) { return this.isAdmin() || this.roles.has(r); },
     // หัวหน้าอาคาร/งาน (bhead) only signs จัดซื้อ-จ้าง: not staff of the repair / store pages
-    staff() { return [...this.roles].some((r) => r !== 'bhead'); },
+    // news / clerk / director (ประกาศ, สารบรรณ) are not repair staff either
+    staff() { return [...this.roles].some((r) => !['bhead', 'news', 'clerk', 'director'].includes(r)); },
     keeper() { return this.has('storekeeper') || this.has('admin'); },
     /* คลังพัสดุ (phase 2): items are small (≤ 3,000 rows), moves are read per item / job / month only */
     async loadItems() {
@@ -199,6 +200,8 @@
         items: [...it('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย'), ...it('sec/my', 'car-front', 'รถของฉัน', !hid('sec')), ...it('sec/move', 'car', 'แจ้งย้ายรถ', !hid('sec')),
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
+      // ประกาศ / ข่าวสาร (js/news.js, owner, 25 Dec 2026): switch tk_status().news; the number = announcements not read yet
+      ...(window.News && News.on() ? [{ id: 'news', ic: 'megaphone', label: 'ประกาศ / ข่าวสาร' + (News.unread ? ` (${News.unread})` : '') + offL('news'), home: 'news', re: /^news(\/|$|\?)/, items: News.menu() }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
       { id: 'rep', ic: 'table-2', label: 'รายงานข้อมูล', re: /^report/, always: true,
@@ -498,6 +501,7 @@
       secVeh && app('a7', 'circle-plus', 'ลงทะเบียนรถ', '#/sec/my?add=1'),
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
+      window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
     ].filter(Boolean).join('');
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
@@ -506,7 +510,7 @@
         || UI.empty('ยังไม่มีคำขอใช้รถ', 'car-front')}</div></div>` : '';
     const moveCard = secVeh ? `<div class="card"><div class="card-head"><h3>${icon('car')} แจ้งย้ายรถ</h3><a class="small" href="#/sec/move">แจ้ง / ดูทั้งหมด →</a></div><div class="card-body">${secMoves.slice(0, 5).map((m) => `<a class="hm-row" href="#/sec/move/${esc(m.id)}"><span class="grow"><b>${esc(m.plate_text || m.plate_norm || '')}</b><small>${esc(m.place || '')}</small></span><span class="badge ${(Sec.MST[m.status] || ['', 'b-neutral'])[1]}">${esc((Sec.MST[m.status] || [m.status])[0])}</span></a>`).join('')
       || UI.empty('ไม่มีการแจ้งย้ายรถที่เกี่ยวกับคุณใน 14 วัน', 'car')}</div></div>` : '';
-    const homeCards = [
+    const homeCards = [window.News ? News.homeCard() : '',
       !hid('svc') ? `<div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>` : '',
       repOn ? `<div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div>` : '',
       vehCard, moveCard].join('');
@@ -1231,7 +1235,7 @@
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
-    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
+    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['news', 'ผู้ลงประกาศ'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น · ผู้ดูแลระบบแจ้งซ่อมแยกจากผู้ดูแล Student Life และทำได้ทุกบทบาท · ต้องมีผู้ดูแลอย่างน้อย 1 คน</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -1255,7 +1259,7 @@
   const seenAt = () => ls.get(seenKey()) || '';
   // notices of a service switched off are not shown (by tag: repair… / svc… / veh…)
   // emergency notices (sec-alert / -declared / -ended / -help / -dismissed) show even when the vehicle part ("sec") is switched off
-  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
+  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
   function bell() {
     const items = hid('repair') ? [] : Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
@@ -1286,6 +1290,8 @@
       const fresh = Store.notices.filter((x) => x.at > lastNotice && noteShown(x));
       // 5ส. team changed for this person (fs_team_save): menu added / removed without reopening the page
       if (window.Fives && fresh.some((x) => x.tag === 'fives-team')) Fives.refresh();
+      // a new announcement: refresh the unread number in the menu
+      if (window.News && fresh.some((x) => x.tag === 'news')) News.onNotice();
       if (fresh.length) UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
     }
     lastNotice = top ? top.at : (lastNotice || '');
@@ -1295,7 +1301,7 @@
   /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
      TK ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
      new requests in the database (admins may still test). ---- */
-  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'] };
+  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'] };
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
@@ -1484,7 +1490,7 @@
   }
 
   function mePage() {
-    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', admin: 'ผู้ดูแลระบบ TK ONE' };
+    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', news: 'ผู้ลงประกาศ', clerk: 'ธุรการกลาง (สารบรรณ)', director: 'ผู้อำนวยการ (สารบรรณ)', admin: 'ผู้ดูแลระบบ TK ONE' };
     const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
     const SR = { staff: 'เจ้าหน้าที่ฝ่าย', lead: 'หัวหน้าฝ่าย', approver: 'ผู้อนุมัติ', override: 'อนุมัติข้ามเงื่อนไข' };
     const roles = [...new Set([...Store.roles].map((r) => RL[r] || r)
@@ -1511,7 +1517,7 @@
     // a guard tablet stays on the security pages
     if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
-      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives'
+      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (path.startsWith('r/')) return detail(path.slice(2));
@@ -1520,6 +1526,7 @@
     const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
     if (/^5s(\/|$)/.test(path) && fivesOn()) return fivesPage(path.slice(3), q);
+    if (/^news(\/|$)/.test(path) && window.News && News.on()) return News.route(path.slice(5), q);
     if (path === 'sys') return sysPage();
     if (path === 'log') return logPage(q);
     if (path === 'new') return form(null);
@@ -1704,6 +1711,7 @@
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
         window.Sec && Sec.loaded ? Sec.loadList().catch(() => { /* same for security */ }) : null,
         wasStudent ? null : Store.loadOrg().catch(() => null), // names for the repair form (tk_org)
+        window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       // the narrow sidebar is gone with the top menu button (owner, 20 Dec 2026)
