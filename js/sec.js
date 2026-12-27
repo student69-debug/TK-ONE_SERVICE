@@ -81,15 +81,26 @@
     S.vsig = v.error ? null : sig;
     return v;
   };
+  /* move-car requests and incidents the same way (owner, 27 Dec 2026): count + newest updated_at inside the same date window (tk_touch on both tables;
+     a row leaving the window changes the count); unchanged → keep what is held. A failed check reads the list as before. */
+  const sigs = {};
+  const changedOr = async (key, q, read) => {
+    const c = await q(sb().from(key).select('updated_at', { count: 'exact' })).order('updated_at', { ascending: false }).limit(1);
+    const sig = c.error ? null : (c.count || 0) + '|' + ((c.data && c.data[0] && c.data[0].updated_at) || '');
+    if (sig && sig === sigs[key]) return { keep: true };
+    const r = await read(); sigs[key] = r.error ? null : sig; return r;
+  };
   S.loadList = async (light) => {
     const since = new Date(Date.now() - 14 * 864e5).toISOString(), since2 = new Date(Date.now() - 180 * 864e5).toISOString();
     const [v, m, i] = await Promise.all([
       vehRows(light),
-      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300),
-      sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
-        .order('reported_at', { ascending: false }).limit(200)]);
+      vehOff() && !T().Store.isAdmin() ? { data: [] } : changedOr('sec_move_requests', (q) => q.gte('at', since),
+        () => sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300)),
+      changedOr('sec_incidents', (q) => q.gte('reported_at', since2), () => sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
+        .order('reported_at', { ascending: false }).limit(200))]);
     if (!v.keep) { S.vehicles = v.data || []; S.light = !!light; }
-    S.moves = m.data || []; S.incidents = i.data || [];
+    if (!m.keep) S.moves = m.data || [];
+    if (!i.keep) S.incidents = i.data || [];
   };
   const myCars = () => S.vehicles.filter((x) => x.owner_user === me() || x.claim_user === me());
   const myCarIds = () => new Set(S.vehicles.filter((x) => x.owner_user === me()).map((x) => x.id));

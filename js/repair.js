@@ -435,14 +435,30 @@
     if (next) next.addEventListener('click', () => go(cur() + 1));
     tr.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') { e.preventDefault(); go(cur() + 1); } if (e.key === 'ArrowLeft') { e.preventDefault(); go(cur() - 1); } });
   }
+  /* home data for cards further down loads when the card first comes on screen (owner, 27 Dec 2026): today's room bookings (ห้องประชุมวันนี้ + carousel)
+     and the repair dashboard (carousel). Once seen during this visit to the home page, later redraws / the 60 s refresh load it straight away. */
+  const homeSeen = new Set(); let homeIO = null, homeLazy = [];
+  addEventListener('hashchange', () => { if (!isHome()) homeSeen.clear(); });
+  const lazyHome = (key, sel, run) => { if (homeSeen.has(key) || typeof IntersectionObserver === 'undefined') { homeSeen.add(key); run(); } else homeLazy.push([key, sel, run]); };
+  function watchHome() {
+    const todo = homeLazy; homeLazy = [];
+    todo.forEach(([key, sel, run]) => {
+      const els = [...document.querySelectorAll(sel)];
+      if (!els.length) { homeSeen.add(key); run(); return; }
+      const io = new IntersectionObserver((es) => { if (!es.some((e) => e.isIntersecting) || homeSeen.has(key)) return; homeSeen.add(key); io.disconnect(); run(); });
+      els.forEach((el) => io.observe(el)); (homeIO = homeIO || []).push(io);
+    });
+  }
   function home() {
-    if (Store.dash === undefined && !hid('repair')) Store.loadDash().then(() => { if (isHome()) home(); });
+    if (homeIO) { homeIO.forEach((io) => io.disconnect()); homeIO = null; } homeLazy = [];
+    if (Store.dash === undefined && !hid('repair')) lazyHome('dash', '#hm-cr', () => Store.loadDash().then(() => { if (isHome()) home(); }));
     const svcOn = !!(window.Svc && Svc.loaded) && !hid('svc'), repOn = !hid('repair');
     const td = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
-    if (svcOn && (!homeCal || homeCal.day !== td || Date.now() - homeCalAt > 55000)) {
+    if (svcOn && (!homeCal || homeCal.day !== td || Date.now() - homeCalAt > 55000)) lazyHome('cal', '#hm-cr, #hm-cal', () => {
+      if (homeCal && homeCal.day === td && Date.now() - homeCalAt <= 55000) return;
       homeCalAt = Date.now();
       sb.rpc('svc_calendar', { p_from: td, p_to: td }).then(({ data, error }) => { homeCal = { day: td, list: error ? null : data || [] }; if (isHome()) home(); });
-    }
+    });
     const L = Store.list, mine = L.filter((x) => x.requester_id === me()), D = Store.dash;
     const now = new Date(), t0 = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
     // everything waiting on me, all services together
@@ -518,7 +534,7 @@
     const moveCard = secVeh ? `<div class="card"><div class="card-head"><h3>${icon('car')} แจ้งย้ายรถ</h3><a class="small" href="#/sec/move">แจ้ง / ดูทั้งหมด →</a></div><div class="card-body">${secMoves.slice(0, 5).map((m) => `<a class="hm-row" href="#/sec/move/${esc(m.id)}"><span class="grow"><b>${esc(m.plate_text || m.plate_norm || '')}</b><small>${esc(m.place || '')}</small></span><span class="badge ${(Sec.MST[m.status] || ['', 'b-neutral'])[1]}">${esc((Sec.MST[m.status] || [m.status])[0])}</span></a>`).join('')
       || UI.empty('ไม่มีการแจ้งย้ายรถที่เกี่ยวกับคุณใน 14 วัน', 'car')}</div></div>` : '';
     const homeCards = [window.News ? News.homeCard() : '',
-      !hid('svc') ? `<div class="card"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>` : '',
+      !hid('svc') ? `<div class="card" id="hm-cal"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>` : '',
       repOn ? `<div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div>` : '',
       vehCard, moveCard].join('');
     setPage('TK ONE SERVICES', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
@@ -530,7 +546,7 @@
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
           + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
       ${homeCards ? `<div class="hm-two">${homeCards}</div>` : ''}${window.Fb ? Fb.mascot() : ''}`);
-    bindCarousel('hm-cr');
+    bindCarousel('hm-cr'); watchHome();
     if (window.Fb) Fb.bindMascot($('#content')); // the owl (home page only): feedback / complaints for any service
   }
   /* ---- ภาพรวมงานซ่อม (the old home, moved into the repair menu; owner, 9 Dec 2026).
@@ -1794,7 +1810,7 @@
     // the dashboard only while the home page is shown
     const onHome = isHome() || /^#\/board/.test(location.hash);
     const dashKey = () => JSON.stringify(Store.dash ? { ...Store.dash, at: 0 } : null), dashBefore = dashKey();
-    try { await Promise.all([Store.loadNew(), inv ? Store.loadItems() : null, checkNotices(), onHome && !hid('repair') ? Store.loadDash() : null,
+    try { await Promise.all([Store.loadNew(), inv ? Store.loadItems() : null, checkNotices(), onHome && !hid('repair') && (!isHome() || homeSeen.has('dash')) ? Store.loadDash() : null,
       window.Veh && Veh.loaded ? (Veh.loadNew || Veh.loadList)().catch(() => {}) : null]); } catch (e) { return; }
     if (onHome && dashKey() !== dashBefore) return render();
     // the portal's "today" room list is re-read by home() itself (at most once a minute)
