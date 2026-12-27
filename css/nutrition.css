@@ -49,3 +49,43 @@ html[data-theme="dark"] .nt-item.is-fail{background:rgba(127,29,29,.25)}
   .nt-more{grid-template-columns:1fr}
   .nt-bar .btn{flex:1}
 }
+/* step 4: shop history, student reports, report, settings, print sheets */
+.nt-shop-n a{color:inherit;text-decoration:none}.nt-shop-n a:hover b{text-decoration:underline}
+.nt-sh{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.nt-sh h2,.nt-sh h3{margin:0;overflow-wrap:anywhere}.nt-sh p{margin:2px 0 0}
+.nt-sh .btn,.nt-acts .btn{min-height:44px}
+.nt-acts{display:flex;gap:8px;flex-wrap:wrap}
+.nt-bars{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:18px}
+.nt-bar-c{flex:1;max-width:44px;height:var(--h);border-radius:6px 6px 0 0;background:#2563eb;position:relative}
+.nt-bar-c.nt-excellent{background:#16a34a}.nt-bar-c.nt-improve{background:#dc2626}
+.nt-bar-c i{position:absolute;top:-17px;left:0;right:0;text-align:center;font-style:normal;font-size:11px}
+.nt-oft{margin:0;padding-left:20px}.nt-oft li{margin:4px 0;overflow-wrap:anywhere}
+.nt-bad{padding-left:20px}.nt-bad li{margin-bottom:12px;overflow-wrap:anywhere}.nt-bad p{margin:4px 0}
+.nt-bad-img,.nt-big img{display:block;max-width:100%;max-height:60vh;border-radius:10px;margin-top:6px}
+.nt-reps{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.nt-rep{padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0;margin:0 0 10px}
+.nt-reps .nt-rep{margin:0}
+.nt-rep-h{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;overflow-wrap:anywhere}
+.nt-rep p{margin:0}.nt-rep-d{overflow-wrap:anywhere;white-space:pre-wrap}
+.nt-rep-pic{padding:0;border:0;background:none;cursor:pointer;width:120px;height:90px;border-radius:10px;overflow:hidden}
+.nt-rep-pic img{width:100%;height:100%;object-fit:cover}
+.nt-rep-a{display:flex;gap:6px;padding:8px 10px;border-radius:10px;background:var(--ink-50,#f8fafc);overflow-wrap:anywhere}
+.nt-rep-f .btn{min-height:44px}
+.nt-rad{border:0;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}.nt-rad label{display:flex;gap:8px;align-items:center;min-height:36px}
+.nt-rf .card-body{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.nt-rf .field{margin:0;min-width:150px}
+.nt-rf .btn{min-height:44px}.nt-rf-q{display:flex;gap:6px;flex-wrap:wrap}
+html[data-theme="dark"] .nt-rep-a{background:rgba(255,255,255,.06)}
+@media print{
+  .nt-print{font-family:'TH Sarabun New','Sarabun',sans-serif;font-size:15pt;color:#000}
+  .nt-print h1{font-size:20pt;text-align:center;margin:0}.nt-p-sub{text-align:center;margin:0 0 10pt}
+  .nt-print h4{font-size:16pt;margin:12pt 0 4pt}
+  .nt-print table{width:100%;border-collapse:collapse}.nt-print th,.nt-print td{border:1px solid #000;padding:2pt 5pt;text-align:left}
+  .nt-print .tbl-wrap{overflow:visible}
+  .nt-sign{display:flex;justify-content:space-around;margin-top:30pt;text-align:center;page-break-inside:avoid}
+  .nt-qr-sheet{display:grid;grid-template-columns:1fr 1fr;gap:10mm;font-family:'Sarabun',sans-serif}
+  .nt-qr-c{border:2px solid #000;border-radius:6mm;padding:6mm;text-align:center;page-break-inside:avoid}
+  .nt-qr-c h2{margin:0 0 2mm;font-size:18pt}.nt-qr-c p{margin:0 0 3mm;font-size:11pt}
+  .nt-qr-c svg{width:55mm;height:55mm}.nt-qr-c small{display:block;font-size:7pt;word-break:break-all}.nt-qr-n{font-size:9pt!important;margin-top:2mm!important}
+}
+.nt-hist .btn,.tbl.nt-hist td.pin-lbl .btn{min-height:44px}
