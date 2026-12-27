@@ -1288,7 +1288,7 @@
       ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
       ${vehWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/veh/r/${esc(x.id)}">${icon('car-front', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(Veh.waitText(x))} · ${esc(x.destination || '')}</span></a>`).join('')}
       ${secWait.slice(0, 20).map((w) => `<a class="bell-item" href="${esc(w.href)}">${icon(w.ic, 'i16')}<span>${esc(w.mod)} · ${esc(w.st)} · ${esc(w.text)}</span></a>`).join('')}
-      ${sbN ? `<a class="bell-item" href="#/sb/inbox">${icon('file-text', 'i16')}<span>งานสารบรรณ · เรื่องรอคุณ ${sbN} เรื่อง</span></a>` : ''}
+      ${sbN ? `<a class="bell-item" href="#/sb/queue">${icon('file-text', 'i16')}<span>งานสารบรรณ · เรื่องรอคุณ ${sbN} เรื่อง</span></a>` : ''}
       ${items.length || low.length || svcWait.length || vehWait.length || secWait.length || sbN ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${notes.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${notes.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }
@@ -1719,6 +1719,9 @@
       if (!p || ['pending', 'parent', 'none'].includes(p.role) || (p.role === 'security' && !guardDev)) { Store.profile = null; return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)'); }
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
+      // งานสารบรรณ (js/saraban.js, shared with TK HR / Student Life / THK-Academic): this site is the central clerk's home (dept gen)
+      if (window.Sb) Sb.init({ sb, me: () => ({ id: me(), name: Store.profile && Store.profile.name }), site: 'onestop', dept: 'gen', base: '#/sb',
+        setPage, render, nav, hidden: () => hid('saraban'), tabs: false });
       if (Store.tk && Store.tk.maintenance && !Store.isAdmin()) return maintenanceScreen();
       // a service switched off for this person: as if never loaded (its menu, pages and notices stay hidden)
       if (window.Svc && (hid('svc') || !svcOk)) Svc.loaded = false;
@@ -1729,7 +1732,7 @@
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
         window.Sec && Sec.loaded ? Sec.loadList().catch(() => { /* same for security */ }) : null,
         window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
-        window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null, // สารบรรณ: memos waiting on me (menu / bell number)
+        window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null, // สารบรรณ: requests waiting on the central clerk (menu / bell number)
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       // the narrow sidebar is gone with the top menu button (owner, 20 Dec 2026)
