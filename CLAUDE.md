@@ -994,3 +994,9 @@ Owner: "ใช่ 0123 เริ่มทำงานสารบรรณได
 - Sidebar: group งานสารบรรณ moved below กิจกรรม 5ส.
 - Page only, no DB change. Answered the owner: feedback is read at `#/fb?box=in` (eagle on the home page → "ความเห็นที่ส่งถึงงานที่ฉันดูแล") + bell / push; readers = `private.tk_fb_reader`.
 - Checked headless 375 / 768 / 1280: no page wider than the screen, head buttons 44 px on phones.
+
+## Round 61 (27 Dec 2026) — speed: สารบรรณ this year + open, news shared (?v=20261225p)
+- Owner approved both proposals ("อนุมัติ เพิ่มความเร็วทั้ง 2 ข้อเลย"). Page only, no DB change.
+- js/sb.js `load()`: sb_docs = created this calendar year (Bangkok) OR status not done / cancelled, with `sb_doc_people(...)` embedded in the same request (was a separate 3,000-row read); one running request shared (`pending`); sb_units kept 10 min (`S.unitsAt`, cleared after a unit save). Button "แสดงปีก่อนหน้า" (`S.olderBtn()`, `[data-sb-older]` → `S.allYears`) on ทะเบียนบันทึกข้อความ and the office's หนังสือรับ / ส่ง. `S.one(id)` reads one older item when a link / notice opens something not in the list (RLS decides). Requests per สารบรรณ page: 3 → 2.
+- js/news.js: one running `tk_news_list` shared by the home card and the ประกาศ page; `loadUnread` skips `tk_news_me` when the list is < 60 s old. The boot call to tk_news_me stays (it also says who may post).
+- Checked: PostgREST parses the or-filter (real API answered 42501 for anon, not a parse error); the DB has 1 sb item so nothing is hidden today; harness admin / teacher 375 / 1280 for memo + in / out flows unchanged (escape, payloads, locks). Harness fake.js now embeds sb_doc_people.

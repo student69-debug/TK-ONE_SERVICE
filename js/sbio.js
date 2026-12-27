@@ -25,6 +25,7 @@
     if (kind === 'in' && S.me.clerk) acts.push(`<a class="btn green" href="#/sb/in/new">${icon('mail-plus')}ลงรับหนังสือ</a>`);
     if (kind === 'out') acts.push(`<a class="btn primary" href="#/sb/out/new">${icon('send')}ขอเลขหนังสือส่ง</a>`);
     if (office && L.length) acts.push(`<button type="button" class="btn secondary" id="sio-csv">${icon('download')}ดาวน์โหลด CSV</button>`);
+    if (office && S.olderBtn()) acts.push(S.olderBtn());
     T().setPage(title, `${acts.length ? `<div class="page-head acts-only"><div class="actions">${acts.join('')}</div></div>` : ''}
       ${kind === 'in' && !S.me.clerk && !office ? `<p class="muted small">หนังสือรับที่ผู้อำนวยการมอบหมายให้คุณ (ลงรับโดยธุรการกลาง)</p>` : ''}
       <div class="card"><div class="card-body"><div class="tk-q"><input class="input" id="sio-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / จาก / ถึง" aria-label="ค้นหา"></div><div id="sio-box">${table(L, 'ไม่มีรายการ')}</div></div></div>`);

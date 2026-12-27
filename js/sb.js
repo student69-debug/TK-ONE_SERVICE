@@ -28,16 +28,37 @@
   S.loadMe = async () => { try { S.me = (await rpc('sb_me')) || { waiting: 0 }; } catch (e) { /* keep */ } return S.me; };
   S.onNotice = () => { S.at = 0; S.loadMe().then(() => { if (T().nav) T().nav(); if (/^#\/sb(\/|$|\?)/.test(location.hash)) T().render(); }); };
 
+  // speed (owner, 27 Dec 2026): only this calendar year's items + anything still open, people embedded in the same request,
+  // the unit list kept 10 minutes (the units page clears it after a change); "แสดงปีก่อนหน้า" sets S.allYears
+  const PEOPLE = 'sb_doc_people(doc_id,user_id,user_name,unit_id,role,status,result,at)';
+  const yearStart = () => { const y = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Bangkok', year: 'numeric' })); return new Date(Date.UTC(y, 0, 1) - 7 * 3600e3).toISOString(); };
+  const split = (rows) => { const ppl = []; (rows || []).forEach((x) => { (x.sb_doc_people || []).forEach((p) => ppl.push(p)); delete x.sb_doc_people; }); return ppl; };
+  let pending = null;
   async function load(force) {
     if (!force && S.list && Date.now() - S.at < 60000) return S.list;
-    const [{ data, error }, u, pp] = await Promise.all([
-      sb().from('sb_docs').select('*').order('created_at', { ascending: false }).limit(500),
-      S.units && !force ? { data: S.units } : sb().from('sb_units').select('id,kind,parent_id,name,head_id,sort,active').order('sort').order('name'),
-      sb().from('sb_doc_people').select('doc_id,user_id,user_name,unit_id,role,status,result,at').limit(3000)]);
-    if (error) throw new Error(error.message);
-    S.list = data || []; S.units = u.data || []; S.people = (pp && pp.data) || []; S.at = Date.now();
-    return S.list;
+    if (pending) return pending;
+    pending = (async () => {
+      let q = sb().from('sb_docs').select('*,' + PEOPLE).order('created_at', { ascending: false }).limit(S.allYears ? 2000 : 500);
+      if (!S.allYears) q = q.or(`created_at.gte.${yearStart()},status.not.in.(done,cancelled)`);
+      const [{ data, error }, u] = await Promise.all([q,
+        S.units && Date.now() - (S.unitsAt || 0) < 600000 ? { data: S.units } : sb().from('sb_units').select('id,kind,parent_id,name,head_id,sort,active').order('sort').order('name')]);
+      if (error) throw new Error(error.message);
+      if (u.data !== S.units) S.unitsAt = Date.now();
+      S.people = split(data); S.list = data || []; S.units = u.data || []; S.at = Date.now();
+      return S.list;
+    })();
+    try { return await pending; } finally { pending = null; }
   }
+  // an older item opened from a link or a notice: read that one row (RLS decides) and keep it in the list
+  S.one = async (id) => {
+    let x = (S.list || []).find((r) => r.id === id);
+    if (x || !/^[0-9a-f-]{36}$/.test(String(id))) return x;
+    const { data } = await sb().from('sb_docs').select('*,' + PEOPLE).eq('id', id).limit(1);
+    if (!data || !data.length) return null;
+    S.people = S.people.concat(split(data)); S.list.push(data[0]); return data[0];
+  };
+  S.olderBtn = () => (S.allYears ? '' : `<button type="button" class="btn secondary" data-sb-older>${icon('history')}แสดงปีก่อนหน้า</button>`);
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-sb-older]')) { S.allYears = true; S.at = 0; T().render(); } });
   const me = () => T().me();
   const unitName = (id) => ((S.units || []).find((u) => u.id === id) || {}).name || '';
   const myRow = (x) => S.people.find((p) => p.doc_id === x.id && p.user_id === me() && p.role === 'assign');
@@ -87,7 +108,7 @@
     if (location.hash !== here) return;
     let L = kind === 'mine' ? S.list.filter((x) => x.owner_id === me() && x.kind === 'memo') : kind === 'inbox' ? S.waiting() : S.list.filter((x) => x.doc_seq && x.kind === 'memo');
     if (kind === 'reg') L = L.slice().sort((a, b) => (b.doc_year - a.doc_year) || (b.doc_seq - a.doc_seq));
-    T().setPage(title, `${kind === 'reg' ? `<div class="page-head acts-only"><div class="actions"><button type="button" class="btn green" id="srb-csv">${icon('download')}ดาวน์โหลด CSV</button></div></div>` : ''}
+    T().setPage(title, `${kind === 'reg' ? `<div class="page-head acts-only"><div class="actions"><button type="button" class="btn green" id="srb-csv">${icon('download')}ดาวน์โหลด CSV</button>${S.olderBtn()}</div></div>` : ''}
       <div class="card"><div class="card-body"><div class="tk-q"><input class="input" id="srb-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / เจ้าของเรื่อง / หน่วยงาน" aria-label="ค้นหา"></div><div id="srb-box">${table(L, 'ไม่มีรายการ')}</div></div></div>`);
     const box = document.getElementById('srb-box');
     document.getElementById('srb-q').addEventListener('input', (e) => {
@@ -219,7 +240,8 @@
     const here = location.hash; loading('บันทึกข้อความ');
     try { await load(true); } catch (e) { return fail('บันทึกข้อความ', e); }
     if (location.hash !== here) return;
-    const x = S.list.find((r) => r.id === id);
+    const x = await S.one(id).catch(() => null);
+    if (location.hash !== here) return;
     if (x && x.kind !== 'memo' && S.io) return S.io.detail(x);
     if (!x) return T().setPage('บันทึกข้อความ', `<div class="card"><div class="card-body">${UI.empty('ไม่พบบันทึกนี้ หรือคุณไม่มีสิทธิ์ดู', 'search-x')}</div></div>`);
     const btn = (a, label, cls, ic) => `<button type="button" class="btn ${cls}" data-act="${a}">${icon(ic)}${label}</button>`;
@@ -384,7 +406,7 @@
             await rpc('sb_unit_save', { p: { id: u ? u.id : null, kind, parent_id: form.parent_id ? form.parent_id.value : null, name: form.name.value.trim(), head_id: form.head_id.value || null,
               sort: Number(form.sort.value) || 0, active: form.active ? form.active.checked : true } });
           } catch (e) { UI.toast(e.message, 'error'); return false; }
-          UI.toast('บันทึกแล้ว', 'success'); S.units = null; unitsPage(); return true;
+          UI.toast('บันทึกแล้ว', 'success'); S.units = null; S.unitsAt = 0; unitsPage(); return true;
         } });
       if (u && u.head_id) d.form.head_id.value = u.head_id;
       const del = d.form.closest('.dialog') && d.form.closest('.dialog').querySelector('[data-del]');
