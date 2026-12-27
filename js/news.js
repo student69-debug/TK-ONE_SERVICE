@@ -19,14 +19,24 @@
   N.can = false;
   N.canPost = () => N.can;
   N.menu = () => [['news', 'megaphone', 'ประกาศทั้งหมด'], ...(N.canPost() ? [['news/manage', 'pencil-line', 'จัดการประกาศ']] : [])];
-  N.loadUnread = async () => { if (N.list && Date.now() - N.at < 60000) return N.unread; try { const m = (await rpc('tk_news_me')) || {}; N.unread = m.unread || 0; N.can = !!m.can_post; } catch (e) { /* keep the old values */ } return N.unread; };
+  // the menu number comes from the list itself (owner, 27 Dec 2026): one tk_news_feed call gives the list + can_post; tk_news_me only as a fallback
+  N.loadUnread = async () => {
+    if (N.list && Date.now() - N.at < 60000) return N.unread;
+    try { await load(true); } catch (e) { try { const m = (await rpc('tk_news_me')) || {}; N.unread = m.unread || 0; N.can = !!m.can_post; } catch (e2) { /* keep the old values */ } }
+    return N.unread;
+  };
   // speed (owner, 27 Dec 2026): the home card and the ประกาศ page share one list and one running request
-  let pending = null;
+  let pending = null, noFeed = false;
   async function load(force) {
     if (!force && N.list && Date.now() - N.at < 60000) return N.list;
     if (pending) return pending;
     pending = (async () => {
-      const l = (await rpc('tk_news_list', { p_manage: false })) || [];
+      let l;
+      if (!noFeed) {
+        try { const f = (await rpc('tk_news_feed')) || {}; l = f.list || []; N.can = !!f.can_post; }
+        catch (e) { noFeed = true; }   // function not installed (or refused): the old call below
+      }
+      if (!l) l = (await rpc('tk_news_list', { p_manage: false })) || [];
       N.list = l; N.at = Date.now(); N.unread = l.filter((x) => !x.is_read).length;
       return l;
     })();
