@@ -288,7 +288,7 @@
       try { const m = await Store.leaveUrls(signs.map((i) => i.dataset.lvSign)); signs.forEach((i) => { const u = m.get(i.dataset.lvSign); if (u) i.src = u; }); } catch (e) { /* the name stays */ }
     }
     // other private buckets: <img data-pic="bucket:path"> (home-visit photos, ปค.03 signatures; storage policies decide who gets a link)
-    const pics = [...root.querySelectorAll('img[data-pic]:not([src])')];
+    const pics = [...root.querySelectorAll('img[data-pic]:not([src])')].filter((i) => !i.closest('tr.pg-hide'));
     const byBucket = {};
     pics.forEach((i) => { const [b, ...p] = i.dataset.pic.split(':'); (byBucket[b] = byBucket[b] || []).push([i, p.join(':')]); });
     for (const [b, list] of Object.entries(byBucket)) {
@@ -405,7 +405,8 @@
   const PAGE_SIZES = [5, 10, 20, 50, 100];
   const pageSize = () => { const n = Number(localStorage.getItem('sa-page-size')); return PAGE_SIZES.includes(n) ? n : 5; };
   // a page of a table became visible: lazy cells (e.g. long screening notes) fill themselves
-  const shown = (t) => { if (t.querySelector('[data-snote]') && window.Store && Store.fillScreenNotes) Store.fillScreenNotes(t); };
+  // TK ONE (27 Dec 2026): pictures in a table load for the rows on screen only; the next page signs its own when shown
+  const shown = (t) => { if (t.querySelector('[data-snote]') && window.Store && Store.fillScreenNotes) Store.fillScreenNotes(t); if (t.querySelector('tr:not(.pg-hide) img[data-pic]:not([src])')) hydratePhotos(t); };
   function pageTable(t) {
     const body = t.tBodies[0];
     if (!body) return;

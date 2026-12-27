@@ -294,7 +294,7 @@
   function setPage(title, html) {
     $('#page-title').textContent = title;
     $('#content').innerHTML = tkBanner() + subNav() + html;
-    nav(); themeBtn(); bell(); UI.refreshIcons(); UI.hydratePhotos($('#content')); UI.paginate($('#content'));
+    nav(); themeBtn(); bell(); UI.refreshIcons(); UI.paginate($('#content')); UI.hydratePhotos($('#content'));
     const hb = document.querySelector('.topbar .home-btn'); if (hb) hb.classList.toggle('on', route === '' || route.startsWith('?')); // house lit only on หน้าแรก (owner, 20 Dec 2026)
     if (window.Push) Push.fillAll($('#content'));
     document.querySelector('.shell').classList.remove('nav-open');

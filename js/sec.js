@@ -69,16 +69,27 @@
   // security staff / admins read every car, so the full list (≈370 KB for 460 cars) loads only on #/sec pages
   const LIGHT = 'id,owner_user,claim_user,status,kind,plate_text,plate_norm';
   const FULL = 'id,owner_user,owner_name,dept,phone,claim_phone,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at';
-  S.light = false;
+  S.light = false; S.vsig = null;
+  /* the vehicle list is read again only when it changed (owner, 27 Dec 2026): one tiny request first = number of cars I may read + newest updated_at
+     (tk_touch stamps every update, a new car is newer, a deleted one changes the count); same answer and the columns I have are enough → keep the list */
+  const vehRows = async (light) => {
+    if (vehOff() && !T().Store.isAdmin()) return { data: [] };
+    const c = await sb().from('sec_vehicles').select('updated_at', { count: 'exact' }).order('updated_at', { ascending: false }).limit(1);
+    const sig = c.error ? null : (c.count || 0) + '|' + ((c.data && c.data[0] && c.data[0].updated_at) || '');
+    if (sig && sig === S.vsig && S.vehicles && (light || !S.light)) return { data: S.vehicles, keep: true };
+    const v = await sb().from('sec_vehicles').select(light ? LIGHT : FULL).order('created_at', { ascending: false }).limit(3000);
+    S.vsig = v.error ? null : sig;
+    return v;
+  };
   S.loadList = async (light) => {
     const since = new Date(Date.now() - 14 * 864e5).toISOString(), since2 = new Date(Date.now() - 180 * 864e5).toISOString();
     const [v, m, i] = await Promise.all([
-      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select(light ? LIGHT : FULL)
-        .order('created_at', { ascending: false }).limit(3000),
+      vehRows(light),
       vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300),
       sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
         .order('reported_at', { ascending: false }).limit(200)]);
-    S.vehicles = v.data || []; S.moves = m.data || []; S.incidents = i.data || []; S.light = !!light;
+    if (!v.keep) { S.vehicles = v.data || []; S.light = !!light; }
+    S.moves = m.data || []; S.incidents = i.data || [];
   };
   const myCars = () => S.vehicles.filter((x) => x.owner_user === me() || x.claim_user === me());
   const myCarIds = () => new Set(S.vehicles.filter((x) => x.owner_user === me()).map((x) => x.id));
@@ -560,7 +571,7 @@
       location.hash = '#/sec/pass/' + m[1].toLowerCase();
     });
     const box = document.querySelector('#gt-vis');
-    if (box) loadVisitors(dayStart(today()), null, true).then((L) => { if (!box.isConnected) return; box.innerHTML = visitTable(L, true); bindVisitOut(box, f.gate.value); UI.hydratePhotos && UI.hydratePhotos(box); UI.refreshIcons(); })
+    if (box) loadVisitors(dayStart(today()), null, true).then((L) => { if (!box.isConnected) return; box.innerHTML = visitTable(L, true); bindVisitOut(box, f.gate.value); UI.paginate(box); UI.hydratePhotos && UI.hydratePhotos(box); UI.refreshIcons(); })
       .catch((e) => { if (box.isConnected) box.innerHTML = `<div class="notice warn">${esc(e.message || e)}</div>`; });
   }
   function bindVisitOut(box, gate) {
