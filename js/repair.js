@@ -1727,7 +1727,7 @@
       await Promise.all([Store.load(), Store.staff() ? Store.loadItems().catch(() => { Store.items = []; }) : null,
         window.Svc && Svc.loaded ? Svc.loadList().catch(() => { /* the module may be unavailable: the rest works */ }) : null,
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
-        window.Sec && Sec.loaded ? Sec.loadList().catch(() => { /* same for security */ }) : null,
+        window.Sec && Sec.loaded ? Sec.loadList(!/^#\/sec/.test(location.hash)).catch(() => { /* same for security */ }) : null,
         window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
         window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null, // สารบรรณ: requests waiting on the central clerk (menu / bell number)
         Store.loadNotices().catch(() => null)]);
@@ -1779,7 +1779,7 @@
     const secBefore = secSig();
     // the lists only on the home page / security pages or when a sec notice arrived (the bell); sec_active every minute
     const secNews = Store.notices[0] && String(Store.notices[0].tag || '').startsWith('sec') && Store.notices[0].at > (lastNotice || '');
-    if (window.Sec && Sec.loaded) await Promise.all([Sec.checkActive(), isHome() || /^#\/sec/.test(location.hash) || secNews ? Sec.loadList().catch(() => {}) : null]);
+    if (window.Sec && Sec.loaded) await Promise.all([Sec.checkActive(), isHome() || /^#\/sec/.test(location.hash) || secNews ? Sec.loadList(!/^#\/sec/.test(location.hash)).catch(() => {}) : null]);
     const tkChanged = JSON.stringify(Store.tk) !== tkBefore;
     // a service switched off / on again: start again, so its menu, data and pages disappear / come back (users; admins see everything anyway)
     const svcFlags = (s) => JSON.stringify(s ? Object.keys(TKS).map((k) => s[k] !== false) : null);

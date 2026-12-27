@@ -404,6 +404,7 @@
       : x.mode === 'shared' ? `ทางผ่าน ร่วมกับ ${esc(host ? host.doc_no : 'เที่ยวรถอื่น')} · ${esc(vehName(car))}<br>พนักงานขับรถ ${esc(x.driver_name || '-')}`
       : esc(MODE[x.mode] + (x.mode_detail ? ' · ' + x.mode_detail : ''))) : '';
     T().setPage(x.doc_no || 'ร่างคำขอใช้รถ', `<div class="page-head acts-only"><div class="actions" style="flex-wrap:wrap">${btns.join('')}</div></div>
+      ${x.status === 'approved' && ['school', 'shared'].includes(x.mode) && started(x) && mine && !pickup && x.driver_user !== me() && !officer() ? `<div class="notice info">${icon('key-round', 'i16')}<span>รถคันนี้มีพนักงานขับรถ: พนักงานขับรถหรืองานยานพาหนะเป็นผู้บันทึกคืนรถ ผู้ขอไม่ต้องกดคืนรถ</span></div>` : ''}
       ${x.message && ['needs_revision', 'pending_officer'].includes(x.status) ? `<div class="notice warn">${icon('message-square', 'i16')}<span><b>สิ่งที่ต้องแก้:</b> ${esc(x.message)}</span></div>` : ''}
       ${x.status === 'pending_director' && officer() ? `<div class="notice info">${icon('printer', 'i16')}<span>พิมพ์ใบขออนุญาตเสนอผู้อำนวยการลงนามบนเอกสาร แล้วกด "บันทึกผลผู้อำนวยการ" ระบบแจ้งผู้ขอและผู้เกี่ยวข้องทันที</span></div>` : ''}
       <div class="card"><div class="card-head"><h3>${icon('car-front')} ${esc(x.destination || 'คำขอใช้รถ')}</h3>${stBadge(x)}</div><div class="card-body">${stepHtml}<div class="rp-kv">

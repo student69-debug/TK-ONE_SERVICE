@@ -65,15 +65,20 @@
     S.myRoles = S.allRoles.filter((r) => r.user_id === me()).map((r) => r.role);
     S.loaded = true;
   };
-  S.loadList = async () => {
+  // speed (owner, 27 Dec 2026): outside the security pages (home, bell, the minute refresh) only the columns the counts need;
+  // security staff / admins read every car, so the full list (≈370 KB for 460 cars) loads only on #/sec pages
+  const LIGHT = 'id,owner_user,claim_user,status,kind,plate_text,plate_norm';
+  const FULL = 'id,owner_user,owner_name,dept,phone,claim_phone,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at';
+  S.light = false;
+  S.loadList = async (light) => {
     const since = new Date(Date.now() - 14 * 864e5).toISOString(), since2 = new Date(Date.now() - 180 * 864e5).toISOString();
     const [v, m, i] = await Promise.all([
-      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select('id,owner_user,owner_name,dept,phone,claim_phone,kind,plate_text,plate_norm,province,sticker_no,status,note,photo,source,claim_user,claim_name,decide_note,updated_at,created_at')
+      vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_vehicles').select(light ? LIGHT : FULL)
         .order('created_at', { ascending: false }).limit(3000),
       vehOff() && !T().Store.isAdmin() ? { data: [] } : sb().from('sec_move_requests').select('*').gte('at', since).order('at', { ascending: false }).limit(300),
       sb().from('sec_incidents').select('id,kind,drill,status,place,note,reported_by,reported_name,reported_at,declared_name,declared_at,ended_name,ended_at,end_note').gte('reported_at', since2)
         .order('reported_at', { ascending: false }).limit(200)]);
-    S.vehicles = v.data || []; S.moves = m.data || []; S.incidents = i.data || [];
+    S.vehicles = v.data || []; S.moves = m.data || []; S.incidents = i.data || []; S.light = !!light;
   };
   const myCars = () => S.vehicles.filter((x) => x.owner_user === me() || x.claim_user === me());
   const myCarIds = () => new Set(S.vehicles.filter((x) => x.owner_user === me()).map((x) => x.id));
@@ -142,7 +147,7 @@
   /* ---- routes ---- */
   S.route = async (sub, q) => {
     if (!S.loaded) page('งานรักษาความปลอดภัย', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
-    try { if (!S.loaded) { await S.init(); await S.loadList(); } } catch (e) { return page('งานรักษาความปลอดภัย', `<div class="notice warn">${esc('โหลดข้อมูลไม่สำเร็จ: ' + (e.message || e))}</div>`); }
+    try { if (!S.loaded) { await S.init(); await S.loadList(); } else if (S.light) { page('งานรักษาความปลอดภัย', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>'); await S.loadList(); } } catch (e) { return page('งานรักษาความปลอดภัย', `<div class="notice warn">${esc('โหลดข้อมูลไม่สำเร็จ: ' + (e.message || e))}</div>`); }
     if (sub === 'sos') return sosPage();
     if (sub.startsWith('i/')) return incidentPage(sub.slice(2));
     if (sub === 'incidents') return incidentsPage();
