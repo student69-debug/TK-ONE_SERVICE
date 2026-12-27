@@ -1012,3 +1012,4 @@ Owner: "ใช่ 0123 เริ่มทำงานสารบรรณได
 - Fixed on the way: svc.js leadText showed "undefined วันข้างหน้า" when the max_days_ahead setting was blank → `|| 30` (same default as the date picker).
 - Lucide subset rebuilt (198 icons) with the new SRI.
 - Checked headless 375 / 768 / 1280 (teacher): banner, nav link, 14 cards, topic picture 375×640 shown at 260 / 300 px, steps, go button 44 px on phones, next link, ✕ hides; nothing wider than the screen.
+- hub-menu.json (owner, 27 Dec 2026: "เป็นปุ่มที่ 9"): item 9 วิธีใช้งาน (book-open, route guide). TK Life shows 8, so it sits under "ดูทั้งหมด" and in TK Life's menu search ("วิธีใช้งาน คู่มือ สอนใช้ …").
