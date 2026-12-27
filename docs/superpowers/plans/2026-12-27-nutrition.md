@@ -150,7 +150,7 @@
   - opening `#/nt` loads `js/nutrition.js` once;
   - the admin switch page lists "งานโภชนาการและอนามัย";
   - with `nutrition: undefined` none of these show.
-- [ ] **Step 2: Run the harness** at 1280: `node $S/harn/run.js r70a 1280`.
+- [ ] **Step 2: Run the Edge headless harness** at 1280 (`$S/harn/wrap.html?w=1280&h=800&do=r70a`, output in `<pre id="o">`).
   - Expected: FAIL (no group).
 - [ ] **Step 3: Implement.** Copy the `fivesJob` / `fivesPage` loader as `ntJob` / `ntPage` (route regex `^nt(\/|$|\?)`). Notice tags get `tag.like.nt%`; `TKS.nutrition = ['งานโภชนาการและอนามัย', 'utensils']`. Skeleton route renders "กำลังโหลด…" then a placeholder card.
 - [ ] **Step 4: Run** r70a at 375 / 768 / 1280.
