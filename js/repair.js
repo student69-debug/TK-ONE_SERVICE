@@ -246,7 +246,8 @@
   const ntOn = () => !!(Store.tk && Store.tk.nutrition !== undefined) && !hid('nutrition');
   Store.ntMe = null;
   Store.loadNtMe = async () => {
-    if (!Store.tk || Store.tk.nutrition === undefined) { Store.ntMe = null; return null; }
+    // switch off: only a TK admin (who may set it up) asks; everyone else saves the call (owner OK, 27 Dec 2026)
+    if (!Store.tk || Store.tk.nutrition === undefined || (Store.tk.nutrition !== true && !Store.isAdmin())) { Store.ntMe = null; return null; }
     const { data, error } = await Store.sb.rpc('nt_me');
     Store.ntMe = error ? null : data;
     return Store.ntMe;
@@ -1777,6 +1778,7 @@
       if (!p || ['pending', 'parent', 'none'].includes(p.role) || (p.role === 'security' && !guardDev)) { Store.profile = null; return signInScreen(p && p.role === 'pending' ? 'บัญชีนี้รอผู้ดูแลอนุมัติใน Student Life' : 'บัญชีนี้ใช้ระบบแจ้งซ่อมไม่ได้ (เฉพาะครู / บุคลากร)'); }
       Store.profile = { ...p, name: p.name || p.email };
       Store.roles = new Set((rr || []).map((r) => r.role));
+      if (Store.tk && Store.tk.nutrition === false && Store.isAdmin()) await Store.loadNtMe().catch(() => null);   // roles were unknown while the switch loaded
       // งานสารบรรณ (js/saraban.js, shared with TK HR / Student Life / THK-Academic): this site is the central clerk's home (dept gen)
       if (window.Sb) Sb.init({ sb, me: () => ({ id: me(), name: Store.profile && Store.profile.name }), site: 'onestop', dept: 'gen', base: '#/sb',
         setPage, render, nav, hidden: () => hid('saraban'), tabs: false });

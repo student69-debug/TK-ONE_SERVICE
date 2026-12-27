@@ -1,1 +1,51 @@
-/* งานโภชนาการและอนามัย (js/nutrition.js); every class starts with nt- */
+/* งานโภชนาการและอนามัย (js/nutrition.js, 27 Dec 2026). Every class starts with nt- (never reuse styles.css names). */
+.nt-week{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;margin-bottom:14px}
+.nt-week b{flex:1;min-width:0;text-align:center}
+.nt-week .btn,.nt-week-sp{min-height:44px;min-width:44px}
+.nt-shops{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.nt-shop{display:flex;flex-direction:column;gap:8px;padding:14px;border-left:5px solid var(--ink-300);min-width:0;margin:0}
+.nt-shop.nt-excellent{border-left-color:#16a34a}
+.nt-shop.nt-good{border-left-color:#2563eb}
+.nt-shop.nt-improve{border-left-color:#dc2626}
+.nt-shop.nt-none{border-left-color:#d97706}
+.nt-shop-h{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.nt-shop-n{min-width:0;overflow-wrap:anywhere}
+.nt-shop-n b,.nt-shop-n small{display:block}
+.nt-score{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.nt-score strong{font-family:'Kanit',sans-serif;font-size:22px;line-height:1}
+.nt-shop p{margin:0}
+.nt-fails ul{margin:4px 0 0;padding-left:18px;font-size:13px;overflow-wrap:anywhere}
+.nt-shop-f{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:auto}
+.nt-shop-f .btn{min-height:44px}
+.nt-pick{max-width:420px}
+.nt-grp h3{margin:0 0 8px;font-size:16px}
+.nt-items{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.nt-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px;border:1px solid var(--ink-200,#e5e7eb);border-radius:12px}
+.nt-item.is-fail{border-color:#fca5a5;background:rgba(254,226,226,.35)}
+.nt-item.is-pass{border-color:#86efac}
+.nt-item-t{display:flex;gap:8px;min-width:0;overflow-wrap:anywhere}
+.nt-no{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--ink-100,#f1f5f9);font-size:13px}
+.nt-ok{display:flex;gap:6px}
+.nt-b{min-height:44px;min-width:88px;padding:0 12px;border-radius:10px;border:2px solid var(--ink-300,#cbd5e1);background:transparent;color:inherit;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+.nt-pass[aria-pressed=true]{background:#16a34a;border-color:#16a34a;color:#fff}
+.nt-fail[aria-pressed=true]{background:#dc2626;border-color:#dc2626;color:#fff}
+.nt-more{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.nt-more[hidden]{display:none}
+.nt-ph{position:relative;display:flex;gap:10px;align-items:center;cursor:pointer;min-width:0}
+.nt-ph input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.nt-ph:focus-within .nt-ph-v{outline:3px solid var(--navy-700);outline-offset:2px}
+.nt-ph-v{flex:none;width:88px;height:66px;display:grid;place-items:center;border:2px dashed #dc2626;border-radius:10px;overflow:hidden;background:var(--ink-50,#f8fafc)}
+.nt-ph-v img{width:100%;height:100%;object-fit:cover}
+.nt-ph b,.nt-ph small{display:block}
+.nt-bar{position:sticky;bottom:8px;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--surface,#fff);box-shadow:0 6px 20px rgba(15,23,42,.15);margin-top:14px}
+.nt-sum{flex:1;display:flex;gap:10px;align-items:baseline;min-width:140px}
+.nt-sum strong{font-family:'Kanit',sans-serif;font-size:24px}
+.nt-bar .btn{min-height:44px}
+html[data-theme="dark"] .nt-bar{background:#1e293b}
+html[data-theme="dark"] .nt-item.is-fail{background:rgba(127,29,29,.25)}
+@media (max-width:640px){
+  .nt-item{grid-template-columns:1fr}
+  .nt-ok .nt-b{flex:1}
+  .nt-more{grid-template-columns:1fr}
+  .nt-bar .btn{flex:1}
+}
