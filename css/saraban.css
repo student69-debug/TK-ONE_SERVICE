@@ -15,6 +15,8 @@
 .srb-stat.amber .srb-stat-ic{background:#fef3c7;color:#92400e}
 .srb-stat.green .srb-stat-ic{background:#dcfce7;color:#166534}
 .srb-tbl td{vertical-align:top}
+.srb-tbl th,.srb-tbl td{min-width:110px}
+.srb-tbl th:last-child,.srb-tbl td:last-child{min-width:0}
 .srb-no{white-space:nowrap;font-weight:600}
 .srb-subj{min-width:200px;overflow-wrap:anywhere}
 .srb-cx td{color:var(--ink-500,#6b7280);text-decoration:line-through}
