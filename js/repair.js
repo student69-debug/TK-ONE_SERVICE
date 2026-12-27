@@ -75,7 +75,7 @@
     // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
     notices: [],
     async loadNotices() {
-      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%,tag.like.nt-%';
+      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%,tag.like.nt-%,tag.eq.tk-fb';   // tk-fb = new feedback for the unit that reads it (tk_fb_send; was missing until 28 Dec 2026, so the bell never showed it)
       // the minute refresh asks only "anything newer than the newest I have?" (one id); the list is read again only when there is
       // (owner, 10 Dec 2026). The 30-day window still moves on: the full read runs at least once an hour.
       if (this.notices && this.notices.length && this.noticesAt && Date.now() - this.noticesAt < 3600000) {
@@ -1364,6 +1364,7 @@
       const fresh = Store.notices.filter((x) => x.at > lastNotice && noteShown(x));
       // 5ส. team changed for this person (fs_team_save): menu added / removed without reopening the page
       if (window.Fives && fresh.some((x) => x.tag === 'fives-team')) Fives.refresh();
+      if (window.Fb && fresh.some((x) => x.tag === 'tk-fb')) Fb.data = null;   // #/fb reads the list again
       // a new announcement: refresh the unread number in the menu
       if (window.News && fresh.some((x) => x.tag === 'news')) News.onNotice();
       if (window.Sb && fresh.some((x) => x.tag === 'saraban')) Sb.onNotice();
