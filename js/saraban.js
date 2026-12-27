@@ -231,7 +231,7 @@
     const act = F('การปฏิบัติ', inp('action_note', 'เช่น แจ้งครูทุกคน', false, 'text', 500));
     const note = F('หมายเหตุ', `<textarea class="textarea" name="note" maxlength="2000" rows="2">${v('note')}</textarea>`, true);
     const urgS = F('ชั้นความเร็ว', `<select class="select" name="urgency">${urgOptions(x && x.urgency)}</select>`);
-    const sec = `<label class="srb-tick full"><input type="checkbox" name="secret" ${x && x.secret ? 'checked' : ''}> หนังสือลับ (เปิดดูได้เฉพาะผู้ขอ ธุรการ และผู้บริหาร · ไม่สำเนาเข้า Google Drive)</label>`;
+    const sec = `<label class="srb-tick full"><input type="checkbox" name="secret" ${x && x.secret ? 'checked' : ''}> หนังสือลับ (ไม่ต้องแนบไฟล์ ไม่เก็บไฟล์ออนไลน์ · ส่งตัวหนังสือให้ธุรการกลางโดยตรง)</label>`;
     const from = (ph) => F('จาก', inp('from_text', ph, false, 'text', 300));
     const to = (ph, req) => F('ถึง', inp('to_text', ph, req), false, req);
     const signer = F('ผู้ลงนาม', inp('signer', 'ผู้อำนวยการ', false, 'text', 200));
@@ -272,12 +272,12 @@
           ${fieldsFor(reg, x, !!direct)}
           ${direct ? `<div class="field"><label>ผู้ขอ / เจ้าของเรื่อง</label><input class="input" name="requester_name" maxlength="200" placeholder="เว้นว่าง = ชื่อคุณ"></div>
             <div class="field"><label>กำหนดเลขเอง (ถ้าต้องการ)</label><div class="srb-num"><input class="input" name="seq" type="number" min="1" max="999999" inputmode="numeric" placeholder="ว่าง = เลขถัดไป"><span>/</span><input class="input" name="sub" type="number" min="0" max="99" inputmode="numeric" placeholder="แทรก"></div></div>` : ''}
-          <div class="field full"><label>ไฟล์เอกสาร${direct && reg !== 'in' ? '' : ' <span class="req">*</span>'}</label>
+          ${x && x.secret ? '' : `<div class="field full"><label>ไฟล์เอกสาร${direct && reg !== 'in' ? '' : ' <span class="req">*</span>'}</label>
             <label class="btn secondary srb-pickbtn">${icon('paperclip')}${files.length || pending.length ? 'เพิ่มไฟล์' : 'เลือกไฟล์'}<input type="file" data-pick multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,application/pdf,image/*"></label>
             <span class="help">PDF / รูป / Word ไม่เกิน 10 MB ต่อไฟล์${reg === 'cert' ? ' · เกียรติบัตรต้องแนบบันทึกข้อความขออนุญาต' : ''}</span>
             <div class="srb-picked-n ${files.length || pending.length ? 'ok' : 'muted'} small">${files.length || pending.length ? `${icon('check-circle', 'i16')} แนบแล้ว ${files.length + pending.length} ไฟล์` : 'ยังไม่ได้แนบไฟล์'}</div>
             <div class="srb-picked">${files.map((p, i) => `<span class="srb-pf">${icon('paperclip', 'i16')}${esc(fileName(p))}<button type="button" class="icon-btn" data-rm="${i}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join('')}
-              ${pending.map((f, i) => `<span class="srb-pf new">${icon('upload', 'i16')}${esc(f.name)}<button type="button" class="icon-btn" data-rmp="${i}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join('')}</div></div>
+              ${pending.map((f, i) => `<span class="srb-pf new">${icon('upload', 'i16')}${esc(f.name)}<button type="button" class="icon-btn" data-rmp="${i}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join('')}</div></div>`}
         </div></div>
         <div class="card-body srb-actions">${direct ? `<button type="submit" class="btn primary" data-go="direct">${icon('hash')}${reg === 'in' ? 'ลงรับและออกเลขรับ' : 'ออกเลข'}</button>`
           : `<button type="button" class="btn secondary" data-go="draft">${icon('save')}บันทึกร่าง</button><button type="submit" class="btn primary" data-go="send">${icon('send')}ส่งขอเลข</button>`}
@@ -285,7 +285,8 @@
       UI.refreshIcons();
       const form = el.querySelector('form');
       el.querySelectorAll('[data-reg]').forEach((b) => b.addEventListener('click', () => { keep(form); reg = b.dataset.reg; draw(); }));
-      el.querySelector('[data-pick]').addEventListener('change', (e) => { keep(form); pending.push(...e.target.files); draw(); });
+      el.querySelector('[data-pick]') && el.querySelector('[data-pick]').addEventListener('change', (e) => { keep(form); pending.push(...e.target.files); draw(); });
+      form.secret && form.secret.addEventListener('change', () => { keep(form); if (form.secret.checked) { files = []; pending.length = 0; } draw(); });
       el.querySelectorAll('[data-rm]').forEach((b) => b.addEventListener('click', () => { keep(form); files.splice(+b.dataset.rm, 1); draw(); }));
       el.querySelectorAll('[data-rmp]').forEach((b) => b.addEventListener('click', () => { keep(form); pending.splice(+b.dataset.rmp, 1); draw(); }));
       el.querySelector('[data-go="draft"]') && el.querySelector('[data-go="draft"]').addEventListener('click', () => save(form, false));
@@ -297,7 +298,9 @@
       const btns = form.querySelectorAll('button'); btns.forEach((b) => { b.disabled = true; });
       try {
         const v = Object.fromEntries(new FormData(form).entries());
-        if ((send || direct === 'in' || (direct && reg === 'in')) && !files.length && !pending.length && !(direct && reg !== 'in')) throw new Error('ต้องแนบไฟล์เอกสารอย่างน้อย 1 ไฟล์');
+        const secret = !!(form.secret && form.secret.checked);
+        if (secret) { files = []; pending.length = 0; }
+        if (!secret && (send || direct === 'in' || (direct && reg === 'in')) && !files.length && !pending.length && !(direct && reg !== 'in')) throw new Error('ต้องแนบไฟล์เอกสารอย่างน้อย 1 ไฟล์');
         for (const f of pending.splice(0)) files.push(await upload(eid, f));
         const p = { id: eid, reg, dept: v.dept || null, site: H().site, subject: v.subject, doc_date: v.doc_date, from_text: v.from_text, to_text: v.to_text,
           urgency: v.urgency, secret: !!(form.secret && form.secret.checked), circular: !!(form.circular && form.circular.checked), signer: v.signer, qty: v.qty,
