@@ -267,7 +267,6 @@
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
     $('#nav').innerHTML = `<a class="nav-hub" href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>`
       + a('', 'layout-grid', 'หน้าแรก', route === '' || route.startsWith('?'))
-      + (window.Guide ? a('guide', 'book-open', 'วิธีใช้งาน', /^guide(\?|$)/.test(route)) : '') // owner, 27 Dec 2026
       + groups().map((g) => a(g.home || g.items[0][0], g.ic, g.label, cur && cur.id === g.id)).join('');
     // phones: floating pill bar; the full menu stays behind "เมนู"
     const bn = $('#bnav');
@@ -524,7 +523,6 @@
       vehCard, moveCard].join('');
     setPage('TK ONE SERVICES', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
       <button type="button" class="hm-notif" data-action="bell"><span><b>แจ้งเตือนใหม่ <span class="hm-notif-n">0</span> รายการ</b><small>กดเพื่อดูรายการใหม่</small></span><span class="hm-notif-ic">${icon('bell')}</span></button>
-      ${window.Guide ? Guide.banner() : ''}
       <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps">${apps}</div>
       ${window.Push ? Push.slot() : ''}
       ${slides.length > 1 ? carousel('hm-cr', slides.slice(1)) : ''}
@@ -1542,7 +1540,6 @@
     const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
     if (/^5s(\/|$)/.test(path) && fivesOn()) return fivesPage(path.slice(3), q);
-    if (path === 'guide' && window.Guide) return Guide.route(q);
     if (/^news(\/|$)/.test(path) && window.News && News.on()) return News.route(path.slice(5), q);
     if (/^sb(\/|$)/.test(path) && window.Sb && Sb.on()) return Sb.route(path.slice(3), q);
     if (path === 'sys') return sysPage();

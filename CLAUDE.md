@@ -1021,3 +1021,7 @@ Owner: "ใช่ 0123 เริ่มทำงานสารบรรณได
 - The main clerk (ธุรการกลางหลัก) is set by a TK ONE admin on ตั้งค่าสารบรรณ; nobody has it yet. Switch `saraban` is ON.
 - Checked with a fake database at 375 / 768 / 1280 (clerk + teacher): no JS error, page never wider than the screen (fixed: the page grid grew to the table width on phones → `grid-template-columns:minmax(0,1fr)`), buttons 44 px on phones, approve / route dialogs full-screen with the right payloads, text escaped. Not tried with real accounts.
 - Same round, after rebasing on rounds 62–63 of the other session: guide topic `sb` rewritten for the request → clerk-approves flow, img/guide/sb.jpg retaken (fake data, `V` = 20261227b), Lucide subset rebuilt (196 icons, new SRI in index.html). Harness tip: a CRLF checkout of a vendor file breaks its SRI locally (icons blank) — rebuild or hash the served bytes.
+
+## Round 64 (27 Dec 2026) — วิธีใช้งาน removed (?v=20261227b)
+- Owner: "ลบวิธีการใช้งานออกไปเลย ผมดูแล้วมันยังไม่ตอบโจทย์". The guide is gone: js/guide.js, img/guide/* (incl. the สารบรรณ topic picture another session added on 27 Dec), the home banner, the side-menu link, the #/guide route, the gd-* CSS and hub-menu.json item 9 (back to 8). Kept: the svc.js "undefined วันข้างหน้า" fix. Lucide subset rebuilt + new SRI. If a guide comes back, ask the owner first what it must do.
+- Note: this round was rebased onto the other session's สารบรรณ register commits (7a127bf); only the guide parts were removed, their files untouched.
