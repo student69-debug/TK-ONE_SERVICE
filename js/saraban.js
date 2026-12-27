@@ -17,7 +17,7 @@
   const rpc = async (fn, args) => { const { data, error } = await db().rpc(fn, args || {}); if (error) throw new Error(error.message); return data; };
   const BUCKET = 'sb-files';
 
-  const REG = { out: 'หนังสือส่ง', memo: 'บันทึกข้อความ', order: 'คำสั่ง', ann: 'ประกาศ', cert: 'เกียรติบัตร', in: 'หนังสือรับ' };
+  const REG = { memo: 'บันทึกข้อความ', in: 'หนังสือเข้า', order: 'คำสั่ง', adm: 'รับนักเรียน', out: 'หนังสือออก', ann: 'ประกาศ', cert: 'เกียรติบัตร' };
   const DEPT = { hr: 'ฝ่ายบริหารงานบุคคล', gen: 'ฝ่ายบริหารทั่วไป', acad: 'ฝ่ายบริหารวิชาการ', life: 'ฝ่ายบริหารกิจการนักเรียน', budget: 'ฝ่ายบริหารงบประมาณ' };
   const URG = { normal: 'ปกติ', urgent: 'ด่วน', very: 'ด่วนมาก', most: 'ด่วนที่สุด' };
   const ST = { draft: ['ร่าง', 'b-neutral'], pending: ['รอธุรการกลาง', 'b-info'], returned: ['ส่งกลับแก้ไข', 'b-warning'], numbered: ['ได้เลขแล้ว', 'b-success'],
@@ -48,7 +48,7 @@
   const rel = () => {
     const m = [['', 'layout-dashboard', 'ภาพรวมสารบรรณ'], ['new', 'file-plus', 'ขอเลขหนังสือ'], ['mine', 'list', 'คำขอของฉัน']];
     if (isClerk()) m.push(['queue', 'inbox', S.me.waiting ? `รออนุมัติ / รอ ผอ. (${S.me.waiting})` : 'รออนุมัติ / รอ ผอ.']);
-    if (isClerk() || myDepts().length) m.push(['in', 'mail-open', 'หนังสือรับ']);
+    if (isClerk() || myDepts().length) m.push(['in', 'mail-open', 'หนังสือเข้า']);
     if (canReg()) m.push(['reg', 'book-open', 'ทะเบียนหนังสือ']);
     if (canSettings()) m.push(['settings', 'settings-2', 'ตั้งค่าสารบรรณ']);
     return m;
@@ -57,7 +57,7 @@
   S.menu = () => { const root = base().replace(/^#\//, ''); return rel().map(([p, ic, l]) => [p ? root + '/' + p : root, ic, l]); };
   S.loadMe = async () => { try { S.me = (await rpc('sb_me')) || { waiting: 0 }; S.ready = true; } catch (e) { S.ready = false; } return S.me; };
   S.onNotice = () => { S.at = 0; S.loadMe().then(() => { if (H().nav) H().nav(); }); };
-  S.title = (path) => ({ '': 'งานสารบรรณ', new: 'ขอเลขหนังสือ', mine: 'คำขอของฉัน', queue: 'รออนุมัติ / รอ ผอ. สั่งการ', in: 'หนังสือรับ', reg: 'ทะเบียนหนังสือ',
+  S.title = (path) => ({ '': 'งานสารบรรณ', new: 'ขอเลขหนังสือ', mine: 'คำขอของฉัน', queue: 'รออนุมัติ / รอ ผอ. สั่งการ', in: 'หนังสือเข้า', reg: 'ทะเบียนหนังสือ',
     settings: 'ตั้งค่าสารบรรณ' })[String(path || '').split('/')[0]] || (String(path).startsWith('edit/') ? 'แก้ไขคำขอเลข' : 'งานสารบรรณ');
 
   async function load(force) {
@@ -123,7 +123,7 @@
       ${S.me.on ? '' : '<div class="notice warn">ระบบงานสารบรรณยังปิดอยู่ (เห็นได้เฉพาะผู้ดูแล) · เปิดได้ที่ TK ONE SERVICES → จัดการระบบ</div>'}
       <div class="srb-stats">${isClerk() ? card('รออนุมัติออกเลข', pend.length, 'queue', 'red', 'inbox') + card('รอ ผอ. สั่งการ', wdir.length, 'queue', 'amber', 'stamp') : ''}
         ${card('ถูกส่งกลับแก้ไข', back.length, 'mine', 'amber', 'undo-2')}${card('คำขอของฉัน', mine.length, 'mine', 'blue', 'list')}
-        ${depts.length ? card('หนังสือรับถึงฝ่าย', inc.length, 'in', 'green', 'mail-open') : ''}${canReg() ? card('ออกเลขแล้ว ปี ' + year, issued, 'reg', 'green', 'book-open') : ''}</div>
+        ${depts.length ? card('หนังสือเข้าถึงฝ่าย', inc.length, 'in', 'green', 'mail-open') : ''}${canReg() ? card('ออกเลขแล้ว ปี ' + year, issued, 'reg', 'green', 'book-open') : ''}</div>
       ${isClerk() ? `<div class="card"><div class="card-head"><h3>รอธุรการกลางดำเนินการ</h3><a class="small" href="${esc(href('queue'))}">ทั้งหมด</a></div><div class="card-body">${table(pend.concat(wdir).slice(0, 15), 'ไม่มีรายการที่รอ', { act: () => true })}</div></div>` : ''}
       ${back.length ? `<div class="card"><div class="card-head"><h3>ถูกส่งกลับให้แก้ไข</h3></div><div class="card-body">${table(back, '', { act: () => true })}</div></div>` : ''}
       <div class="card"><div class="card-head"><h3>คำขอของฉันล่าสุด</h3><a class="small" href="${esc(href('mine'))}">ทั้งหมด</a></div><div class="card-body">${table(mine.slice(0, 10), 'ยังไม่มีคำขอ · กด "ขอเลขหนังสือ" แล้วแนบเอกสารที่ทำเสร็จแล้ว')}</div></div>`;
@@ -135,7 +135,7 @@
     let list, act = null, empty;
     if (kind === 'mine') { list = L.filter((x) => x.requester_id === me); empty = 'ยังไม่มีคำขอ'; act = (x) => x.status === 'returned' || x.status === 'draft'; }
     else if (kind === 'queue') { list = L.filter((x) => x.status === 'pending' || x.status === 'wait_dir').reverse(); empty = 'ไม่มีรายการที่รอ'; act = () => true; }
-    else { list = L.filter((x) => x.reg === 'in' && x.status !== 'withdrawn' && (isClerk() || S.me.exec || routesOf(x.id).some((r) => depts.includes(r.dept)))); empty = 'ยังไม่มีหนังสือรับ'; }
+    else { list = L.filter((x) => x.reg === 'in' && x.status !== 'withdrawn' && (isClerk() || S.me.exec || routesOf(x.id).some((r) => depts.includes(r.dept)))); empty = 'ยังไม่มีหนังสือเข้า'; }
     el.innerHTML = `<div class="srb-head">${kind === 'in' && isClerk() ? `<a class="btn blue" href="${esc(href('new?direct=in'))}">${icon('mail-plus')}ลงรับหนังสือ</a>` : `<a class="btn primary" href="${esc(href('new'))}">${icon('file-plus')}ขอเลขหนังสือ</a>`}</div>
       <div class="card"><div class="card-body"><input class="input srb-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / ผู้ขอ" aria-label="ค้นหา"><div class="srb-box"></div></div></div>`;
     const box = el.querySelector('.srb-box'), draw = (f) => { box.innerHTML = table(f, empty, { act }); UI.refreshIcons(); if (UI.paginate) UI.paginate(box); };
@@ -151,7 +151,7 @@
     await load(true);
     const years = [...new Set(S.list.map((x) => x.year).filter(Boolean))].sort((a, b) => b - a);
     const cy = new Date().getFullYear() + 543; if (!years.includes(cy)) years.unshift(cy);
-    const f = { reg: q.get('reg') || 'out', year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
+    const f = { reg: q.get('reg') || 'memo', year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
     el.innerHTML = `<div class="card"><div class="card-body srb-filters">
       <div class="chips" role="tablist">${Object.keys(REG).map((k) => `<button type="button" class="chip ${k === f.reg ? 'on' : ''}" data-reg="${k}">${esc(REG[k])}</button>`).join('')}</div>
       <div class="srb-frow"><label class="field"><span>ปี</span><select class="select" data-f="year">${years.map((y) => `<option ${y === f.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
@@ -191,16 +191,19 @@
     el.querySelector('[data-print]').addEventListener('click', () => printSheet(`ทะเบียน${REG[f.reg]} ปี ${f.year}${f.month ? ' เดือน' + new Date(2020, f.month - 1, 1).toLocaleDateString('th-TH', { month: 'long' }) : ''}`, cols, rows()));
   }
   function regCols(reg) {
-    const no = ['เลขที่', (x) => x.doc_no + (x.status === 'cancelled' ? ' (ยกเลิก)' : '')], dt = ['ลงวันที่', (x) => day(x.doc_date)], subj = ['เรื่อง', (x) => (x.secret ? '[ลับ] ' : '') + x.subject];
-    const act = ['การปฏิบัติ', (x) => x.action_note || ''], note = ['หมายเหตุ', (x) => x.note || ''], who = ['ผู้ขอ', (x) => x.requester_name || ''];
-    if (reg === 'in') return [['เลขรับ', no[1]], ['รับวันที่', (x) => when(x.recv_at || x.numbered_at)], ['ชั้นความเร็ว', (x) => URG[x.urgency] || ''], ['ที่', (x) => x.ext_no || ''],
-      ['ลงวันที่', (x) => day(x.ext_date)], ['จาก', (x) => x.from_text || ''], subj, ['ผู้อำนวยการ', (x) => x.dir_note || ''],
-      ['การปฏิบัติ', (x) => routesOf(x.id).map((r) => DEPT[r.dept]).join(', ')], note];
-    if (reg === 'out') return [no, dt, ['จาก', (x) => DEPT[x.dept] || x.from_text || ''], ['ถึง', (x) => x.to_text || ''], subj, act, note, who];
-    if (reg === 'order') return [no, dt, ['ผู้ลงนาม', (x) => x.signer || ''], subj, act, note, who];
-    if (reg === 'memo') return [no, dt, ['จาก', (x) => x.from_text || DEPT[x.dept] || ''], ['ถึง', (x) => x.to_text || ''], subj, act, note, who];
-    if (reg === 'cert') return [no, dt, ['จำนวน', (x) => x.qty || ''], subj, act, note, who];
-    return [no, dt, subj, act, note, who];
+    // the central clerk's sheet columns (27 Dec 2026); การปฏิบัติ = the department (incoming: the departments it was sent to)
+    const no = ['เลขที่', (x) => x.doc_no + (x.status === 'cancelled' ? ' (ยกเลิก)' : '')], got = ['รับวันที่', (x) => when(x.numbered_at)], dt = ['ลงวันที่', (x) => day(x.doc_date)];
+    const subj = ['เรื่อง', (x) => (x.secret ? '[ลับ] ' : '') + x.subject], from = ['จาก', (x) => x.from_text || ''], to = ['ถึง', (x) => x.to_text || ''];
+    const urg = ['ชั้นความเร็ว', (x) => URG[x.urgency] || ''], sign = ['ผู้ลงนาม', (x) => x.signer || ''];
+    const act = ['การปฏิบัติ', (x) => [DEPT[x.dept], x.action_note].filter(Boolean).join(' · ')], note = ['หมายเหตุ', (x) => [x.note, x.requester_name].filter(Boolean).join(' · ')];
+    if (reg === 'in') return [['เลขรับ', no[1]], ['รับวันที่', (x) => when(x.recv_at || x.numbered_at)], urg, ['ที่', (x) => x.ext_no || ''],
+      ['ลงวันที่', (x) => day(x.ext_date)], from, ['ผู้อำนวยการ', (x) => x.dir_note || ''], subj,
+      ['การปฏิบัติ', (x) => routesOf(x.id).map((r) => DEPT[r.dept]).join(', ')], ['หมายเหตุ', (x) => x.note || '']];
+    if (reg === 'out') return [no, got, urg, dt, from, to, subj, act, note];
+    if (reg === 'order') return [no, got, dt, sign, subj, act, note];
+    if (reg === 'ann') return [no, got, dt, from, sign, subj, act, note];
+    if (reg === 'cert') return [no, got, dt, ['จำนวน', (x) => x.qty || ''], from, sign, subj, act, note];
+    return [no, got, dt, from, to, subj, act, note];   // memo, adm
   }
   function printSheet(title, cols, rows) {
     const f = document.createElement('iframe');
@@ -229,14 +232,19 @@
     const note = F('หมายเหตุ', `<textarea class="textarea" name="note" maxlength="2000" rows="2">${v('note')}</textarea>`, true);
     const urgS = F('ชั้นความเร็ว', `<select class="select" name="urgency">${urgOptions(x && x.urgency)}</select>`);
     const sec = `<label class="srb-tick full"><input type="checkbox" name="secret" ${x && x.secret ? 'checked' : ''}> หนังสือลับ (เปิดดูได้เฉพาะผู้ขอ ธุรการ และผู้บริหาร · ไม่สำเนาเข้า Google Drive)</label>`;
-    if (reg === 'in') return F('ที่ (เลขของหนังสือ)', inp('ext_no', 'เช่น ศธ 04002/ว1234', false, 'text', 120)) + F('ลงวันที่ (ของหนังสือ)', inp('ext_date', '', false, 'date'))
-      + F('จาก', inp('from_text', 'หน่วยงานที่ส่งมา', true), false, true) + urgS + subj
+    const from = (ph) => F('จาก', inp('from_text', ph, false, 'text', 300));
+    const to = (ph, req) => F('ถึง', inp('to_text', ph, req), false, req);
+    const signer = F('ผู้ลงนาม', inp('signer', 'ผู้อำนวยการ', false, 'text', 200));
+    // columns of the central clerk's sheet (27 Dec 2026): การปฏิบัติ there = the department, chosen above
+    if (reg === 'in') return urgS + F('ที่ (เลขของหนังสือ)', inp('ext_no', 'เช่น ศธ 04002/ว1234', false, 'text', 120)) + F('ลงวันที่ (ของหนังสือ)', inp('ext_date', '', false, 'date'))
+      + F('จาก', inp('from_text', 'หน่วยงานที่ส่งมา', true), false, true) + subj
       + (direct ? F('รับวันที่', `<input class="input" name="recv_at" type="datetime-local" value="${esc(new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 16))}">`) : '') + note + sec;
-    if (reg === 'out') return `<label class="srb-tick full"><input type="checkbox" name="circular" ${x && x.circular ? 'checked' : ''}> หนังสือเวียน (ว) · ใช้เลขชุดเดียวกับหนังสือส่ง</label>`
-      + F('ถึง', inp('to_text', 'เรียน …', true), false, true) + date + urgS + subj + act + note + sec;
-    if (reg === 'memo') return F('จาก (กลุ่มงาน / งาน)', inp('from_text', '')) + F('ถึง', inp('to_text', 'เรียน …')) + date + urgS + subj + act + note + sec;
-    if (reg === 'order') return F('ผู้ลงนาม', inp('signer', 'ผู้อำนวยการ', false, 'text', 200)) + date + subj + act + note;
-    if (reg === 'cert') return F('จำนวนเกียรติบัตร (ใบ)', `<input class="input" name="qty" type="number" min="1" max="2000" inputmode="numeric" value="${v('qty')}" required>`, false, true) + date + subj + act + note;
+    if (reg === 'out') return `<label class="srb-tick full"><input type="checkbox" name="circular" ${x && x.circular ? 'checked' : ''}> หนังสือเวียน (ว) · เลขเรียงต่อกับหนังสือออก เช่น 124 → ว125 → 126</label>`
+      + urgS + date + from('ผู้อำนวยการ') + to('เช่น ผู้ปกครองนักเรียน', true) + subj + note + sec;
+    if (reg === 'memo' || reg === 'adm') return date + from('ชื่อผู้ขอ เช่น อ.…') + to('ผู้อำนวยการ') + subj + note + sec;
+    if (reg === 'order') return date + signer + subj + note;
+    if (reg === 'ann') return date + from('ชื่อผู้ขอ เช่น อ.…') + signer + subj + note;
+    if (reg === 'cert') return F('จำนวนเกียรติบัตร (ใบ)', `<input class="input" name="qty" type="number" min="1" max="2000" inputmode="numeric" value="${v('qty')}" required>`, false, true) + date + from('ชื่อผู้ขอ เช่น อ.…') + signer + subj + note;
     return date + subj + act + note;
   }
   async function formPage(el, id, q) {
@@ -249,10 +257,10 @@
       if (!x || x.requester_id !== uid() || !['draft', 'returned'].includes(x.status)) { el.innerHTML = UI.empty('แก้ได้เฉพาะคำขอของคุณที่ยังไม่ส่ง หรือที่ถูกส่งกลับ', 'lock'); return; }
     }
     const eid = x ? x.id : (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)));
-    let reg = x ? x.reg : (direct === 'in' ? 'in' : q.get('reg') || 'out');
+    let reg = x ? x.reg : (direct === 'in' ? 'in' : q.get('reg') || 'memo');
     let files = x ? (x.files || []).slice() : [];
     const pending = [];   // File objects chosen, uploaded on save
-    const regs = direct === 'in' ? ['in'] : direct ? ['out', 'memo', 'order', 'ann', 'cert', 'in'] : ['out', 'memo', 'order', 'ann', 'cert', 'in'];
+    const regs = direct === 'in' ? ['in'] : Object.keys(REG);   // the sheet's order
     const regLabel = (k) => (k === 'in' && !direct ? 'ส่งหนังสือเข้าให้ลงรับ' : REG[k]);
     const draw = () => {
       el.innerHTML = `${x && x.status === 'returned' ? `<div class="notice warn">${icon('undo-2', 'i16')} ธุรการกลางส่งกลับ: ${esc(x.return_note || '')}</div>` : ''}
@@ -433,7 +441,7 @@
     if (!canSettings()) { el.innerHTML = UI.empty('เฉพาะธุรการกลางหลักหรือผู้ดูแลระบบ', 'lock'); return; }
     const [{ data: st }, people, staff] = await Promise.all([db().from('sb_settings').select('formats,starts').eq('id', 1).maybeSingle(), rpc('sb_people_list'), rpc('sb_staff')]);
     const fm = (st && st.formats) || {}, starts = (st && st.starts) || {}, cy = new Date().getFullYear() + 543;
-    const FK = { in: 'หนังสือรับ', out: 'หนังสือส่ง', circ: 'หนังสือเวียน', order: 'คำสั่ง', memo: 'บันทึกข้อความ', ann: 'ประกาศ', cert: 'เกียรติบัตร' };
+    const FK = { memo: 'บันทึกข้อความ', in: 'หนังสือเข้า', order: 'คำสั่ง', adm: 'รับนักเรียน', out: 'หนังสือออก', circ: 'หนังสือเวียน', ann: 'ประกาศ', cert: 'เกียรติบัตร' };
     const roles = S.me.admin ? Object.keys(ROLE) : Object.keys(ROLE).filter((r) => r !== 'main');
     el.innerHTML = `<div class="card"><div class="card-head"><h3>ผู้รับผิดชอบงานสารบรรณ</h3></div><div class="card-body">
         <p class="muted small">ธุรการกลางหลักตั้งโดยผู้ดูแลระบบ TK ONE SERVICES · ธุรการกลางหลักตั้งผู้ช่วยและคนของแต่ละฝ่ายได้</p>
