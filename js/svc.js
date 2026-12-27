@@ -25,7 +25,7 @@
   // หัวหน้างานโสตทัศนศึกษา (lead of unit av) may set up the loan equipment only (owner, 11 Dec 2026); the database checks the same in svc_admin_equipment
   const eqOnly = () => !isAdmin() && has('lead', 'av');
   S.canSettings = () => isAdmin() || has('lead', 'av');
-  const leadText = () => (Number(S.rules.min_days_ahead) > 0 ? `จองได้ล่วงหน้า ${S.rules.min_days_ahead}–${S.rules.max_days_ahead} วัน` : `จองได้ตั้งแต่วันนี้ ถึง ${S.rules.max_days_ahead} วันข้างหน้า`);
+  const leadText = () => (Number(S.rules.min_days_ahead) > 0 ? `จองได้ล่วงหน้า ${S.rules.min_days_ahead}–${Number(S.rules.max_days_ahead) || 30} วัน` : `จองได้ตั้งแต่วันนี้ ถึง ${Number(S.rules.max_days_ahead) || 30} วันข้างหน้า`);
   const bkkDate = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(iso));
   const bkkTime = (iso) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
   const thDate = (iso) => new Date(iso).toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit' });
