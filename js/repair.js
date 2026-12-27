@@ -75,7 +75,7 @@
     // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
     notices: [],
     async loadNotices() {
-      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%';
+      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%,tag.like.nt-%';
       // the minute refresh asks only "anything newer than the newest I have?" (one id); the list is read again only when there is
       // (owner, 10 Dec 2026). The 30-day window still moves on: the full read runs at least once an hour.
       if (this.notices && this.notices.length && this.noticesAt && Date.now() - this.noticesAt < 3600000) {
@@ -206,6 +206,8 @@
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
+      // งานโภชนาการและอนามัย (js/nutrition.js, owner 27 Dec 2026): switch tk_status().nutrition; team members and TK ONE admins (nt_me decides)
+      ...(ntOn() && Store.ntMe && Store.ntMe.staff ? [{ id: 'nutrition', ic: 'utensils', label: 'งานโภชนาการและอนามัย' + (Store.ntMe.open_reports ? ` (${Store.ntMe.open_reports})` : '') + offL('nutrition'), home: 'nt', re: /^nt(\/|$|\?)/, items: ntMenu() }] : []),
       // งานสารบรรณ (js/sb.js, owner 25 Dec 2026; below 5ส. since 27 Dec 2026): switch tk_status().saraban; the number = memos waiting on me
       ...(window.Sb && Sb.on() ? [{ id: 'sbg', ic: 'file-text', label: 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : '') + offL('saraban'), home: 'sb', re: /^sb(\/|$|\?)/, always: true, items: Sb.menu() }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
@@ -238,6 +240,44 @@
     const at = location.hash;
     setPage('กิจกรรม 5ส.', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
     loadFives().then(() => { if (location.hash === at) render(); }, (e) => { if (location.hash === at) setPage('กิจกรรม 5ส.', `<div class="notice warn">${esc(e.message)} · ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้อีกครั้ง</div>`); });
+  }
+  /* งานโภชนาการและอนามัย (js/nutrition.js, owner 27 Dec 2026): loaded only when one of its pages opens.
+     tk_status().nutrition undefined = not installed (nothing shows); nt_me = switch, team role, waiting counts (the database decides every right) */
+  const ntOn = () => !!(Store.tk && Store.tk.nutrition !== undefined) && !hid('nutrition');
+  Store.ntMe = null;
+  Store.loadNtMe = async () => {
+    if (!Store.tk || Store.tk.nutrition === undefined) { Store.ntMe = null; return null; }
+    const { data, error } = await Store.sb.rpc('nt_me');
+    Store.ntMe = error ? null : data;
+    return Store.ntMe;
+  };
+  const ntMenu = () => {
+    const m = Store.ntMe || {};
+    return [['nt', 'layout-dashboard', 'ภาพรวมร้านอาหาร'], ['nt/check', 'clipboard-check', 'ตรวจร้าน'],
+      ['nt/reports', 'message-square-warning', m.open_reports ? `เรื่องที่นักเรียนแจ้ง (${m.open_reports})` : 'เรื่องที่นักเรียนแจ้ง'],
+      ['nt/report', 'file-text', 'รายงาน'], ...(m.head ? [['nt/settings', 'settings-2', 'ตั้งค่างานโภชนาการ']] : [])];
+  };
+  let ntJob = null;
+  function loadNt() {
+    if (window.Nutrition) return Promise.resolve();
+    if (!ntJob) {
+      const v = ((document.querySelector('script[src*="js/repair.js"]') || {}).src || '').split('?')[1] || '';
+      ntJob = new Promise((ok, no) => {
+        const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'css/nutrition.css?' + v;
+        document.head.insertBefore(l, document.querySelector('link[href*="css/dark.css"]'));
+        const sc = document.createElement('script'); sc.src = 'js/nutrition.js?' + v; sc.onload = ok;
+        sc.onerror = () => { ntJob = null; l.remove(); sc.remove(); no(new Error('โหลดหน้างานโภชนาการไม่สำเร็จ')); };
+        document.body.appendChild(sc);
+      });
+    }
+    return ntJob;
+  }
+  function ntPage(sub, q) {
+    if (!(Store.ntMe && Store.ntMe.staff)) return setPage('งานโภชนาการและอนามัย', `<div class="card"><div class="card-body">${UI.empty('เฉพาะทีมงานโภชนาการและอนามัย', 'lock')}</div></div>`);
+    if (window.Nutrition) return Nutrition.route(sub, q);
+    const at = location.hash;
+    setPage('งานโภชนาการและอนามัย', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+    loadNt().then(() => { if (location.hash === at) render(); }, (e) => { if (location.hash === at) setPage('งานโภชนาการและอนามัย', `<div class="notice warn">${esc(e.message)} · ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้อีกครั้ง</div>`); });
   }
   // the strip of every page in the current service (only when it has more than one page)
   function subNav() {
@@ -525,6 +565,7 @@
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
       window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
+      ntOn() && Store.ntMe && Store.ntMe.staff && app('a1', 'utensils', 'ตรวจร้านอาหาร', '#/nt', Store.ntMe.open_reports),
     ].filter(Boolean).join('');
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
@@ -1282,7 +1323,7 @@
   const seenAt = () => ls.get(seenKey()) || '';
   // notices of a service switched off are not shown (by tag: repair… / svc… / veh…)
   // emergency notices (sec-alert / -declared / -ended / -help / -dismissed) show even when the vehicle part ("sec") is switched off
-  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news', 'saraban'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)); };
+  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news', 'saraban'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)) && !(tg.startsWith('nt-') && hid('nutrition')); };
   function bell() {
     const items = hid('repair') ? [] : Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
@@ -1318,6 +1359,8 @@
       // a new announcement: refresh the unread number in the menu
       if (window.News && fresh.some((x) => x.tag === 'news')) News.onNotice();
       if (window.Sb && fresh.some((x) => x.tag === 'saraban')) Sb.onNotice();
+      // งานโภชนาการ: team changed / a new student report / an answer → the menu numbers and the open page
+      if (fresh.some((x) => /^nt-/.test(x.tag || ''))) Store.loadNtMe().then(() => { nav(); if (window.Nutrition) Nutrition.refresh(); }, () => {});
       if (fresh.length) UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
     }
     lastNotice = top ? top.at : (lastNotice || '');
@@ -1327,7 +1370,7 @@
   /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
      TK ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
      new requests in the database (admins may still test). ---- */
-  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'] };
+  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'] };
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
@@ -1347,7 +1390,7 @@
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
   /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK ONE admins only; the database decides (tk_audit) ---- */
-  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], sys: ['ระบบ', 'settings'] };
+  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], sys: ['ระบบ', 'settings'] };
   const INV_ACT = { inv_in: 'รับพัสดุเข้า', inv_out: 'เบิกพัสดุ', inv_return: 'คืนพัสดุ', inv_adjust: 'ปรับยอดพัสดุ' };
   const MORE_ACT = { admin_equipment: 'ตั้งค่าอุปกรณ์', admin_roles: 'ตั้งค่าสิทธิ์', admin_room: 'ตั้งค่าห้อง', admin_rules: 'ตั้งค่าเงื่อนไข', layout_set: 'แนบผังการจัด', gate_pass: 'ผ่านด่านตรวจ', override: 'อนุมัติแบบยกเว้น' };
   const bkkDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
@@ -1362,6 +1405,7 @@
     if (x.service === 'svc') return '#/svc/r/' + x.ref;
     if (x.service === 'veh') return '#/veh/r/' + x.ref;
     if (x.service === 'fives') return '';
+    if (x.service === 'nutrition') return '';
     return '#/r/' + x.ref;   // repair, and stock moves of a job
   }
   async function logPage(q) {
@@ -1543,7 +1587,7 @@
     // a guard tablet stays on the security pages
     if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
-      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news' : /^sb(\/|$)/.test(path) ? 'saraban'
+      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news' : /^sb(\/|$)/.test(path) ? 'saraban' : /^nt(\/|$)/.test(path) ? 'nutrition'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (!orgDone && /^(r\/|edit\/|new$|sys$)/.test(path)) {
@@ -1556,6 +1600,7 @@
     const svcKey = /^(new|edit\/)/.test(path) ? 'repair' : /^svc\/(new|edit\/)/.test(path) ? 'svc' : /^veh\/(new|edit\/)/.test(path) ? 'veh' : '';
     if (svcKey && tkClosed(svcKey) && !Store.isAdmin()) return closedPage(svcKey);
     if (/^5s(\/|$)/.test(path) && fivesOn()) return fivesPage(path.slice(3), q);
+    if (/^nt(\/|$)/.test(path) && ntOn()) return ntPage(path.slice(3), q);
     if (/^news(\/|$)/.test(path) && window.News && News.on()) return News.route(path.slice(5), q);
     if (/^sb(\/|$)/.test(path) && window.Sb && Sb.on()) return Sb.route(path.slice(3), q);
     if (path === 'sys') return sysPage();
@@ -1705,7 +1750,7 @@
         sb.from('profiles').select('id,name,email,role').eq('id', session.user.id).maybeSingle(),
         wasStudent ? none : sb.from('repair_roles').select('role').eq('user_id', session.user.id),
         // maintenance mode: only TK ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
-        Store.loadTk().catch(() => null),
+        Store.loadTk().then(() => Store.loadNtMe()).catch(() => null),
         // รายงานข้อมูล: TK ONE admins and deputy directors only — the database decides (tk_report_access)
         wasStudent ? none : sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; }),
         okInit(window.Svc), okInit(window.Veh), okInit(window.Sec)]);
