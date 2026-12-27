@@ -273,8 +273,9 @@
           ${direct ? `<div class="field"><label>ผู้ขอ / เจ้าของเรื่อง</label><input class="input" name="requester_name" maxlength="200" placeholder="เว้นว่าง = ชื่อคุณ"></div>
             <div class="field"><label>กำหนดเลขเอง (ถ้าต้องการ)</label><div class="srb-num"><input class="input" name="seq" type="number" min="1" max="999999" inputmode="numeric" placeholder="ว่าง = เลขถัดไป"><span>/</span><input class="input" name="sub" type="number" min="0" max="99" inputmode="numeric" placeholder="แทรก"></div></div>` : ''}
           <div class="field full"><label>ไฟล์เอกสาร${direct && reg !== 'in' ? '' : ' <span class="req">*</span>'}</label>
-            <input class="input" type="file" data-pick multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,application/pdf,image/*">
+            <label class="btn secondary srb-pickbtn">${icon('paperclip')}${files.length || pending.length ? 'เพิ่มไฟล์' : 'เลือกไฟล์'}<input type="file" data-pick multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,application/pdf,image/*"></label>
             <span class="help">PDF / รูป / Word ไม่เกิน 10 MB ต่อไฟล์${reg === 'cert' ? ' · เกียรติบัตรต้องแนบบันทึกข้อความขออนุญาต' : ''}</span>
+            <div class="srb-picked-n ${files.length || pending.length ? 'ok' : 'muted'} small">${files.length || pending.length ? `${icon('check-circle', 'i16')} แนบแล้ว ${files.length + pending.length} ไฟล์` : 'ยังไม่ได้แนบไฟล์'}</div>
             <div class="srb-picked">${files.map((p, i) => `<span class="srb-pf">${icon('paperclip', 'i16')}${esc(fileName(p))}<button type="button" class="icon-btn" data-rm="${i}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join('')}
               ${pending.map((f, i) => `<span class="srb-pf new">${icon('upload', 'i16')}${esc(f.name)}<button type="button" class="icon-btn" data-rmp="${i}" aria-label="เอาออก">${icon('x', 'i16')}</button></span>`).join('')}</div></div>
         </div></div>

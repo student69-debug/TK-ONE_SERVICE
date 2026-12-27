@@ -1788,7 +1788,7 @@
     const wasMaint = !!(Store.tk && Store.tk.maintenance), tkBefore = JSON.stringify(Store.tk);
     await Store.loadTk().catch(() => null);
     const maint = !!(Store.tk && Store.tk.maintenance);
-    if (!Store.isAdmin() && maint) { if ($('#gate').hidden && !$('#dialog-root').innerHTML && !/^#\/(new|edit|svc\/(new|edit)|veh\/(new|edit))/.test(location.hash)) maintenanceScreen(); return; }
+    if (!Store.isAdmin() && maint) { if ($('#gate').hidden && !$('#dialog-root').innerHTML && !/^#\/(new|edit|svc\/(new|edit)|veh\/(new|edit)|sb\/(new|edit))/.test(location.hash)) maintenanceScreen(); return; }
     if (!Store.isAdmin() && wasMaint && !maint) return location.reload();
     // the emergency banner never waits for a dialog to close
     const secSig = () => (window.Sec && Sec.loaded ? JSON.stringify([Sec.vehicles.map((x) => [x.id, x.status, x.claim_user]), Sec.incidents.map((x) => [x.id, x.status])]) : '');
@@ -1801,7 +1801,7 @@
     const svcFlags = (s) => JSON.stringify(s ? Object.keys(TKS).map((k) => s[k] !== false) : null);
     if (!Store.isAdmin() && tkChanged && svcFlags(Store.tk) !== svcFlags(JSON.parse(tkBefore || 'null')) && !$('#dialog-root').innerHTML) return location.reload();
     if (Store.student) { checkNotices(); return; }
-    if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin)/)) return;
+    if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin|sb\/(new|edit))/)) return;
     const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at]),
       window.Veh && Veh.loaded ? Veh.list.map((x) => [x.id, x.status, x.updated_at]) : 0]);
     const before = sig();
