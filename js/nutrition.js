@@ -334,6 +334,57 @@
     });
   }
 
+  /* ---- นักเรียน: แจ้งปัญหาร้านอาหาร (QR at each shop → #/nt/send?shop=<id>); students never see check results ---- */
+  async function student(q) {
+    const T = 'แจ้งปัญหาร้านอาหาร';
+    setPage(T, boxed('<p class="muted">กำลังโหลด…</p>'));
+    let shops, mine;   // one round: the shop names and my own reports together
+    try { [shops, mine] = await Promise.all([rpc('nt_shops_public'), rpc('nt_my_reports')]); } catch (e) { return setPage(T, boxed(`<p class="notice warn">${esc(e.message)}</p>`)); }
+    shops = shops || []; mine = mine || [];
+    const pre = shops.some((s) => s.id === q.get('shop')) ? q.get('shop') : '';
+    const form = `<form class="card nt-send" id="nt-send" novalidate><div class="card-body">
+      <p class="muted small">${icon('shield-check', 'i16')} เรื่องที่แจ้งถึงครูงานโภชนาการและอนามัยเท่านั้น · ติ๊ก "ไม่ระบุชื่อ" แล้วครูจะไม่เห็นชื่อของคุณ</p>
+      <label class="field"><span class="label">ร้าน <span class="req">*</span></span><select class="select" name="shop" required><option value="">— เลือกร้าน —</option>${shops.map((s) => `<option value="${esc(s.id)}" ${s.id === pre ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>
+      <label class="field"><span class="label">ปัญหาที่พบ <span class="req">*</span></span><select class="select" name="kind" required><option value="">— เลือก —</option>${Object.keys(RK).map((k) => `<option value="${k}">${RK[k]}</option>`).join('')}</select></label>
+      <label class="field"><span class="label">รายละเอียด <span class="muted" id="nt-dreq">(ไม่บังคับ)</span></span><textarea class="textarea" name="detail" maxlength="1000" rows="3" placeholder="เช่น เวลาที่ซื้อ เมนู สิ่งที่พบ"></textarea></label>
+      <label class="nt-ph nt-ph-s"><span class="nt-ph-v">${icon('camera')}</span><span><b>แนบรูป (ไม่บังคับ)</b><small class="muted">ถ่ายเฉพาะอาหารหรือจุดที่พบ ไม่ให้ติดหน้าคน</small></span><input type="file" accept="image/*" capture="environment"></label>
+      <label class="nt-anon"><input type="checkbox" name="anonymous"> <span><b>ไม่ระบุชื่อ</b><small class="muted">ครูจะไม่เห็นชื่อและชั้นของคุณ</small></span></label>
+      <button type="submit" class="btn primary nt-send-b">${icon('send')} ส่งเรื่อง</button></div></form>`;
+    const list = `<div class="card"><div class="card-body"><h3>เรื่องที่ฉันแจ้ง</h3>${mine.length ? mine.map((r) => `<article class="nt-mine"><div class="nt-rep-h"><span><b>${esc(r.shop || '')}</b> · ${esc(RK[r.kind] || r.kind)}</span><span class="badge ${(RS[r.status] || RS.new)[1]}">${r.status === 'new' ? 'ส่งแล้ว' : (RS[r.status] || RS.new)[0]}</span></div>
+        <p class="muted small">${esc(UI.fmtDate(r.created_at, true))}${r.anonymous ? ' · ไม่ระบุชื่อ' : ''}</p>${r.detail ? `<p class="nt-rep-d">${esc(r.detail)}</p>` : ''}
+        ${r.answer ? `<div class="nt-rep-a">${icon('message-circle', 'i16')} <span>${esc(r.answer)}</span></div>` : ''}</article>`).join('') : '<p class="muted">ยังไม่เคยแจ้ง</p>'}</div></div>`;
+    setPage(T, (shops.length ? form : boxed(UI.empty('ยังไม่มีร้านในระบบ', 'store'))) + list);
+    const f = $('#nt-send'); if (!f) return;
+    let blob = null;
+    f.kind.addEventListener('change', () => { $('#nt-dreq').textContent = f.kind.value === 'other' ? '*' : '(ไม่บังคับ)'; });
+    const inp = $('input[type=file]', f);
+    inp.addEventListener('change', async () => {
+      const file = inp.files[0]; if (!file) return;
+      try { blob = await UI.shrinkImage(file, 1280, 0.8); const im = new Image(); im.alt = 'รูปที่แนบ'; im.onload = () => URL.revokeObjectURL(im.src); im.src = URL.createObjectURL(blob); $('.nt-ph-v', f).replaceChildren(im); }
+      catch (e) { UI.toast('เปิดรูปนี้ไม่ได้ กรุณาถ่ายใหม่', 'error'); }
+      inp.value = '';
+    });
+    const id = crypto.randomUUID();   // one id per form: a retry after a failed send reuses the uploaded photo
+    let photo = null;
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!f.shop.value || !f.kind.value) return UI.toast('เลือกร้านและปัญหาที่พบก่อน', 'error');
+      if (f.kind.value === 'other' && !f.detail.value.trim()) return UI.toast('เลือก "อื่น ๆ" ต้องเขียนรายละเอียด', 'error');
+      const b = $('button[type=submit]', f); b.disabled = true;
+      try {
+        if (blob && !photo) {
+          const path = `${id}/p-${Date.now()}.jpg`;
+          const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+          if (error) throw new Error('อัปโหลดรูปไม่สำเร็จ กรุณาลองใหม่');
+          photo = path;
+        }
+        await rpc('nt_report_send', { p: { id, shop_id: f.shop.value, kind: f.kind.value, detail: f.detail.value.trim(), photo, anonymous: f.anonymous.checked } });
+        UI.toast('ส่งเรื่องแล้ว ขอบคุณที่ช่วยดูแลความสะอาด', 'success');
+        student(new URLSearchParams(f.shop.value ? 'shop=' + encodeURIComponent(f.shop.value) : ''));
+      } catch (err) { UI.toast(err.message, 'error'); b.disabled = false; }
+    });
+  }
+
   let lastPage = '';
   function route(sub, q) {
     const page = String(sub || '').replace(/^\//, '').split(/[/?]/)[0];
@@ -354,5 +405,5 @@
   // an nt-* notice: the board may have changed; redraw only the overview (never a check form being filled)
   function refresh() { boards.clear(); reps = null; if (/^#\/nt(\?|$)/.test(location.hash)) window.TK.render(); }
 
-  window.Nutrition = { route, refresh };
+  window.Nutrition = { route, refresh, student };
 })();

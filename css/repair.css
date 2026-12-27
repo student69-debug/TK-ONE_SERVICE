@@ -561,3 +561,8 @@ body.modal-open .tkf-mascot,.shell.nav-open .tkf-mascot{display:none}
 /* manage table: open buttons 44 px on phones (25 Dec 2026) */
 @media (max-width:640px){.nw-man .btn.sm{height:44px;min-height:44px}}
 
+/* sign-in: ครู / บุคลากร | นักเรียน (27 Dec 2026) */
+.auth-who{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:var(--ink-100,#f1f5f9);margin-bottom:14px}
+.auth-who button{min-height:44px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.auth-who button.on{background:#fff;box-shadow:0 1px 4px rgba(15,23,42,.15);color:var(--navy-700,#0F4C57)}
+html[data-theme="dark"] .auth-who{background:rgba(255,255,255,.06)}html[data-theme="dark"] .auth-who button.on{background:#1e293b;color:#fff}

@@ -274,6 +274,12 @@
     return ntJob;
   }
   function ntPage(sub, q) {
+    if (Store.student) {   // students: only the report form (the database checks nt_student_id)
+      if (window.Nutrition) return Nutrition.student(q);
+      setPage('แจ้งปัญหาร้านอาหาร', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
+      const at0 = location.hash;
+      return loadNt().then(() => { if (location.hash === at0) render(); }, (e) => { if (location.hash === at0) setPage('แจ้งปัญหาร้านอาหาร', `<div class="notice warn">${esc(e.message)} · ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้อีกครั้ง</div>`); });
+    }
     if (!(Store.ntMe && Store.ntMe.staff)) return setPage('งานโภชนาการและอนามัย', `<div class="card"><div class="card-body">${UI.empty('เฉพาะทีมงานโภชนาการและอนามัย', 'lock')}</div></div>`);
     if (window.Nutrition) return Nutrition.route(sub, q);
     const at = location.hash;
@@ -299,10 +305,11 @@
     // a student of the 5S team: only that service
     if (Store.student) {
       // owner, 25 Dec 2026 (item 2): the student team member gets every 5S page they may use, with ตรวจ as its own menu button
-      const fm = window.Fives ? Fives.menu() : [['5s', 'sparkles', 'ผลการตรวจ']], ck = fm.some(([h]) => h === '5s/check');
-      $('#nav').innerHTML = fm.map(([h, ic, l]) => a(h, ic, l, is(h))).join('');
+      // owner, 27 Dec 2026: งานโภชนาการ adds one menu item "แจ้งปัญหาร้านอาหาร" for every student (QR at each shop)
+      const fm = Store.stuFives ? (window.Fives ? Fives.menu() : [['5s', 'sparkles', 'ผลการตรวจ']]) : [], ck = fm.some(([h]) => h === '5s/check');
+      $('#nav').innerHTML = fm.map(([h, ic, l]) => a(h, ic, l, is(h))).join('') + (Store.stuNt ? a('nt/send', 'message-square-warning', 'แจ้งปัญหาร้านอาหาร', /^nt\/send/.test(route)) : '');
       const bs = $('#bnav');
-      if (bs) bs.innerHTML = `${fm.some(([h]) => h === '5s') ? `<a href="#/5s"${is('5s') ? ' class="on"' : ''}>${icon('sparkles')}<span>ผลการตรวจ</span></a>` : ''}${ck ? `<a href="#/5s/check"${is('5s/check') ? ' class="on"' : ''}>${icon('clipboard-check')}<span>ตรวจ 5ส.</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
+      if (bs) bs.innerHTML = `${fm.some(([h]) => h === '5s') ? `<a href="#/5s"${is('5s') ? ' class="on"' : ''}>${icon('sparkles')}<span>ผลการตรวจ</span></a>` : ''}${ck ? `<a href="#/5s/check"${is('5s/check') ? ' class="on"' : ''}>${icon('clipboard-check')}<span>ตรวจ 5ส.</span></a>` : ''}${Store.stuNt ? `<a href="#/nt/send"${/^nt\/send/.test(route) ? ' class="on"' : ''}>${icon('message-square-warning')}<span>แจ้งปัญหาร้าน</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><button type="button" data-action="logout">${icon('log-out')}<span>ออกจากระบบ</span></button>`;
       return;
     }
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
@@ -1582,7 +1589,7 @@
     const h = location.hash.replace(/^#\/?/, ''), [path, qs] = h.split('?'), q = new URLSearchParams(qs || '');
     route = h;
     $('#bell-box').hidden = true;
-    if (Store.student && !/^5s(\/|$)/.test(path)) { location.replace('#/5s'); return; }
+    if (Store.student && !((Store.stuFives && /^5s(\/|$)/.test(path)) || (Store.stuNt && /^nt\/send$/.test(path)))) { location.replace(Store.stuFives ? '#/5s' : '#/nt/send'); return; }
     if (window.Fives) Fives.left(path);   // reports not sent yet: remind when leaving the inspection page
     // a service switched off: every page of it is closed for users (a link from an old notice lands here too)
     // a guard tablet stays on the security pages
@@ -1625,7 +1632,8 @@
     return home();
   }
 
-  /* ---- start: sign-in page in the Student Life look (owner, 8 Dec 2026: "เปลี่ยนหน้า login ให้เป็นแบบในภาพ"); staff only, so no student tab ---- */
+  /* ---- start: sign-in page in the Student Life look (owner, 8 Dec 2026: "เปลี่ยนหน้า login ให้เป็นแบบในภาพ").
+     27 Dec 2026 (owner): a นักเรียน tab = student id + national id through Student Life's parent-activate (Student Life is not changed) ---- */
   const SL_URL = 'https://student69-debug.github.io/Student-Affairs---Thk/';
   const SCHOOL_TH = 'ร.ร.ธรรมศาสตร์คลองหลวงวิทยาคม', SCHOOL_EN = 'Thammasat Klongluang Wittayakom School';
   const LT = {
@@ -1637,6 +1645,9 @@
       forgotT: 'ตั้งรหัสผ่านใหม่', forgotSub: 'กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์ตั้งรหัสผ่านใหม่ (ตั้งรหัสที่หน้า Student Life แล้วกลับมาเข้าที่นี่)',
       sendLink: 'ส่งลิงก์ตั้งรหัสผ่าน', back: 'กลับไปหน้าเข้าสู่ระบบ',
       sent: (m) => `ถ้า <b>${m}</b> มีบัญชีอยู่ ระบบส่งลิงก์ไปแล้ว เปิดอีเมลแล้วกดลิงก์ภายใน 1 ชั่วโมง · ถ้าไม่เจอ ให้ดูในโฟลเดอร์จดหมายขยะ`,
+      tabStaff: 'ครู / บุคลากร', tabStu: 'นักเรียน', stuT: 'สำหรับนักเรียน', stuSub: 'เข้าด้วยรหัสนักเรียน 5 หลัก และเลขประจำตัวประชาชน 13 หลัก',
+      sid: 'รหัสนักเรียน', cid: 'เลขประจำตัวประชาชน', stuGo: 'กำลังเข้าสู่ระบบ…', stuNote: 'ใช้บัญชีเดียวกับหน้านักเรียนของ Student Life',
+      stuErr: { invalid: 'รหัสนักเรียนหรือเลขประจำตัวประชาชนไม่ถูกต้อง', locked: 'ลองผิดหลายครั้งเกินไป กรุณารอ 1 ชั่วโมงแล้วลองใหม่ หรือติดต่อครูที่ปรึกษา', inactive: 'นักเรียนคนนี้ไม่ได้อยู่ในสถานะกำลังศึกษา กรุณาติดต่อโรงเรียน', other: 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่' },
       errLogin: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง', errNet: 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่', errRate: 'มีการส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่', errOther: 'ดำเนินการไม่สำเร็จ: ' },
     en: { secure: 'Encrypted · you see only what your role allows', welcome: 'Welcome back', welcomeSub: 'Sign in to TK ONE SERVICES · ' + SCHOOL_EN,
       email: 'Email', password: 'Password', forgot: 'Forgot password?', remember: 'Remember me for 30 days', rememberHint: 'If off, you are signed out when the browser closes (good for shared computers)',
@@ -1646,6 +1657,9 @@
       forgotT: 'Reset your password', forgotSub: 'Enter the email you signed up with. We send a link to set a new password (set it on Student Life, then sign in here).',
       sendLink: 'Send reset link', back: 'Back to sign in',
       sent: (m) => `If <b>${m}</b> has an account, a reset link is on its way. Use it within 1 hour · look in Junk if you cannot find it.`,
+      tabStaff: 'Staff', tabStu: 'Student', stuT: 'For students', stuSub: 'Sign in with your 5-digit student ID and 13-digit national ID',
+      sid: 'Student ID', cid: 'National ID', stuGo: 'Signing in…', stuNote: 'The same account as the Student Life student page',
+      stuErr: { invalid: 'The student ID or national ID is not correct', locked: 'Too many wrong tries. Wait 1 hour and try again, or contact the homeroom teacher', inactive: 'This student is not currently enrolled. Please contact the school', other: 'Sign-in failed. Please try again' },
       errLogin: 'Wrong email or password', errNet: 'No internet connection. Please try again', errRate: 'Too many requests. Wait a moment and try again', errOther: 'Something went wrong: ' },
   };
   let lang = ls.get('sa-lang') === 'en' ? 'en' : 'th'; // shared with Student Life
@@ -1681,9 +1695,50 @@
       b.innerHTML = icon(on ? 'eye-off' : 'eye', 'i16'); UI.refreshIcons();
     }));
   }
-  function signInScreen(msg, email = '') {
-    redraw = () => signInScreen(msg, ($('#si') && $('#si').email.value) || email);
-    authPage(`<form class="login auth-form" id="si" novalidate>${welcomeHtml(esc(t('welcome')), esc(t('welcomeSub')))}
+  // same calls and retries as Student Life's Store.parentSignIn: a busy school Wi-Fi retries quietly (5 tries, random 2–8 s); a wrong ID never retries
+  async function studentSignIn(studentId, cid) {
+    const pause = (ms) => (window.TK && TK._wait ? TK._wait(ms) : new Promise((r) => setTimeout(r, ms)));
+    for (let n = 0; ; n++) {
+      let err;
+      try {
+        const res = await fetch(SA_CONFIG.supabaseUrl + '/functions/v1/parent-activate', { method: 'POST', headers: { apikey: SA_CONFIG.supabaseKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ studentId, cid }) });
+        const body = await res.json().catch(() => ({}));
+        if (res.ok && body.token) {
+          ls.set('sa-remember', '1'); ls.set('sa-login-at', String(Date.now()));
+          const r = await sb.auth.verifyOtp({ token_hash: body.token, type: 'email' });
+          if (!r.error) return;
+          err = new Error('other');
+        } else if (res.status < 500 && res.status !== 408) throw Object.assign(new Error(['invalid', 'locked', 'inactive'].includes(body.error) ? body.error : 'other'), { final: true });
+        else err = new Error('other');
+      } catch (e) { if (e.final) throw e; err = new Error('other'); }
+      if (n >= 4) throw err;
+      await pause(2000 + Math.random() * 6000);
+    }
+  }
+  const whoTabs = (who) => `<div class="auth-who" role="tablist">${[['staff', 'tabStaff', 'briefcase'], ['student', 'tabStu', 'graduation-cap']].map(([k, l, ic]) => `<button type="button" role="tab" data-who="${k}" class="${who === k ? 'on' : ''}" aria-selected="${who === k}">${icon(ic, 'i16')}${esc(t(l))}</button>`).join('')}</div>`;
+  function studentScreen(msg) {
+    redraw = () => studentScreen(msg);
+    authPage(`<form class="login auth-form" id="st" novalidate>${whoTabs('student')}${welcomeHtml(esc(t('stuT')), esc(t('stuSub')))}
+      ${msg ? noticeHtml('info', esc(msg), 'warn') : ''}<div id="st-err" role="alert"></div>
+      <div class="field"><label>${esc(t('sid'))} <span class="req">*</span></label>${fieldIc('id-card', `<input class="input" name="sid" required ${UI.numAttrs('sid')}>`)}</div>
+      <div class="field"><label>${esc(t('cid'))} <span class="req">*</span></label>${fieldIc('lock', `<input class="input" name="cid" required ${UI.numAttrs('cid')}>`)}</div>
+      ${submitBtn(t('signIn'))}<p class="muted small" style="text-align:center">${esc(t('stuNote'))}</p></form>`);
+    const f = $('#st');
+    f.querySelector('[data-who=staff]').addEventListener('click', () => signInScreen('', '', 'staff'));
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!f.checkValidity()) { f.reportValidity(); return; }
+      const b = f.querySelector('button[type=submit]'); busy(b, true); b.textContent = t('stuGo'); $('#st-err').innerHTML = '';
+      try { await studentSignIn(f.sid.value.trim(), f.cid.value.replace(/[\s-]/g, '').toUpperCase()); redraw = null; boot(); }
+      catch (err) { busy(b, false, t('signIn')); const m = t('stuErr'); $('#st-err').innerHTML = noticeHtml('circle-alert', esc(m[err.message] || m.other), 'danger'); UI.refreshIcons(); }
+    });
+  }
+  function signInScreen(msg, email = '', who) {
+    // the QR at a shop opens #/nt/send?shop=…: keep that address through the sign-in (Google sign-in comes back without it)
+    if (/^#\/(nt|5s)\//.test(location.hash)) try { sessionStorage.setItem('tk-after', location.hash); } catch (e) { /* */ }
+    if ((who || (/^#\/nt\//.test(location.hash) ? 'student' : 'staff')) === 'student') return studentScreen(msg);
+    redraw = () => signInScreen(msg, ($('#si') && $('#si').email.value) || email, 'staff');
+    authPage(`<form class="login auth-form" id="si" novalidate>${whoTabs('staff')}${welcomeHtml(esc(t('welcome')), esc(t('welcomeSub')))}
       ${msg ? noticeHtml('info', esc(msg), 'warn') : ''}
       ${!msg && /^#\/5s/.test(location.hash) ? noticeHtml('graduation-cap', `นักเรียน: เข้าระบบที่<a href="${SL_URL}">หน้านักเรียนของ Student Life</a> แล้วเปิดลิงก์นี้อีกครั้ง`) : ''}
       <div class="field"><label>${esc(t('email'))} <span class="req">*</span></label>${fieldIc('mail', `<input class="input" type="email" name="email" required autocomplete="email" placeholder="name@thk.ac.th" value="${esc(email)}">`)}</div>
@@ -1695,6 +1750,7 @@
       <div class="muted small" style="text-align:center">${esc(t('noAcct'))} <a href="${SL_URL}">${esc(t('signUp'))}</a> · ${esc(t('approveNote'))}</div>
     </form>`);
     const f = $('#si');
+    f.querySelector('[data-who=student]').addEventListener('click', () => signInScreen('', '', 'student'));
     if (email) f.password.focus();
     f.querySelector('[data-forgot]').addEventListener('click', (e) => { e.preventDefault(); forgotScreen('', f.email.value.trim()); });
     f.querySelector('[data-google]').addEventListener('click', (e) => {
@@ -1751,7 +1807,7 @@
         sb.from('profiles').select('id,name,email,role').eq('id', session.user.id).maybeSingle(),
         wasStudent ? none : sb.from('repair_roles').select('role').eq('user_id', session.user.id),
         // maintenance mode: only TK ONE admins get in (before the switch exists in the database, tk_status fails and everything is open)
-        Store.loadTk().then(() => Store.loadNtMe()).catch(() => null),
+        Store.loadTk().then(() => (wasStudent ? null : Store.loadNtMe())).catch(() => null),
         // รายงานข้อมูล: TK ONE admins and deputy directors only — the database decides (tk_report_access)
         wasStudent ? none : sb.rpc('tk_report_access').then(({ data }) => { Store.reportOk = data === true; }, () => { Store.reportOk = false; }),
         okInit(window.Svc), okInit(window.Veh), okInit(window.Sec)]);
@@ -1761,7 +1817,10 @@
       const guardDev = !!(p && p.role === 'security' && window.Sec && Sec.loaded && Sec.myRoles.includes('guard'));
       if (p && p.role === 'intern') { Store.profile = null; return signInScreen('บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR (student69-debug.github.io/TK-HR)'); }
       // student accounts (role parent) get กิจกรรม 5ส. and nothing else, and only while it is switched on
-      Store.roles = new Set(); Store.student = !!(p && p.role === 'parent' && Store.tk && Store.tk.fives === true);
+      Store.roles = new Set(); Store.stuFives = !!(Store.tk && Store.tk.fives === true); Store.stuNt = !!(Store.tk && Store.tk.nutrition === true);
+      Store.student = !!(p && p.role === 'parent' && (Store.stuFives || Store.stuNt));
+      if (p && p.role === 'parent' && !Store.student) { Store.profile = null; return studentScreen('ยังไม่เปิดให้นักเรียนใช้งาน (ผู้ดูแลระบบยังไม่เปิดกิจกรรม 5ส. หรืองานโภชนาการ)'); }
+      try { const after = sessionStorage.getItem('tk-after'); sessionStorage.removeItem('tk-after'); if (after && /^(#\/?)?$/.test(location.hash)) history.replaceState(null, '', after); } catch (e) { /* */ }
       if (p && p.role !== 'parent' && wasStudent) { ls.set('tk-student', ''); return boot(); }
       if (Store.student) {
         ls.set('tk-student', session.user.id);
