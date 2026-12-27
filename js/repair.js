@@ -200,14 +200,14 @@
         items: [...it('veh', 'layout-dashboard', 'คิวการใช้รถ'), ...it('veh/new', 'car-front', 'ขอใช้รถ'), ...it('veh/mine', 'list-checks', 'คำขอของฉัน'),
           ...it('veh/inbox', 'inbox', vehN ? `รอฉันดำเนินการ (${vehN})` : 'รอฉันดำเนินการ'),
           ...it('veh/admin', 'settings-2', 'ตั้งค่ารถ', !!(window.Veh && Veh.loaded && (Store.isAdmin() || Veh.myRoles.includes('admin'))))] },
-      // งานสารบรรณ (js/sb.js, owner 25 Dec 2026): switch tk_status().saraban; the number = memos waiting on me
-      ...(window.Sb && Sb.on() ? [{ id: 'sbg', ic: 'file-text', label: 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : '') + offL('saraban'), home: 'sb', re: /^sb(\/|$|\?)/, always: true, items: Sb.menu() }] : []),
       // งานรักษาความปลอดภัย (js/sec.js): emergency always; vehicle pages hidden with the "sec" switch; ป้อมยาม = plate search for every teacher (guards get the gate tablet page)
       ...(S ? [{ id: 'secg', ic: 'shield', label: 'งานรักษาความปลอดภัย' + offL('sec'), home: 'sec', re: /^sec(\/|$|\?)/, always: true,
         items: [...it('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย'), ...it('sec/my', 'car-front', 'รถของฉัน', !hid('sec')), ...it('sec/move', 'car', 'แจ้งย้ายรถ', !hid('sec')),
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
+      // งานสารบรรณ (js/sb.js, owner 25 Dec 2026; below 5ส. since 27 Dec 2026): switch tk_status().saraban; the number = memos waiting on me
+      ...(window.Sb && Sb.on() ? [{ id: 'sbg', ic: 'file-text', label: 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : '') + offL('saraban'), home: 'sb', re: /^sb(\/|$|\?)/, always: true, items: Sb.menu() }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
       { id: 'rep', ic: 'table-2', label: 'รายงานข้อมูล', re: /^report/, always: true,
         items: Store.reportOk ? [...it('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ', !hid('repair')), ...it('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง', !hid('veh')), ...it('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา', !hid('svc'))] : [] },
@@ -272,8 +272,8 @@
     const bn = $('#bnav');
     if (bn) {
       const on = (re) => (re.test(route) ? ' class="on" aria-current="page"' : '');
-      // owner, 20 Dec 2026: the first button still goes back to TK Life, only its name is now "หน้าหลัก"
-      bn.innerHTML = `<a href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('house')}<span>หน้าหลัก</span></a><a href="#/search"${on(/^search/)}>${icon('search')}<span>ค้นหา</span></a>`
+      // owner, 27 Dec 2026: "หน้าหลัก" = the TK ONE home page, same as the top-bar house (TK Life stays in the side menu)
+      bn.innerHTML = `<a href="#/" title="หน้าแรก TK ONE SERVICES"${on(/^$|^\?/)}>${icon('house')}<span>หน้าหลัก</span></a><a href="#/search"${on(/^search/)}>${icon('search')}<span>ค้นหา</span></a>`
         + `<button type="button" class="bn-menu" data-action="toggle-nav" aria-label="เมนู">${icon('layout-grid')}<span>เมนู</span></button>`
         + `<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button><a href="#/me"${on(/^me/)}>${icon('user-round')}<span>ฉัน</span></a>`;
     }
@@ -505,6 +505,7 @@
       secVeh && app('a6', 'car', 'แจ้งย้ายรถ', '#/sec/move'),
       secVeh && app('a7', 'circle-plus', 'ลงทะเบียนรถ', '#/sec/my?add=1'),
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
+      secVeh && Sec.canVisitors() && app('a8', 'user-round-check', 'ผู้มาติดต่อ', '#/sec/visitors'), // owner, 27 Dec 2026: before กิจกรรม 5ส.
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
       window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
