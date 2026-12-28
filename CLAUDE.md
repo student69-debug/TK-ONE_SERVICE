@@ -1067,5 +1067,5 @@ Owner: "ใช่ 0123 เริ่มทำงานสารบรรณได
 
 ## Round 71 (28 Dec 2026) — feedback notices reach the bell (?v=20261228a)
 - Owner: "ความเห็นที่ถูกส่งมาข้อเสนอแนะ ดูได้ตรงไหน ไม่เห็นเลย". tk_fb_send notifies the readers (private.tk_fb_readers: TK admins + the unit of that service) with tag **tk-fb**, url #/fb?box=in — but Store.loadNotices filters tags and tk-fb was not in TAGS, so the bell never showed them (DB 28 Dec: 7 tk-fb notices for 3 readers, 0 matched the old filter). Fixed: TAGS + tag.eq.tk-fb; a fresh tk-fb notice clears Fb.data so #/fb reads again.
-- Where feedback is read: the page #/fb?box=in (tab "ส่งถึงงานที่ฉันดูแล"), reached from the eagle on the home page → links under the form, or now from the bell. No sidebar item (the owner removed it on 26 Dec).
+- Where feedback is read: the page #/fb?box=in (tab "ส่งถึงงานที่ฉันดูแล"), reached from the eagle on the home page → links under the form, or now from the bell. No sidebar item (the owner removed it on 26 Dec). Owner 28 Dec 2026: "ใช้กระดิ่งอย่างเดียว" — no home card, no sidebar item; do not add one unless asked.
 - Lesson: every new notice tag sent by push_notify for TK ONE must be added to TAGS in loadNotices (and to noteShown when its service has a switch).
