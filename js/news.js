@@ -55,8 +55,29 @@
   async function signed(paths) {
     if (!paths.length) return {};
     const { data } = await sb().storage.from('tk-news').createSignedUrls(paths, 3600);
-    return Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    const out = Object.fromEntries((data || []).filter((d) => d.signedUrl).map((d) => [d.path, d.signedUrl]));
+    const now = Date.now(); paths.forEach((p) => urlCache.set(p, { url: out[p] || '', at: now }));
+    return out;
   }
+  /* picture previews: links live 60 min, reused for 50; one signing call per draw for the new ones only */
+  const urlCache = new Map();
+  const isImg = (f) => /^image\//.test(f.type || '') || /\.(jpe?g|png|webp)$/i.test(f.path || '');
+  const imgsOf = (x) => (x.files || []).filter(isImg);
+  const thumb = (x, cls) => { const im = imgsOf(x); return im.length ? `<span class="${cls}"><img alt="" loading="lazy" data-nwt="${esc(im[0].path)}">${im.length > 1 ? `<i>+${im.length - 1}</i>` : ''}</span>` : ''; };
+  async function fillThumbs(root) {
+    if (!root) return;
+    const els = [...root.querySelectorAll('img[data-nwt]')]; if (!els.length) return;
+    const fresh = (p) => { const c = urlCache.get(p); return c && Date.now() - c.at < 3e6; };
+    const need = [...new Set(els.map((e) => e.dataset.nwt))].filter((p) => !fresh(p));
+    if (need.length) { try { await signed(need); } catch (e) { return; } }
+    els.forEach((e) => {
+      const c = urlCache.get(e.dataset.nwt), box = e.parentElement;
+      if (!c || !c.url) { if (box) box.remove(); return; }
+      e.addEventListener('error', () => { if (box) box.remove(); }, { once: true });
+      e.src = c.url;
+    });
+  }
+  N.fillThumbs = fillThumbs;
 
   /* ---- list ---- */
   let flt = 'all', qtext = '';
@@ -73,13 +94,14 @@
       const k = qtext.trim().toLowerCase();
       const l = L.filter(pick).filter((x) => !k || [x.title, x.body, x.by_name].join(' ').toLowerCase().includes(k));
       const box = document.getElementById('nw-list'); if (!box) return;
-      box.innerHTML = l.length ? l.map((x) => `<a class="card nw-item${x.is_read ? '' : ' unread'}" href="#/news?id=${esc(x.id)}">
+      box.innerHTML = l.length ? l.map((x) => `<a class="card nw-item${x.is_read ? '' : ' unread'}${imgsOf(x).length ? ' has-pic' : ''}" href="#/news?id=${esc(x.id)}"><div class="nw-txt">
           <div class="nw-top">${x.is_read ? '' : '<span class="nw-dot" aria-label="ยังไม่อ่าน"></span>'}<b>${esc(x.title)}</b></div>
           <div class="nw-bs">${badges(x)}${x.kind === 'survey' ? (x.answered ? '<span class="badge b-success">ตอบแล้ว</span>' : surveyOpen(x) ? '<span class="badge b-warning">ยังไม่ได้ตอบ</span>' : '<span class="badge b-neutral">ปิดรับแล้ว</span>') : ''}</div>
           <p class="muted small">${esc(snippet(x.body))}</p>
-          <small class="muted">${esc(x.by_name || '')} · ${esc(when(x.published_at))}${x.files && x.files.length ? ` · ${icon('paperclip', 'i16')} ${x.files.length} ไฟล์` : ''}</small></a>`).join('')
+          <small class="muted">${esc(x.by_name || '')} · ${esc(when(x.published_at))}${x.files && x.files.length ? ` · ${icon('paperclip', 'i16')} ${x.files.length} ไฟล์` : ''}</small></div>${thumb(x, 'nw-thumb')}</a>`).join('')
         : UI.empty(k ? 'ไม่พบประกาศที่ตรงกับคำค้น' : 'ยังไม่มีประกาศ', 'megaphone');
       UI.refreshIcons();
+      fillThumbs(box);
     };
     T().setPage('ประกาศ / ข่าวสาร', `<div class="page-head acts-only"><div class="actions">${N.canPost() ? `<button type="button" class="btn primary" id="nw-new">${icon('plus')}ลงประกาศ</button><button type="button" class="btn green" id="nw-newq">${icon('list-checks')}สร้างแบบสำรวจ</button>` : ''}</div></div>
       <div class="card"><div class="card-body"><div class="nw-tools"><div class="chips">${F.map(([k, l]) => `<button type="button" class="chip${flt === k ? ' on' : ''}" data-f="${k}">${esc(l)}</button>`).join('')}</div>
@@ -106,7 +128,7 @@
       x.is_read = true; N.unread = Math.max(0, N.unread - 1);
       rpc('tk_news_read', { p_id: x.id }).catch(() => {});
     }
-    const files = x.files || [], imgs = files.filter((f) => /^image\//.test(f.type || '') || /\.(jpe?g|png|webp)$/i.test(f.path)), docs = files.filter((f) => !imgs.includes(f));
+    const files = x.files || [], imgs = files.filter(isImg), docs = files.filter((f) => !imgs.includes(f));
     T().setPage('ประกาศ / ข่าวสาร', `${backBtn()}<article class="card nw-detail"><div class="card-body">
       <div class="nw-bs">${badges(x)}</div><h2 class="nw-title">${esc(x.title)}</h2>
       <p class="muted small">${esc(x.by_name || '')} · ${esc(when(x.published_at || x.updated_at))}${x.ends_at ? ` · แสดงถึง ${esc(day(x.ends_at))}` : ''}</p>
@@ -300,8 +322,9 @@
     if (!N.on()) return '';
     if (!N.list || Date.now() - N.at > 300000) load().then(() => { if (/^#\/?$/.test(location.hash) || location.hash === '') T().render(); }).catch(() => {});
     const L = (N.list || []).slice(0, 3);
-    return `<div class="card"><div class="card-head"><h3>${icon('megaphone')} ประกาศล่าสุด${N.unread ? ` <span class="badge b-danger">${N.unread}</span>` : ''}</h3><a class="small" href="#/news">ทั้งหมด →</a></div><div class="card-body">
-      ${!N.list ? '<p class="muted">กำลังโหลด…</p>' : L.length ? L.map((x) => `<a class="hm-row" href="#/news?id=${esc(x.id)}"><span class="grow"><b>${x.is_read ? '' : '<span class="nw-dot"></span>'}${esc(x.title)}</b><small>${esc(when(x.published_at))}</small></span>${x.category === 'urgent' ? '<span class="badge b-danger">ด่วน</span>' : x.kind === 'survey' ? '<span class="badge b-info">แบบสำรวจ</span>' : ''}</a>`).join('') : UI.empty('ยังไม่มีประกาศ', 'megaphone')}</div></div>`;
+    if (L.some((x) => imgsOf(x).length)) setTimeout(() => fillThumbs(document.querySelector('.nw-home')), 0);
+    return `<div class="card nw-home"><div class="card-head"><h3>${icon('megaphone')} ประกาศล่าสุด${N.unread ? ` <span class="badge b-danger">${N.unread}</span>` : ''}</h3><a class="small" href="#/news">ทั้งหมด →</a></div><div class="card-body">
+      ${!N.list ? '<p class="muted">กำลังโหลด…</p>' : L.length ? L.map((x) => `<a class="hm-row" href="#/news?id=${esc(x.id)}">${thumb(x, 'nw-hthumb')}<span class="grow"><b>${x.is_read ? '' : '<span class="nw-dot"></span>'}${esc(x.title)}</b><small>${esc(when(x.published_at))}</small></span>${x.category === 'urgent' ? '<span class="badge b-danger">ด่วน</span>' : x.kind === 'survey' ? '<span class="badge b-info">แบบสำรวจ</span>' : ''}</a>`).join('') : UI.empty('ยังไม่มีประกาศ', 'megaphone')}</div></div>`;
   };
 
   N.route = (sub, q) => (sub === 'manage' ? managePage() : listPage(q));
