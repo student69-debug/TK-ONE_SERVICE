@@ -1069,3 +1069,10 @@ Owner: "ใช่ 0123 เริ่มทำงานสารบรรณได
 - Owner: "ความเห็นที่ถูกส่งมาข้อเสนอแนะ ดูได้ตรงไหน ไม่เห็นเลย". tk_fb_send notifies the readers (private.tk_fb_readers: TK admins + the unit of that service) with tag **tk-fb**, url #/fb?box=in — but Store.loadNotices filters tags and tk-fb was not in TAGS, so the bell never showed them (DB 28 Dec: 7 tk-fb notices for 3 readers, 0 matched the old filter). Fixed: TAGS + tag.eq.tk-fb; a fresh tk-fb notice clears Fb.data so #/fb reads again.
 - Where feedback is read: the page #/fb?box=in (tab "ส่งถึงงานที่ฉันดูแล"), reached from the eagle on the home page → links under the form, or now from the bell. No sidebar item (the owner removed it on 26 Dec). Owner 28 Dec 2026: "ใช้กระดิ่งอย่างเดียว" — no home card, no sidebar item; do not add one unless asked.
 - Lesson: every new notice tag sent by push_notify for TK ONE must be added to TAGS in loadNotices (and to noteShown when its service has a switch).
+
+## Round 72 (28 Dec 2026) — picture previews in ประกาศ / ข่าวสาร (?v=20261228b)
+- Owner: "ในประกาศ/ข่าวสาร หากมีไฟล์รูปภาพให้แสดงรูปตัวอย่างด้วย". Page only, no SQL.
+- js/news.js: `isImg(f)` (image/* type or .jpg/.jpeg/.png/.webp; detail uses it too), `imgsOf(x)`, `thumb(x, cls)` = first picture + "+n" when more; list item gets `.has-pic` (grid: text | 132 px 4:3 picture, 88 px on ≤640 px), home card "ประกาศล่าสุด" (`.nw-home`) gets a 52 px (44 px phone) square in each row.
+- `fillThumbs(root)` (also `News.fillThumbs`): ONE createSignedUrls call per draw for paths not in `urlCache` (Map path → {url, at}, reused 50 min; `signed()` fills it, so the detail page seeds it too); no link / failed image → the picture box is removed (no broken icon). Pictures `loading="lazy"`; paths go through esc() into data-nwt.
+- Harness: n1 in fake.js has two pictures (one path with a quote) + `sign:<n>` in __req; ACTs r72 / r72d in dbg.js; sh2.sh rebuilt (prints the whole result block; run with MSYS_NO_PATHCONV=1 or Git Bash rewrites "/news").
+- Checked 375 / 768 / 1280: list 1 picture box, "+1", one signing call, no overflow, title XSS inert; detail still 2 pictures + 1 document; home card 52 px at 768.
