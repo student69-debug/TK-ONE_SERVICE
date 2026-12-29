@@ -701,10 +701,11 @@
         asset_no: d.asset_no, building: d.building, room: d.room, place: d.place, symptom: d.symptom, urgency: d.urgency, photos };
     };
     const busy = (on) => f.querySelectorAll('button').forEach((b) => { b.disabled = on; });
-    $('#rq-draft').addEventListener('click', async () => {
+    const sendBtn = f.querySelector('button[type=submit]'), draftBtn = $('#rq-draft');
+    draftBtn.addEventListener('click', async () => {
       if (!f.category.value || !f.item.value.trim()) return UI.toast('เลือกประเภทงานและกรอกรายการที่ต้องการซ่อมก่อน', 'error');
-      busy(true);
-      try { await Store.save(payload(false)); await Store.loadNew(); UI.toast('บันทึกร่างแล้ว', 'success'); location.hash = '#/r/' + id; } catch (err) { UI.toast(err.message, 'error'); } finally { busy(false); }
+      busy(true); UI.busyOn(draftBtn);
+      try { await Store.save(payload(false)); await Store.loadNew(); UI.toast('บันทึกร่างแล้ว', 'success'); await UI.doneTick(draftBtn); location.hash = '#/r/' + id; } catch (err) { UI.toast(err.message, 'error'); } finally { busy(false); }
     });
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -717,14 +718,14 @@
       if (pad.empty()) return UI.toast('ผู้ขอรับบริการต้องลงลายมือชื่อก่อนส่ง', 'error');
       if (!f.ack.checked) return UI.toast('ติ๊ก "รับทราบ" ข้อตกลงก่อนส่ง', 'error');
       if (!(await UI.confirm('ส่งคำร้องให้ผู้อนุมัติ? ส่งแล้วแก้ไขไม่ได้', { title: 'ส่งคำร้องแจ้งซ่อม', ok: 'ส่งคำร้อง' }))) return;
-      busy(true);
+      busy(true); UI.busyOn(sendBtn); // the confirm box took the last press, so the spinner is set here
       try {
         const p = payload(true);
         if (!x) await Store.save({ ...p, submit: false }); // the draft first, so the signature upload belongs to a request of this person
         p.sign = await Store.upload(id, 'sign-req', await pad.blob());
         const r = await Store.save(p); await Store.loadNew();
-        UI.toast(`ส่งคำร้องแล้ว เลขที่ ${r.doc_no}`, 'success'); location.hash = '#/r/' + id;
-      } catch (err) { UI.toast(err.message, 'error'); } finally { busy(false); }
+        UI.toast(`ส่งคำร้องแล้ว เลขที่ ${r.doc_no}`, 'success'); await UI.doneTick(sendBtn); location.hash = '#/r/' + id;
+      } catch (err) { UI.busyOff(sendBtn, false); UI.toast(err.message, 'error'); } finally { busy(false); }
     });
   }
 

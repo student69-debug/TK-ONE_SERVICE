@@ -556,6 +556,8 @@
     if (b.disabled) { if (b === lastPress && Date.now() - lastPressAt < 1500 && !b.classList.contains('mi-busy')) busyOn(b); }
     else if (b.classList.contains('mi-busy')) busyOff(b, lastErrAt < b.__miAt);
   })).observe(document.body, { attributes: true, attributeFilter: ['disabled'], subtree: true });
+  // a page that moves on right after a save: show the tick first (0.4 s; at once when motion is reduced)
+  function doneTick(b) { if (!b || !b.isConnected || reduced()) return Promise.resolve(); busyOff(b, true); return new Promise((r) => setTimeout(r, 400)); }
   // 8 skeletons
   const skeleton = (n = 3) => `<span class="mi-sk" role="status"><span class="sr-only">กำลังโหลด…</span>${'<i></i>'.repeat(Math.max(1, Math.min(6, n)))}</span>`;
   function skeletons(root) {
@@ -579,5 +581,5 @@
     setTimeout(() => { if (!btn.isConnected) return; btn.classList.remove('mi-copied'); btn.innerHTML = html; }, 1500);
   }
 
-  window.UI = { skeleton, bump, copied, busyOn, busyOff, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  window.UI = { skeleton, bump, copied, busyOn, busyOff, doneTick, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();
