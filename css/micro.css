@@ -1,0 +1,70 @@
+/* micro-interactions (user, 29 Dec 2026: "เพิ่ม micro interactive เพื่อให้หน้าแอพ มีความมืออาชีพมากขึ้น"; chose 1 2 3 4 5 7 8 10 11).
+   JS in js/ui.js ("micro-interactions"). Prefix mi-. Everything stops / slows under prefers-reduced-motion (end of file). */
+
+/* 1 press: buttons shrink a little + a soft ripple from the touch point; link cards shrink less */
+.btn{position:relative;--mi-c:var(--navy-800,#111770);transition:background .12s var(--ease-out),border-color .12s,color .12s,box-shadow .18s,transform .1s}
+.btn.primary,.btn.accent,.btn.blue,.btn.green,.btn.amber{--mi-c:#fff}
+.btn:active:not(:disabled){transform:scale(.97)}
+.mi-rw{position:absolute;inset:-1px;overflow:hidden;border-radius:inherit;pointer-events:none}
+.mi-rw i{position:absolute;border-radius:50%;background:currentColor;opacity:.2;transform:scale(0);animation:mi-rip .55s ease-out forwards}
+@keyframes mi-rip{to{transform:scale(1);opacity:0}}
+a.card,a.stat.link,.app-card{transition:box-shadow .15s,border-color .15s,transform .12s}
+a.card:active,a.stat.link:active,.app-card:active{transform:scale(.985)}
+a.hm-row{transition:background .12s}
+
+/* 2 switches: the knob overshoots a little */
+.switch span::after{transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+
+/* 4 focus ring fades in instead of popping */
+.input,.select,.textarea{transition:border-color .12s,box-shadow .18s}
+
+/* 3 number steppers (− value +), 44 px on phones */
+.mi-step{display:flex;align-items:stretch;width:100%;min-width:0}
+.mi-step>input{flex:1 1 auto;min-width:52px;width:auto;border-radius:0;text-align:center;-moz-appearance:textfield;appearance:textfield}
+.mi-step>input::-webkit-inner-spin-button,.mi-step>input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.mi-sb{flex:none;width:38px;border:1px solid var(--ink-300,#cfd5e1);background:rgba(128,128,128,.07);color:inherit;font:600 20px/1 var(--font-display,sans-serif);cursor:pointer;touch-action:manipulation;transition:background .12s,transform .1s}
+.mi-sb:first-child{border-radius:var(--radius-sm,8px) 0 0 var(--radius-sm,8px);border-right:0}
+.mi-sb:last-child{border-radius:0 var(--radius-sm,8px) var(--radius-sm,8px) 0;border-left:0}
+.mi-sb:hover{background:rgba(46,54,158,.1)}
+.mi-sb:active{transform:scale(.9)}
+.mi-step:has(input:disabled) .mi-sb,.mi-step:has(input[readonly]) .mi-sb{opacity:.45;pointer-events:none}
+.svc-kd{grid-template-columns:minmax(128px,auto) minmax(0,1fr)}
+.pk-n .mi-step{width:auto}.pk-n .mi-step>input{width:64px}
+@media (max-width:640px){.mi-step>input{height:44px}.mi-sb{width:44px}}
+
+/* 5 inline validation: red frame + a Thai line under the field */
+.mi-bad,.mi-bad:focus{border-color:var(--red-700,#C70E14)!important}
+.mi-bad:focus{box-shadow:0 0 0 3px rgba(199,14,20,.18)}
+.mi-step:has(.mi-bad) .mi-sb{border-color:var(--red-700,#C70E14)}
+.mi-err{display:block;margin-top:4px;color:var(--red-700,#C70E14);font-size:13px;line-height:1.4;overflow-wrap:anywhere;animation:mi-in .18s ease-out}
+.mi-err::before{content:"! ";font-weight:700}
+@keyframes mi-in{from{opacity:0;transform:translateY(-3px)}}
+
+/* 7 busy button: label hidden (keeps its width), spinner; then a tick on success */
+.btn.mi-busy,.btn.mi-ok{color:transparent!important;opacity:1!important;pointer-events:none}
+.btn.mi-busy::after,.btn.mi-ok::after{content:"";position:absolute;left:50%;top:50%;box-sizing:border-box}
+.btn.mi-busy::after{width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;border:2.5px solid var(--mi-c);border-right-color:transparent;animation:spin .7s linear infinite}
+.btn.mi-ok::after{width:8px;height:14px;margin:-9px 0 0 -4px;border:solid var(--mi-c);border-width:0 3px 3px 0;transform:rotate(45deg) scale(.3);opacity:0;animation:mi-tick .3s ease-out forwards}
+@keyframes mi-tick{to{transform:rotate(45deg) scale(1);opacity:1}}
+
+/* 8 skeleton instead of "กำลังโหลด…" */
+.mi-sk{display:grid;gap:10px;padding:4px 0;width:100%}
+.mi-sk i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,rgba(128,128,128,.12) 25%,rgba(128,128,128,.24) 50%,rgba(128,128,128,.12) 75%);background-size:200% 100%;animation:mi-shim 1.3s linear infinite}
+.mi-sk i:nth-of-type(2){width:84%}.mi-sk i:nth-of-type(3){width:62%}
+span.muted:has(>.mi-sk),p.muted:has(>.mi-sk){display:block}
+@keyframes mi-shim{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* 10 bell number bumps when it grows · 11 copy button turns into a tick */
+.mi-bump{animation:mi-bump .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes mi-bump{0%{transform:scale(1)}35%{transform:scale(1.45)}100%{transform:scale(1)}}
+.btn.mi-copied{color:var(--green-700,#15803d)!important;border-color:var(--green-600,#16a34a)!important}
+
+@media (prefers-reduced-motion:reduce){
+  .mi-rw{display:none}
+  .mi-bump,.mi-err{animation:none!important}
+  .mi-sk i{animation:none}
+  .btn:active:not(:disabled),a.card:active,a.stat.link:active,.app-card:active,.mi-sb:active{transform:none}
+  .switch span::after{transition:none}
+  .btn.mi-busy::after{animation-duration:1.6s}
+  .btn.mi-ok::after{animation:none;opacity:1;transform:rotate(45deg)}
+}

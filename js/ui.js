@@ -142,10 +142,11 @@
       const done = () => { close(); setTimeout(() => { if (toastSeq === seq) toast(submitLabel + 'เรียบร้อยแล้ว'); }, 400); };
       try { res = onSubmit && onSubmit(data, form); } catch (err) { toast('บันทึกไม่สำเร็จ: ' + err.message); return; }
       if (res && typeof res.then === 'function') {
-        if (btn) { btn.disabled = true; btn.dataset.label = btn.textContent; btn.textContent = 'กำลังบันทึก…'; }
-        res.then((r) => { if (r !== false) done(); })
+        if (btn) { btn.disabled = true; busyOn(btn); }
+        let ok = false;
+        res.then((r) => { if (r === false) return; ok = true; if (btn && btn.isConnected && !reduced()) { busyOff(btn, true); setTimeout(done, 450); } else done(); })
           .catch((err) => toast('บันทึกไม่สำเร็จ: ' + err.message))
-          .finally(() => { if (btn && btn.isConnected) { btn.disabled = false; btn.textContent = btn.dataset.label; } });
+          .finally(() => { if (btn && btn.isConnected && !ok) { busyOff(btn, false); btn.disabled = false; } });
         return;
       }
       if (res !== false) done();
@@ -194,10 +195,9 @@
       const yes = async () => {
         if (yesBtn.disabled) return;
         if (!run) return end(true);
-        const label = yesBtn.textContent;
-        yesBtn.disabled = noBtn.disabled = true; yesBtn.textContent = 'กำลังดำเนินการ…';
-        try { if ((await run()) !== false) return end(true); } catch (e) { toast('ไม่สำเร็จ: ' + e.message); }
-        yesBtn.disabled = noBtn.disabled = false; yesBtn.textContent = label;
+        yesBtn.disabled = noBtn.disabled = true; busyOn(yesBtn);
+        try { if ((await run()) !== false) { if (reduced()) return end(true); busyOff(yesBtn, true); return setTimeout(() => end(true), 400); } } catch (e) { toast('ไม่สำเร็จ: ' + e.message); }
+        busyOff(yesBtn, false); yesBtn.disabled = noBtn.disabled = false;
       };
       const onKey = (e) => {
         if (e.key === 'Escape' && !noBtn.disabled) { e.preventDefault(); e.stopPropagation(); end(false); }
@@ -224,6 +224,7 @@
   function toast(msg, kind) {
     toastSeq++;
     kind = kind || (ERR_RE.test(msg) ? 'error' : 'ok');
+    if (kind === 'error') lastErrAt = Date.now();
     const box = document.getElementById('toasts');
     const el = document.createElement('div');
     el.className = 'toast ' + kind;
@@ -379,6 +380,7 @@
   // · tables that scroll sideways can be reached and scrolled with the keyboard
   let a11yN = 0;
   function a11y(root = document.body) {
+    steppers(root); skeletons(root);
     root.querySelectorAll('input:not([type=hidden]),select,textarea').forEach((el) => {
       if ((el.labels && el.labels.length) || el.hasAttribute('aria-label') || el.hasAttribute('aria-labelledby')) return;
       const f = el.closest('.field');
@@ -470,5 +472,112 @@
   if (typeof MutationObserver !== 'undefined') new MutationObserver(() => { if (pgQueued) return; pgQueued = true; setTimeout(() => { pgQueued = false; const c = document.getElementById('content'); if (c) paginate(c); }, 0); })
     .observe(document.getElementById('content') || document.body, { childList: true, subtree: true });
 
-  window.UI = { paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
+  /* ---- micro-interactions (user, 29 Dec 2026: "เพิ่ม micro interactive เพื่อให้หน้าแอพ มีความมืออาชีพมากขึ้น"; css/micro.css) ----
+     1 ripple on .btn · 3 − / + beside number inputs · 5 Thai message under a wrong field · 7 spinner then tick on a busy button
+     8 skeleton for a bare "กำลังโหลด…" · 10 bump() for counters · 11 copied() for copy buttons. No timers of their own, no requests. */
+  function reduced() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('.btn'); if (!b || b.disabled || reduced()) return;
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2.2;
+    let w = b.querySelector(':scope > .mi-rw');
+    if (!w) { w = document.createElement('span'); w.className = 'mi-rw'; w.setAttribute('aria-hidden', 'true'); b.appendChild(w); }
+    const d = document.createElement('i');
+    d.style.width = d.style.height = s + 'px'; d.style.left = (e.clientX - r.left - s / 2) + 'px'; d.style.top = (e.clientY - r.top - s / 2) + 'px';
+    w.appendChild(d); setTimeout(() => d.remove(), 600);
+  }, { passive: true });
+  // 3 steppers: wrap every number input once (not inside table cells, not readonly); the input keeps its name, value and events
+  function steppers(root) {
+    root.querySelectorAll('input[type=number]:not([data-mi])').forEach((el) => {
+      el.dataset.mi = '1';
+      if (el.closest('td, .mi-step') || el.readOnly) return;
+      const w = document.createElement('span'); w.className = 'mi-step';
+      el.before(w);
+      w.innerHTML = '<button type="button" class="mi-sb" data-mi-step="-1" tabindex="-1" aria-label="ลดค่า">−</button>';
+      w.appendChild(el);
+      w.insertAdjacentHTML('beforeend', '<button type="button" class="mi-sb" data-mi-step="1" tabindex="-1" aria-label="เพิ่มค่า">+</button>');
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-mi-step]'); if (!b) return;
+    const el = b.parentElement.querySelector('input[type=number]'); if (!el || el.disabled || el.readOnly) return;
+    if (el.value === '') el.value = el.min !== '' ? el.min : '0';
+    else { try { if (b.dataset.miStep === '1') el.stepUp(); else el.stepDown(); } catch (x) { /* out of range: keep */ } }
+    el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  // 5 inline validation: after the person typed in a field and left it, or when a form is checked, a Thai line under the field
+  const VSEL = 'input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=submit]):not([type=button]),select,textarea';
+  function vmsg(el) {
+    const v = el.validity; if (!v || v.valid) return '';
+    if (v.customError) return el.validationMessage;
+    if (v.valueMissing) return el.tagName === 'SELECT' ? 'กรุณาเลือกรายการ' : 'กรุณากรอกช่องนี้';
+    if (v.badInput) return 'กรอกเป็นตัวเลข';
+    if (v.rangeUnderflow) return 'ต้องไม่น้อยกว่า ' + el.min;
+    if (v.rangeOverflow) return 'ต้องไม่เกิน ' + el.max;
+    if (v.tooShort) return 'ต้องมีอย่างน้อย ' + el.minLength + ' ตัวอักษร';
+    if (v.tooLong) return 'ไม่เกิน ' + el.maxLength + ' ตัวอักษร';
+    if (v.typeMismatch) return el.type === 'email' ? 'รูปแบบอีเมลไม่ถูกต้อง' : 'รูปแบบไม่ถูกต้อง';
+    if (v.patternMismatch) return el.title || 'รูปแบบไม่ถูกต้อง';
+    if (v.stepMismatch) return 'ค่าไม่ถูกต้อง';
+    return el.validationMessage;
+  }
+  function markField(el) {
+    const m = vmsg(el), at = el.closest('.mi-step') || el;
+    let s = at.nextElementSibling; if (!(s && s.classList.contains('mi-err'))) s = null;
+    el.classList.toggle('mi-bad', !!m);
+    if (m) { el.setAttribute('aria-invalid', 'true'); if (!s) { s = document.createElement('small'); s.className = 'mi-err'; s.setAttribute('role', 'alert'); at.after(s); } s.textContent = m; }
+    else { el.removeAttribute('aria-invalid'); if (s) s.remove(); }
+  }
+  document.addEventListener('input', (e) => { const t = e.target; if (!t.matches || !t.matches(VSEL)) return; t.dataset.miT = '1'; if (t.classList.contains('mi-bad')) markField(t); });
+  document.addEventListener('change', (e) => { const t = e.target; if (t.matches && t.matches(VSEL) && t.classList.contains('mi-bad')) markField(t); });
+  document.addEventListener('focusout', (e) => { const t = e.target; if (t.matches && t.matches(VSEL) && t.dataset.miT) markField(t); });
+  let firstBad = null;
+  document.addEventListener('invalid', (e) => {
+    const t = e.target; if (!t.matches || !t.matches(VSEL) || !t.getClientRects().length) return; // hidden field: the browser's own message
+    e.preventDefault(); markField(t);
+    if (!firstBad) { firstBad = t; setTimeout(() => { const f = firstBad; firstBad = null; if (f && f.isConnected) { try { f.focus({ preventScroll: true }); f.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); } catch (x) { /* old browser */ } } }, 0); }
+  }, true);
+  // 7 busy buttons: a .btn the person just pressed that becomes disabled shows a spinner; enabled again without an error toast = a short tick
+  let lastPress = null, lastPressAt = 0, lastErrAt = 0;
+  const pressed = (b) => { lastPress = b; lastPressAt = Date.now(); };
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button.btn'); if (b) pressed(b); }, true);
+  document.addEventListener('submit', (e) => { const b = e.submitter || (e.target.querySelector && e.target.querySelector('button[type=submit]')); if (b) pressed(b); }, true);
+  function busyOn(b) {
+    if (!b || !b.classList.contains('btn')) return;
+    b.classList.remove('mi-ok'); b.classList.add('mi-busy'); b.setAttribute('aria-busy', 'true'); b.__miAt = Date.now();
+    const at = b.__miAt; setTimeout(() => { if (b.__miAt === at && b.classList.contains('mi-busy')) busyOff(b, false); }, 30000); // never spins forever
+  }
+  function busyOff(b, ok) {
+    if (!b) return;
+    b.classList.remove('mi-busy'); b.removeAttribute('aria-busy');
+    if (ok && b.isConnected && !reduced()) { b.classList.add('mi-ok'); setTimeout(() => b.classList.remove('mi-ok'), 900); }
+  }
+  if (typeof MutationObserver !== 'undefined') new MutationObserver((ms) => ms.forEach((m) => {
+    const b = m.target; if (b.tagName !== 'BUTTON' || !b.classList.contains('btn')) return;
+    if (b.disabled) { if (b === lastPress && Date.now() - lastPressAt < 1500 && !b.classList.contains('mi-busy')) busyOn(b); }
+    else if (b.classList.contains('mi-busy')) busyOff(b, lastErrAt < b.__miAt);
+  })).observe(document.body, { attributes: true, attributeFilter: ['disabled'], subtree: true });
+  // 8 skeletons
+  const skeleton = (n = 3) => `<span class="mi-sk" role="status"><span class="sr-only">กำลังโหลด…</span>${'<i></i>'.repeat(Math.max(1, Math.min(6, n)))}</span>`;
+  function skeletons(root) {
+    root.querySelectorAll('#content .muted, #dialog-root .muted').forEach((el) => {
+      if (el.childElementCount || el.textContent.trim() !== 'กำลังโหลด…') return;
+      el.innerHTML = skeleton(el.classList.contains('card-body') ? 3 : 2);
+    });
+  }
+  // 10 counters: bump when the number grew since the last call with the same key
+  const bumpN = {};
+  function bump(key, els, n) {
+    const was = bumpN[key]; bumpN[key] = n;
+    if (was === undefined || n <= was || reduced()) return;
+    els.forEach((el) => { if (!el) return; el.classList.remove('mi-bump'); void el.offsetWidth; el.classList.add('mi-bump'); });
+  }
+  // 11 copy buttons: tick + "คัดลอกแล้ว" for 1.5 s
+  function copied(btn) {
+    if (!btn || btn.classList.contains('mi-copied')) return;
+    const html = btn.innerHTML;
+    btn.classList.add('mi-copied'); btn.innerHTML = icon('check', 'i16') + 'คัดลอกแล้ว'; refreshIcons();
+    setTimeout(() => { if (!btn.isConnected) return; btn.classList.remove('mi-copied'); btn.innerHTML = html; }, 1500);
+  }
+
+  window.UI = { skeleton, bump, copied, busyOn, busyOff, paginate, a11y, esc, fmtDate, isToday, localInput, icon, signed, fullName, klass, initials, STATUS, statusBadge, scoreLevel, meter, SCREEN, screenBadge, empty, studentField, studentCard, studentCards, telLinks, numAttrs, numValue, NUM, parseStudent, parseMyStudent, dialog, confirm: ask, confirmDialog, deleteDialog, toast, refreshIcons, hydratePhotos, picImg, shrinkImage, staffAvatar, staffInitial, squareImage, readSheet, readSheets, loadXlsx, download, parseCSV };
 })();

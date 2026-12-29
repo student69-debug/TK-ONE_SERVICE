@@ -1343,6 +1343,7 @@
     const sbN = window.Sb && Sb.on() ? Sb.me.waiting || 0 : 0;   // งานสารบรรณ: one line with the count (sb_me)
     const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length + secWait.length + sbN;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
+    UI.bump('bell', [btn.querySelector('.bell-n'), ...document.querySelectorAll('.bn-n')], n);
     document.querySelectorAll('.hm-notif-n').forEach((el) => { el.textContent = String(n); });
     document.querySelectorAll('.bn-n').forEach((el) => { el.textContent = n ? (n > 99 ? '99+' : String(n)) : ''; });
     if (window.Push) Push.badge(n);

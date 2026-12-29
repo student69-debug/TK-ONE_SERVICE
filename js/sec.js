@@ -868,7 +868,7 @@
         const r = (await rpc('sec_issue_gate_key', { p_name: v.name }))[0];
         setTimeout(() => UI.dialog({ title: 'กุญแจ (แสดงครั้งเดียว)', cancelLabel: 'ปิด', body: `<p>คัดลอกแล้วส่งให้บริษัทผู้ติดตั้งทางที่ปลอดภัย ระบบจะไม่แสดงกุญแจนี้อีก</p><p class="temp-pw" style="word-break:break-all">${esc(r.api_key)}</p>
           <button type="button" class="btn secondary" id="k-cp">${icon('copy', 'i16')}คัดลอก</button>` }), 450);
-        setTimeout(() => { const c = document.querySelector('#k-cp'); if (c) c.onclick = () => navigator.clipboard.writeText(r.api_key).then(() => UI.toast('คัดลอกแล้ว')); T().render(); }, 600);
+        setTimeout(() => { const c = document.querySelector('#k-cp'); if (c) c.onclick = () => navigator.clipboard.writeText(r.api_key).then(() => { UI.copied(c); UI.toast('คัดลอกแล้ว'); }, () => UI.toast('คัดลอกไม่สำเร็จ · เลือกข้อความแล้วคัดลอกเอง', 'error')); T().render(); }, 600);
       } }));
     document.querySelectorAll('[data-kr]').forEach((b) => b.addEventListener('click', () => UI.confirm('ยกเลิกกุญแจนี้? เครื่องที่ใช้กุญแจนี้จะถามระบบไม่ได้ทันที', { title: 'ยกเลิกกุญแจ', ok: 'ยกเลิกกุญแจ', tone: 'danger',
       run: async () => { await rpc('sec_revoke_gate_key', { p_id: b.dataset.kr }); T().render(); } })));
