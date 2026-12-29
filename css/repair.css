@@ -644,3 +644,11 @@ a.ib-row:hover,.ib-wl:hover{background:var(--navy-50,#f4f6ff)}
 .ml-chosen{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 6px 0 12px;border-radius:12px;background:var(--navy-50,#eef5f6)}
 .ml-chosen b{flex:1;min-width:0;overflow-wrap:anywhere}
 @media (max-width:640px){.cal-nav .btn{height:44px;min-width:44px}.ml-acts .btn{height:44px}.ml-pic{width:60px;height:60px}.cal-acts .btn{height:44px;width:44px}}
+/* home card ปฏิทิน 7 วันข้างหน้า */
+.cw-day{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--ink-100,#eef0f2);color:inherit;text-decoration:none}
+.cw-day:last-child{border-bottom:0}.cw-day:hover .cw-list b{text-decoration:underline}
+.cw-date{flex:none;width:52px;min-height:52px;border-radius:14px;background:var(--navy-50,#eef5f6);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.cw-date small{font-size:11px;color:var(--ink-600,#555)}.cw-date b{font:700 20px 'Kanit',sans-serif;color:var(--navy-800)}
+.cw-date.today{background:var(--navy-700,#0F4C57)}.cw-date.today small,.cw-date.today b{color:#fff}
+.cw-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.cw-it{display:flex;gap:8px;min-width:0}.cw-it>span{min-width:0;overflow-wrap:anywhere}.cw-it small{display:block;color:var(--ink-600,#555);font-size:12px}

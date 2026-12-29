@@ -220,6 +220,38 @@
     check();
   };
 
+  /* home card "ปฏิทิน 7 วันข้างหน้า" (owner, 29 Dec 2026): school events + holidays of today … +6; one tk_cal call, kept 60 s,
+     asked only when the card scrolls into view (repair.js lazyHome). Room bookings / vehicle trips have their own home cards. */
+  C.week = null;
+  C.weekStale = (td) => !C.week || C.week.day !== td || Date.now() - C.week.at > 60000;
+  C.loadWeek = async (td) => {
+    try { const r = await rpc('tk_cal', { p_from: td, p_to: addDays(td, 6) }); C.week = { day: td, at: Date.now(), ev: r.events || [], hol: r.holidays || [] }; }
+    catch (e) { C.week = { day: td, at: Date.now(), err: e.message, ev: [], hol: [] }; }
+  };
+  const WD = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+  C.homeCard = (td) => {
+    if (!C.on()) return '';
+    const W = C.week && C.week.day === td ? C.week : null;
+    let body;
+    if (!W) body = '<p class="muted">กำลังโหลด…</p>';
+    else if (W.err) body = `<p class="muted">${esc(W.err)}</p>`;
+    else {
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(td, i);
+        const items = [...W.hol.filter((h) => h.day === d).map((h) => ({ k: 'hol', t: h.name, s: 'วันหยุด' })),
+          ...W.ev.filter((e) => e.starts_on <= d && e.ends_on >= d).sort((a, b) => (b.big - a.big) || String(a.start_time || '').localeCompare(String(b.start_time || '')))
+            .map((e) => ({ k: e.big ? 'big' : 'ev', t: e.title, s: [e.start_time ? `${e.start_time}–${e.end_time}` : (e.ends_on !== e.starts_on ? `${thShort(e.starts_on)} – ${thShort(e.ends_on)}` : 'ทั้งวัน'), e.place].filter(Boolean).join(' · ') }))];
+        if (!items.length) continue;
+        const wd = WD[new Date(d + 'T12:00:00+07:00').getUTCDay()];
+        days.push(`<a class="cw-day" href="#/cal?m=${d.slice(0, 7)}&d=${d}"><span class="cw-date${i === 0 ? ' today' : ''}"><small>${i === 0 ? 'วันนี้' : i === 1 ? 'พรุ่งนี้' : wd}</small><b>${Number(d.slice(8))}</b></span>
+          <span class="cw-list">${items.map((x) => `<span class="cw-it"><i class="ck-bar ${clsOf(x.k)}"></i><span><b>${esc(x.t)}</b>${x.k === 'big' ? ' <span class="badge b-danger">งานใหญ่</span>' : ''}<small>${esc(x.s)}</small></span></span>`).join('')}</span></a>`);
+      }
+      body = days.length ? days.join('') : UI.empty('ไม่มีงานของโรงเรียนใน 7 วันข้างหน้า', 'calendar-days');
+    }
+    return `<div class="card" id="hm-cal7"><div class="card-head"><h3>${icon('calendar-days')} ปฏิทิน 7 วันข้างหน้า</h3><a class="small" href="#/cal">เปิดปฏิทิน →</a></div><div class="card-body">${body}</div></div>`;
+  };
+
   C.route = (sub, q) => page(q);
   C.menu = () => [['cal', 'calendar-days', 'ปฏิทินโรงเรียน']];
 })();

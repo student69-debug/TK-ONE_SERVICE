@@ -511,6 +511,7 @@
     if (Store.dash === undefined && !hid('repair')) lazyHome('dash', '#hm-cr', () => Store.loadDash().then(() => { if (isHome()) home(); }));
     const svcOn = !!(window.Svc && Svc.loaded) && !hid('svc'), repOn = !hid('repair');
     const td = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date());
+    if (window.Cal && Cal.on() && Cal.weekStale(td)) lazyHome('cal7', '#hm-cal7', () => { if (Cal.weekStale(td)) Cal.loadWeek(td).then(() => { if (isHome()) home(); }); });
     if (svcOn && (!homeCal || homeCal.day !== td || Date.now() - homeCalAt > 55000)) lazyHome('cal', '#hm-cr, #hm-cal', () => {
       if (homeCal && homeCal.day === td && Date.now() - homeCalAt <= 55000) return;
       homeCalAt = Date.now();
@@ -595,7 +596,7 @@
         || UI.empty('ยังไม่มีคำขอใช้รถ', 'car-front')}</div></div>` : '';
     const moveCard = secVeh ? `<div class="card"><div class="card-head"><h3>${icon('car')} แจ้งย้ายรถ</h3><a class="small" href="#/sec/move">แจ้ง / ดูทั้งหมด →</a></div><div class="card-body">${secMoves.slice(0, 5).map((m) => `<a class="hm-row" href="#/sec/move/${esc(m.id)}"><span class="grow"><b>${esc(m.plate_text || m.plate_norm || '')}</b><small>${esc(m.place || '')}</small></span><span class="badge ${(Sec.MST[m.status] || ['', 'b-neutral'])[1]}">${esc((Sec.MST[m.status] || [m.status])[0])}</span></a>`).join('')
       || UI.empty('ไม่มีการแจ้งย้ายรถที่เกี่ยวกับคุณใน 14 วัน', 'car')}</div></div>` : '';
-    const homeCards = [window.News ? News.homeCard() : '',
+    const homeCards = [window.News ? News.homeCard() : '', window.Cal ? Cal.homeCard(td) : '',   // ปฏิทิน 7 วันข้างหน้า (29 Dec 2026)
       !hid('svc') ? `<div class="card" id="hm-cal"><div class="card-head"><h3>${icon('calendar-days')} ห้องประชุมวันนี้</h3><a class="small" href="#/svc">ดูตารางห้อง →</a></div><div class="card-body">${roomsToday}</div></div>` : '',
       repOn ? `<div class="card"><div class="card-head"><h3>${icon('history')} คำร้องแจ้งซ่อมล่าสุดของฉัน</h3><a class="small" href="#/mine">ทั้งหมด →</a></div><div class="card-body">${myRepairs}</div></div>` : '',
       vehCard, moveCard].join('');

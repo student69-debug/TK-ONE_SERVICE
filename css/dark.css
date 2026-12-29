@@ -84,3 +84,5 @@ html[data-theme="dark"] .mg-ev.ck-hol{background:#2b3236;color:#cdd5da}
 html[data-theme="dark"] .ml-pic,html[data-theme="dark"] .ml-cam #ml-prev,html[data-theme="dark"] .ml-chosen{background:#163036;color:#cfe6ea}
 html[data-theme="dark"] .ml-res{background:#122126;color:inherit;border-color:#2a4148}
 html[data-theme="dark"] .ml-claim{color:#f5c77e}
+html[data-theme="dark"] .cw-date{background:#163036}html[data-theme="dark"] .cw-date b{color:#e6f3f5}html[data-theme="dark"] .cw-date small{color:#a9c3c8}
+html[data-theme="dark"] .cw-date.today{background:#2a7f8c}
