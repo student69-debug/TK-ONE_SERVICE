@@ -17,7 +17,8 @@
       title: (x) => x.item || '', sub: (x) => 'แจ้งเมื่อ ' + thD(x.created_at), badge: (x) => R.badge(x.status),
       steps: ['ส่งคำร้อง', 'อนุมัติ', 'มอบหมายช่าง', 'ซ่อม', 'เสร็จ'], at: (x) => REP_AT[x.status],
       waitList: () => (S.list || []).filter(R.waitsOnMe), canBulk: R.canApprove, sign: true,
-      run: async (x, blob, sha, note) => { const sign = await S.upload(x.id, 'sign-ok', blob); await S.act(x.id, 'approve', { note, sign, sha256: sha, assign_to: '' }); } });
+      up: (x, blob) => S.upload(x.id, 'sign-ok', blob),
+      run: (x, sign, sha, note) => S.act(x.id, 'approve', { note, sign, sha256: sha, assign_to: '' }) });
     if (window.Svc && Svc.loaded && Svc.inbox && !hid('svc')) out.push({ k: 'svc', ic: 'calendar-check', name: 'ห้องประชุม', list: Svc.list || [], href: (b) => '#/svc/r/' + b.id,
       title: (b) => b.title || '', sub: (b) => 'ใช้ห้อง ' + Svc.whenOf(b) + ' · ' + Svc.inbox.where(b), badge: (b) => Svc.badgeOf(b),
       steps: Svc.inbox.steps, at: Svc.inbox.at, waitList: () => Svc.waiting(), canBulk: Svc.inbox.canBulk, sign: false,
@@ -25,7 +26,7 @@
     if (window.Veh && Veh.loaded && Veh.inbox && !hid('veh')) out.push({ k: 'veh', ic: 'car-front', name: 'ขอใช้รถ', list: Veh.list || [], href: (x) => '#/veh/r/' + x.id,
       title: (x) => x.destination || '', sub: (x) => 'ใช้รถ ' + Veh.whenOf(x), badge: (x) => Veh.badgeOf(x),
       steps: Veh.inbox.steps, at: Veh.inbox.at, waitList: () => Veh.waiting(), canBulk: Veh.inbox.canBulk, sign: true,
-      run: (x, blob, sha, note) => Veh.inbox.sign(x, blob, note) });
+      up: (x, blob) => Veh.inbox.upload(x, blob), run: (x, sign, sha, note) => Veh.inbox.act(x, sign, note) });
     return out;
   }
   I.waitCount = () => { try { return mods().reduce((n, m) => n + m.waitList().length, 0); } catch (e) { return 0; } };
@@ -105,11 +106,19 @@
       onSubmit: async (v, form) => {
         if (pad && pad.empty()) throw new Error('ลงลายมือชื่อก่อนอนุมัติ');
         const blob = pad ? await pad.blob() : null, sha = blob ? await T().rep.sha256(blob) : '';
-        const prog = form.querySelector('.ib-prog'), res = [];
+        const prog = form.querySelector('.ib-prog'), res = [], signs = new Map(), upFail = new Map();
+        // 1) the signature files, 3 at a time (owner, 29 Dec 2026: speed-up approved); 2) the approvals one by one, so the result per request is clear
+        const ups = chosen.filter((r) => r.m.up);
+        let done = 0, next = 0;
+        const worker = async () => { while (next < ups.length) { const r = ups[next++];
+          try { signs.set(r, await r.m.up(r.x, blob)); } catch (e) { upFail.set(r, (e && e.message) || String(e)); }
+          prog.textContent = `กำลังแนบลายมือชื่อ ${++done} / ${ups.length}`; } };
+        await Promise.all([worker(), worker(), worker()]);
         for (let i = 0; i < chosen.length; i++) {
           const r = chosen[i];
           prog.textContent = `กำลังอนุมัติ ${i + 1} / ${chosen.length}`;
-          try { await r.m.run(r.x, blob, sha, v.note || ''); res.push({ r, ok: true }); } catch (e) { res.push({ r, ok: false, msg: (e && e.message) || String(e) }); }
+          if (upFail.has(r)) { res.push({ r, ok: false, msg: upFail.get(r) }); continue; }
+          try { await r.m.run(r.x, signs.get(r), sha, v.note || ''); res.push({ r, ok: true }); } catch (e) { res.push({ r, ok: false, msg: (e && e.message) || String(e) }); }
         }
         prog.textContent = 'กำลังโหลดรายการใหม่…';
         await reload();

@@ -69,8 +69,8 @@
   const VEH_AT = { draft: 0, needs_revision: 0, pending_head: 1, pending_officer: 2, pending_deputy: 3, pending_director: 4, approved: 5, returned: 5, done: 6 };
   V.inbox = { steps: ['ส่งคำขอ', 'หัวหน้า', 'จัดรถ', 'รอง ผอ.', 'ผอ.', 'เดินทาง'], at: (x) => VEH_AT[x.status],
     canBulk: (x) => (x.status === 'pending_head' && x.head_id === me()) || (x.status === 'pending_deputy' && deputyOk()),
-    sign: async (x, blob, note) => { const a = x.status === 'pending_head' ? 'head_ok' : 'deputy_ok';
-      const s = await upload(x.id, a === 'head_ok' ? 'sign-head' : 'sign-dep', blob); await rpc('veh_action', { p_id: x.id, p_action: a, p: { sign: s, note } }); } };
+    upload: (x, blob) => upload(x.id, x.status === 'pending_head' ? 'sign-head' : 'sign-dep', blob),
+    act: (x, sign, note) => rpc('veh_action', { p_id: x.id, p_action: x.status === 'pending_head' ? 'head_ok' : 'deputy_ok', p: { sign, note } }) };
 
   /* ---- data ---- */
   V.init = async () => {
