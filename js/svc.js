@@ -41,6 +41,10 @@
   const needsMyReview = (b) => ['pending_review', 'ready_for_approval'].includes(b.status) && unitsOf(b).some((u) => (myUnits().includes(u) || isAdmin()) && !reviewOf(b, u));
   S.waiting = () => S.list.filter((b) => (needsMyReview(b) && (myUnits().length || isAdmin())) || (b.status === 'ready_for_approval' && canDecide(b)));
   const rpc = async (fn, args) => { const { data, error } = await sb().rpc(fn, args); if (error) throw error; return data; };
+  // กล่องงานของฉัน (js/inbox.js, 29 Dec 2026): the step line of a booking and the bulk approval (the same svc_decide call as the single button)
+  const SVC_AT = { draft: 0, needs_revision: 0, pending_review: 1, info_requested: 1, ready_for_approval: 2, approved: 3, in_preparation: 3, ready: 4, done: 5 };
+  S.inbox = { steps: ['ส่งคำขอ', 'ความเห็นฝ่าย', 'อนุมัติ', 'จัดเตรียม', 'ใช้ห้อง'], at: (b) => SVC_AT[b.status], where: (b) => roomName(b),
+    canBulk: (b) => b.status === 'ready_for_approval' && canDecide(b), approve: (b) => rpc('svc_decide', { p_id: b.id, p_action: 'approve', p: {} }) };
 
   /* ---- data ---- */
   S.init = async () => {

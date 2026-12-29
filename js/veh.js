@@ -65,6 +65,12 @@
   const WAIT_TEXT = { pending_head: 'รอคุณลงนาม (หัวหน้า)', pending_officer: 'รอจัดรถ', pending_deputy: 'รอรองผู้อำนวยการ', pending_director: 'พิมพ์เสนอผู้อำนวยการ',
     returned: 'รอตรวจรับรถคืน', needs_revision: 'แก้ไขแล้วส่งใหม่', approved: 'บันทึกคืนรถ' };
   V.waitText = (x) => WAIT_TEXT[x.status] || (ST[x.status] || [''])[0];
+  // กล่องงานของฉัน (js/inbox.js, 29 Dec 2026): step line + bulk signing of head_ok / deputy_ok (the same upload + veh_action as the single dialog)
+  const VEH_AT = { draft: 0, needs_revision: 0, pending_head: 1, pending_officer: 2, pending_deputy: 3, pending_director: 4, approved: 5, returned: 5, done: 6 };
+  V.inbox = { steps: ['ส่งคำขอ', 'หัวหน้า', 'จัดรถ', 'รอง ผอ.', 'ผอ.', 'เดินทาง'], at: (x) => VEH_AT[x.status],
+    canBulk: (x) => (x.status === 'pending_head' && x.head_id === me()) || (x.status === 'pending_deputy' && deputyOk()),
+    sign: async (x, blob, note) => { const a = x.status === 'pending_head' ? 'head_ok' : 'deputy_ok';
+      const s = await upload(x.id, a === 'head_ok' ? 'sign-head' : 'sign-dep', blob); await rpc('veh_action', { p_id: x.id, p_action: a, p: { sign: s, note } }); } };
 
   /* ---- data ---- */
   V.init = async () => {

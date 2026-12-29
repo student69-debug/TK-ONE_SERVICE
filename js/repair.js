@@ -185,7 +185,11 @@
     const S = window.Sec && Sec.loaded ? Sec : null;
     const it = (href, ic, label, ok = true) => (ok ? [[href, ic, label]] : []);
     const svcN = window.Svc && Svc.loaded ? Svc.waiting().length : 0, vehN = window.Veh && Veh.loaded ? Veh.waiting().length : 0;
+    const ibN = window.Inbox ? Inbox.waitCount() : 0;
     return [
+      // กล่องงานของฉัน first (owner, 29 Dec 2026: my requests of every module + what waits on me, bulk approval)
+      ...(window.Inbox ? [{ id: 'inbox', ic: 'inbox', label: 'กล่องงานของฉัน' + (ibN ? ` (${ibN})` : ''), home: 'inbox?t=mine', re: /^(inbox|my)(\/|$|\?)/,
+        items: [...it('inbox?t=mine', 'list-checks', 'คำขอของฉัน'), ...it('inbox?t=wait', 'stamp', ibN ? `รอฉันอนุมัติ (${ibN})` : 'รอฉันอนุมัติ')] }] : []),
       // ประกาศ / ข่าวสาร first, right under หน้าแรก (owner, 25 Dec 2026: "ย้าย ข่าวสาร/ประกาศ ตรง sidebar ไว้บน แจ้งซ่อมอาคารสถานที่"); the number = not read yet
       ...(window.News && News.on() ? [{ id: 'news', ic: 'megaphone', label: 'ประกาศ / ข่าวสาร' + (News.unread ? ` (${News.unread})` : '') + offL('news'), home: 'news', re: /^news(\/|$|\?)/, items: News.menu() }] : []),
       { id: 'repair', ic: 'wrench', label: 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), home: 'board', re: /^((board|new|mine|approve|work|all)(\/|\?|$)|r\/)/,   // anchored: "new" must not catch "news" (25 Dec 2026)
@@ -562,6 +566,7 @@
     // แอปของฉัน = request forms + ภาพรวมงานซ่อม (owner, 20 Dec 2026 later: "เพิ่มภาพรวมงานแจ้งซ่อม") + ป้อมยาม (owner, 20 Dec 2026: "ใส่เฉพาะแบบฟอร์มขอใช้บริการ … ส่วนเมนูอื่น ให้เลือกที่ sidebar")
     const apps = [
       secOn && app('a9', 'siren', 'แจ้งเหตุฉุกเฉิน', '#/sec/sos'), // owner, 23 Dec 2026: first on the home row (also in TK Life)
+      window.Inbox && app('a6', 'inbox', 'กล่องงาน', '#/inbox?t=' + (waits.length ? 'wait' : 'mine'), Inbox.waitCount()),
       repOn && app('a1', 'square-pen', 'แจ้งซ่อม', '#/new'),
       repOn && app('a2', 'layout-dashboard', 'ภาพรวมงานซ่อม', '#/board'),
       !hid('svc') && app('a3', 'calendar-plus', 'จองห้องประชุม', '#/svc/new'),
@@ -591,7 +596,7 @@
       <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps">${apps}</div>
       ${window.Push ? Push.slot() : ''}
       ${slides.length > 1 ? carousel('hm-cr', slides.slice(1)) : ''}
-      <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3></div><div class="card-body">
+      <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3>${window.Inbox ? '<a class="small" href="#/inbox?t=wait">เปิดกล่องงาน →</a>' : ''}</div><div class="card-body">
         ${waits.length ? waits.slice(0, 12).map((w) => `<a class="hm-row" href="${esc(w.href)}"><span class="hm-mod">${icon(w.ic, 'i16')}${esc(w.mod)}</span><span class="grow">${esc(w.text)}</span><span class="badge b-warning">${esc(w.st)}</span></a>`).join('')
           + (waits.length > 12 ? `<p class="muted small">และอีก ${waits.length - 12} รายการ (ดูในกระดิ่ง)</p>` : '') : `<div class="hm-ok">${icon('circle-check')} ไม่มีงานที่รอคุณ</div>`}</div></div>
       ${homeCards ? `<div class="hm-two">${homeCards}</div>` : ''}${window.Fb ? Fb.mascot() : ''}`);
@@ -1623,7 +1628,7 @@
     if (path === 'board') return board();
     if (path === 'search') return searchPage(q);
     if (path === 'me') return mePage();
-    if (path === 'my') return myAllPage(q);
+    if (path === 'my' || path === 'inbox') return window.Inbox ? Inbox.page(q) : myAllPage(q);   // กล่องงานของฉัน (js/inbox.js, 29 Dec 2026)
     if (path === 'report' && window.Rep) return Rep.page(q);
     if (path === 'fb' && window.Fb) return Fb.page(q); // ความเห็น / ร้องเรียน (js/fb.js)
     // ขอใช้รถโรงเรียน (js/veh.js)
@@ -1931,7 +1936,7 @@
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
-  window.TK = { Store, setPage, me, DEPTS, render, nav, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce, hid };
+  window.TK = { rep: { canApprove, waitsOnMe, sha256, badge }, Store, setPage, me, DEPTS, render, nav, CAT, ST, RES, PCLOSE, URG, signPad, signField, trimSignImg, donut, kpiHead, monthGrid, thMonth, addMonth, monthRange: monthDays, PAL, calOnce, hid };
   window.Repair = { _test: { waitsOnMe, CAT, ST, parseInv, jobUsage, isLow, formHtml, pdfName, HEAD_BUILDING } };
   boot();
 })();
