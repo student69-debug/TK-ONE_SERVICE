@@ -74,3 +74,13 @@ html[data-theme="dark"] a.svc-st:hover{color:var(--sc)}
 html[data-theme="dark"] .cards-row .stat:first-child{background:linear-gradient(135deg,#1C4A52,#28656C);color:#D9F3F4;box-shadow:none}
 html[data-theme="dark"] .cards-row .stat:first-child .stat-label,html[data-theme="dark"] .cards-row .stat:first-child .stat-val{color:#D9F3F4}
 html[data-theme="dark"] .cards-row .stat:first-child .stat-ic{background:rgba(255,255,255,.1);color:#D9F3F4}
+
+/* ปฏิทินโรงเรียน + พัสดุ (29 Dec 2026) */
+html[data-theme="dark"] .mg-ev.ck-big{background:#4a1d1d;color:#ffc9c9}
+html[data-theme="dark"] .mg-ev.ck-ev{background:#352753;color:#dccdfb}
+html[data-theme="dark"] .mg-ev.ck-room{background:#1d3150;color:#c6dbff}
+html[data-theme="dark"] .mg-ev.ck-veh{background:#1b3a28;color:#bfeccc}
+html[data-theme="dark"] .mg-ev.ck-hol{background:#2b3236;color:#cdd5da}
+html[data-theme="dark"] .ml-pic,html[data-theme="dark"] .ml-cam #ml-prev,html[data-theme="dark"] .ml-chosen{background:#163036;color:#cfe6ea}
+html[data-theme="dark"] .ml-res{background:#122126;color:inherit;border-color:#2a4148}
+html[data-theme="dark"] .ml-claim{color:#f5c77e}

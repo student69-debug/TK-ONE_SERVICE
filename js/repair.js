@@ -75,7 +75,7 @@
     // the person's own repair notices (public.notices: own rows only by RLS), the newest 15 of 30 days, for the bell
     notices: [],
     async loadNotices() {
-      const TAGS = 'tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%,tag.like.nt-%,tag.eq.tk-fb';   // tk-fb = new feedback for the unit that reads it (tk_fb_send; was missing until 28 Dec 2026, so the bell never showed it)
+      const TAGS = 'tag.like.mail%,tag.like.repair%,tag.eq.inv-low,tag.like.svc%,tag.like.veh%,tag.like.sec%,tag.like.fives%,tag.like.nt-%,tag.eq.tk-fb';   // tk-fb = new feedback for the unit that reads it (tk_fb_send; was missing until 28 Dec 2026, so the bell never showed it)
       // the minute refresh asks only "anything newer than the newest I have?" (one id); the list is read again only when there is
       // (owner, 10 Dec 2026). The 30-day window still moves on: the full read runs at least once an hour.
       if (this.notices && this.notices.length && this.noticesAt && Date.now() - this.noticesAt < 3600000) {
@@ -192,6 +192,8 @@
         items: [...it('inbox?t=mine', 'list-checks', 'คำขอของฉัน'), ...it('inbox?t=wait', 'stamp', ibN ? `รอฉันอนุมัติ (${ibN})` : 'รอฉันอนุมัติ')] }] : []),
       // ประกาศ / ข่าวสาร first, right under หน้าแรก (owner, 25 Dec 2026: "ย้าย ข่าวสาร/ประกาศ ตรง sidebar ไว้บน แจ้งซ่อมอาคารสถานที่"); the number = not read yet
       ...(window.News && News.on() ? [{ id: 'news', ic: 'megaphone', label: 'ประกาศ / ข่าวสาร' + (News.unread ? ` (${News.unread})` : '') + offL('news'), home: 'news', re: /^news(\/|$|\?)/, items: News.menu() }] : []),
+      // ปฏิทินโรงเรียน (js/cal.js, owner 29 Dec 2026): events + rooms + vehicles + holidays in one month view
+      ...(window.Cal && Cal.on() ? [{ id: 'cal', ic: 'calendar-days', label: 'ปฏิทินโรงเรียน' + offL('cal'), home: 'cal', re: /^cal(\/|$|\?)/, items: Cal.menu() }] : []),
       { id: 'repair', ic: 'wrench', label: 'แจ้งซ่อมอาคารสถานที่' + offL('repair'), home: 'board', re: /^((board|new|mine|approve|work|all)(\/|\?|$)|r\/)/,   // anchored: "new" must not catch "news" (25 Dec 2026)
         items: [...it('board', 'layout-dashboard', 'ภาพรวมงานซ่อม'), ...it('new', 'square-pen', 'แจ้งซ่อม'), ...it('mine', 'list', 'คำร้องของฉัน'),
           ...it('approve', 'stamp', 'รออนุมัติ', Store.staff() && Store.has('approver')), ...it('work', 'hammer', 'งานของช่าง', Store.staff() && Store.has('technician')),
@@ -209,6 +211,8 @@
         items: [...it('sec', 'layout-dashboard', 'ภาพรวมความปลอดภัย'), ...it('sec/my', 'car-front', 'รถของฉัน', !hid('sec')), ...it('sec/move', 'car', 'แจ้งย้ายรถ', !hid('sec')),
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
+      // พัสดุถึงโรงเรียน (js/mail.js, owner 29 Dec 2026): loggers log parcels, teachers press รับของแล้ว
+      ...(window.Mail && Mail.ok() ? [{ id: 'mail', ic: 'package-open', label: 'พัสดุถึงโรงเรียน' + (Mail.waitN() ? ` (${Mail.waitN()})` : '') + offL('mail'), home: 'mail', re: /^mail(\/|$|\?)/, items: Mail.menu() }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
       // งานโภชนาการและอนามัย (js/nutrition.js, owner 27 Dec 2026): switch tk_status().nutrition; team members and TK ONE admins (nt_me decides)
       ...(ntOn() && Store.ntMe && Store.ntMe.staff ? [{ id: 'nutrition', ic: 'utensils', label: 'งานโภชนาการและอนามัย' + (Store.ntMe.open_reports ? ` (${Store.ntMe.open_reports})` : '') + offL('nutrition'), home: 'nt', re: /^nt(\/|$|\?)/, items: ntMenu() }] : []),
@@ -349,6 +353,7 @@
     nav(); themeBtn(); bell(); UI.refreshIcons(); UI.paginate($('#content')); UI.hydratePhotos($('#content'));
     const hb = document.querySelector('.topbar .home-btn'); if (hb) hb.classList.toggle('on', route === '' || route.startsWith('?')); // house lit only on หน้าแรก (owner, 20 Dec 2026)
     if (window.Push) Push.fillAll($('#content'));
+    if (window.Cal) Cal.scan($('#content'));   // งานใหญ่ของโรงเรียน: a warning in the room / vehicle forms (still bookable)
     document.querySelector('.shell').classList.remove('nav-open');
   }
   const card = (label, n, href, tone, ic) => `<a class="stat card ${route === href ? 'on' : ''}" href="#/${href}"><div class="stat-ic ${tone}">${icon(ic)}</div><div><div class="stat-label">${esc(label)}</div><div class="stat-val">${n}</div></div></a>`;
@@ -526,6 +531,7 @@
       ...vehWait.map((x) => ({ href: '#/veh/r/' + x.id, ic: 'car-front', mod: 'ขอใช้รถ', text: `${x.doc_no || ''} · ${x.destination || ''}`, st: Veh.waitText(x) })),
       ...(low.length ? [{ href: '#/inv?low=1', ic: 'package', mod: 'คลังพัสดุ', text: `พัสดุใกล้หมด / หมด ${low.length} รายการ`, st: 'ควรสั่งซื้อ' }] : []),
       ...(window.Sec && Sec.loaded ? Sec.waiting() : []),
+      ...(window.Mail ? Mail.bellLines() : []),
     ];
     // service tiles
     const cal = homeCal && homeCal.day === td ? homeCal.list : null;
@@ -575,6 +581,8 @@
       secVeh && app('a7', 'circle-plus', 'ลงทะเบียนรถ', '#/sec/my?add=1'),
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
       secVeh && Sec.canVisitors() && app('a8', 'user-round-check', 'ผู้มาติดต่อ', '#/sec/visitors'), // owner, 27 Dec 2026: before กิจกรรม 5ส.
+      window.Cal && Cal.on() && app('a5', 'calendar-days', 'ปฏิทินโรงเรียน', '#/cal'),
+      window.Mail && Mail.ok() && (Mail.logger() ? app('a8', 'package-plus', 'ลงรายการพัสดุ', '#/mail/new', Mail.me.claims) : app('a8', 'package-open', 'พัสดุของฉัน', '#/mail', Mail.me.mine)),
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
       window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
@@ -1313,7 +1321,7 @@
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
-    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
+    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['calendar', 'ผู้จัดทำปฏิทินโรงเรียน'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น · ผู้ดูแลระบบแจ้งซ่อมแยกจากผู้ดูแล Student Life และทำได้ทุกบทบาท · ต้องมีผู้ดูแลอย่างน้อย 1 คน</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -1337,7 +1345,7 @@
   const seenAt = () => ls.get(seenKey()) || '';
   // notices of a service switched off are not shown (by tag: repair… / svc… / veh…)
   // emergency notices (sec-alert / -declared / -ended / -help / -dismissed) show even when the vehicle part ("sec") is switched off
-  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news', 'saraban'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)) && !(tg.startsWith('nt-') && hid('nutrition')); };
+  const noteShown = (x) => { const tg = String(x.tag || ''); return !['repair', 'svc', 'veh', 'sec', 'fives', 'news', 'saraban', 'mail', 'cal'].some((k) => tg.startsWith(k) && hid(k) && !/^sec-(alert|declared|ended|help|dismissed)/.test(tg)) && !(tg.startsWith('nt-') && hid('nutrition')); };
   function bell() {
     const items = hid('repair') ? [] : Store.list.filter(waitsOnMe), btn = $('.bell-btn'), box = $('#bell-box');
     const low = Store.keeper() ? Store.items.filter(isLow) : [];
@@ -1347,7 +1355,8 @@
     const vehWait = window.Veh && Veh.loaded && !hid('veh') ? Veh.waiting() : [];
     const secWait = window.Sec && Sec.loaded ? Sec.waiting() : [];
     const sbN = window.Sb && Sb.on() ? Sb.me.waiting || 0 : 0;   // งานสารบรรณ: one line with the count (sb_me)
-    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length + secWait.length + sbN;
+    const mlWait = window.Mail ? Mail.bellLines() : [];   // พัสดุ: my parcels waiting / owners to confirm (tk_mail_me)
+    const n = items.length + (low.length ? 1 : 0) + unread.length + svcWait.length + vehWait.length + secWait.length + sbN + mlWait.length;
     btn.querySelector('.bell-n').textContent = n ? String(n) : '';
     UI.bump('bell', [btn.querySelector('.bell-n'), ...document.querySelectorAll('.bn-n')], n);
     document.querySelectorAll('.hm-notif-n').forEach((el) => { el.textContent = String(n); });
@@ -1357,9 +1366,10 @@
       ${items.slice(0, 30).map((x) => `<a class="bell-item" href="#/r/${esc(x.id)}">${icon('wrench', 'i16')}<span>${esc(x.doc_no || 'ร่าง')} · ${esc(ST[x.status][0])} · ${esc(x.item)}</span></a>`).join('')}
       ${svcWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/svc/r/${esc(x.id)}">${icon('calendar-check', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(x.status === 'ready_for_approval' ? 'รออนุมัติ' : 'รอความเห็นฝ่าย')} · ${esc(x.title)}</span></a>`).join('')}
       ${vehWait.slice(0, 20).map((x) => `<a class="bell-item" href="#/veh/r/${esc(x.id)}">${icon('car-front', 'i16')}<span>${esc(x.doc_no || '')} · ${esc(Veh.waitText(x))} · ${esc(x.destination || '')}</span></a>`).join('')}
+      ${mlWait.map((w) => `<a class="bell-item" href="${esc(w.href)}">${icon(w.ic, 'i16')}<span>${esc(w.mod)} · ${esc(w.text)}</span></a>`).join('')}
       ${secWait.slice(0, 20).map((w) => `<a class="bell-item" href="${esc(w.href)}">${icon(w.ic, 'i16')}<span>${esc(w.mod)} · ${esc(w.st)} · ${esc(w.text)}</span></a>`).join('')}
       ${sbN ? `<a class="bell-item" href="#/sb/queue">${icon('file-text', 'i16')}<span>งานสารบรรณ · เรื่องรอคุณ ${sbN} เรื่อง</span></a>` : ''}
-      ${items.length || low.length || svcWait.length || vehWait.length || secWait.length || sbN ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
+      ${items.length || low.length || svcWait.length || vehWait.length || secWait.length || sbN || mlWait.length ? '' : '<div class="bell-empty muted small">ไม่มีรายการที่รอคุณ</div>'}
       ${notes.length ? `<div class="bell-head">ที่ได้รับล่าสุด (30 วัน)</div>${notes.map((x) => `<a class="bell-item${x.at > seen ? ' unread' : ''}" href="${esc(noticeHref(x.url))}">${icon('bell-ring', 'i16')}<span><b>${esc(x.title)}</b>${x.body ? ` · ${esc(x.body)}` : ''}<br><span class="muted small">${fmtDate(x.at)}</span></span></a>`).join('')}` : ''}`;
   }
   // new notices since the last check pop up as a toast (the device's own push does the same when the page is closed)
@@ -1375,6 +1385,7 @@
       // a new announcement: refresh the unread number in the menu
       if (window.News && fresh.some((x) => x.tag === 'news')) News.onNotice();
       if (window.Sb && fresh.some((x) => x.tag === 'saraban')) Sb.onNotice();
+      if (window.Mail && fresh.some((x) => /^mail-/.test(x.tag || ''))) Mail.onNotice();   // parcel counts only when a parcel notice arrives
       // งานโภชนาการ: team changed / a new student report / an answer → the menu numbers and the open page
       if (fresh.some((x) => /^nt-/.test(x.tag || ''))) Store.loadNtMe().then(() => { nav(); if (window.Nutrition) Nutrition.refresh(); }, () => {});
       if (fresh.length) UI.toast(fresh.length === 1 ? `${fresh[0].title}${fresh[0].body ? ' · ' + fresh[0].body : ''}` : `มีการแจ้งเตือนใหม่ ${fresh.length} รายการ`);
@@ -1386,7 +1397,7 @@
   /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
      TK ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
      new requests in the database (admins may still test). ---- */
-  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'] };
+  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], cal: ['ปฏิทินโรงเรียน', 'calendar-days'], mail: ['พัสดุถึงโรงเรียน', 'package-open'] };
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
@@ -1406,7 +1417,7 @@
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
   /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK ONE admins only; the database decides (tk_audit) ---- */
-  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], sys: ['ระบบ', 'settings'] };
+  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], cal: ['ปฏิทินโรงเรียน', 'calendar-days'], mail: ['พัสดุถึงโรงเรียน', 'package-open'], sys: ['ระบบ', 'settings'] };
   const INV_ACT = { inv_in: 'รับพัสดุเข้า', inv_out: 'เบิกพัสดุ', inv_return: 'คืนพัสดุ', inv_adjust: 'ปรับยอดพัสดุ' };
   const MORE_ACT = { admin_equipment: 'ตั้งค่าอุปกรณ์', admin_roles: 'ตั้งค่าสิทธิ์', admin_room: 'ตั้งค่าห้อง', admin_rules: 'ตั้งค่าเงื่อนไข', layout_set: 'แนบผังการจัด', gate_pass: 'ผ่านด่านตรวจ', override: 'อนุมัติแบบยกเว้น' };
   const bkkDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
@@ -1576,7 +1587,7 @@
   }
 
   function mePage() {
-    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', news: 'ผู้ลงประกาศ', clerk: 'ธุรการกลาง (สารบรรณ)', director: 'ผู้อำนวยการ (สารบรรณ)', admin: 'ผู้ดูแลระบบ TK ONE' };
+    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', news: 'ผู้ลงประกาศ', clerk: 'ธุรการกลาง (สารบรรณ)', director: 'ผู้อำนวยการ (สารบรรณ)', calendar: 'ผู้จัดทำปฏิทินโรงเรียน', admin: 'ผู้ดูแลระบบ TK ONE' };
     const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
     const SR = { staff: 'เจ้าหน้าที่ฝ่าย', lead: 'หัวหน้าฝ่าย', approver: 'ผู้อนุมัติ', override: 'อนุมัติข้ามเงื่อนไข' };
     const roles = [...new Set([...Store.roles].map((r) => RL[r] || r)
@@ -1603,7 +1614,7 @@
     // a guard tablet stays on the security pages
     if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
-      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news' : /^sb(\/|$)/.test(path) ? 'saraban' : /^nt(\/|$)/.test(path) ? 'nutrition'
+      : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news' : /^sb(\/|$)/.test(path) ? 'saraban' : /^nt(\/|$)/.test(path) ? 'nutrition' : /^cal(\/|$)/.test(path) ? 'cal' : /^mail(\/|$)/.test(path) ? 'mail'
       : path === 'report' ? (q.get('t') || 'repair') : '';
     if (offKey && hid(offKey)) return closedPage(offKey);
     if (!orgDone && /^(r\/|edit\/|new$|sys$)/.test(path)) {
@@ -1619,6 +1630,8 @@
     if (/^nt(\/|$)/.test(path) && ntOn()) return ntPage(path.slice(3), q);
     if (/^news(\/|$)/.test(path) && window.News && News.on()) return News.route(path.slice(5), q);
     if (/^sb(\/|$)/.test(path) && window.Sb && Sb.on()) return Sb.route(path.slice(3), q);
+    if (/^cal(\/|$)/.test(path) && window.Cal && Cal.on()) return Cal.route(path.slice(4), q);
+    if (/^mail(\/|$)/.test(path) && window.Mail && Mail.ok()) return Mail.route(path.slice(5), q);
     if (path === 'sys') return sysPage();
     if (path === 'log') return logPage(q);
     if (path === 'new') return form(null);
@@ -1859,7 +1872,8 @@
         window.Veh && Veh.loaded ? Veh.loadList().catch(() => { /* same for vehicles */ }) : null,
         window.Sec && Sec.loaded ? Sec.loadList(!/^#\/sec/.test(location.hash)).catch(() => { /* same for security */ }) : null,
         window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
-        window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null, // สารบรรณ: requests waiting on the central clerk (menu / bell number)
+        window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null,
+        window.Mail && Store.tk && Store.tk.mail !== undefined && !hid('mail') ? Mail.loadMe() : null, // พัสดุ: counts for the menu / bell // สารบรรณ: requests waiting on the central clerk (menu / bell number)
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       // the narrow sidebar is gone with the top menu button (owner, 20 Dec 2026)
