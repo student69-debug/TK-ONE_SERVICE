@@ -21,15 +21,19 @@
   const saveShown = (s) => { try { localStorage.setItem('tk-cal-show', JSON.stringify([...s])); } catch (e) { /* private mode */ } };
 
   // one month of everything: tk_cal (events + holidays + editor flag) and the room / vehicle calendars at the same time (3 calls)
-  const cache = new Map();
+  const cache = new Map(), tkCache = new Map();   // tkCache: tk_cal answers per month (shared with the home week card)
+  // after a change the month, the week card and the booking-form warnings read again
+  const dropAll = () => { cache.clear(); tkCache.clear(); C.week = null; C.bigCache.clear(); };
   async function month(ym, force) {
     const c = cache.get(ym);
     if (!force && c && Date.now() - c.at < 60000) return c;
     const [from, to] = T().monthRange(ym);
     const svcOn = window.Svc && Svc.loaded && !T().hid('svc'), vehOn = window.Veh && Veh.loaded && !T().hid('veh');
-    const [cal, room, veh] = await Promise.all([rpc('tk_cal', { p_from: from, p_to: to }),
+    const tc = tkCache.get(ym), reuse = tc && Date.now() - tc.at < 60000;
+    const [cal, room, veh] = await Promise.all([reuse ? tc.r : rpc('tk_cal', { p_from: from, p_to: to }),
       svcOn ? sb().rpc('svc_calendar', { p_from: from, p_to: to }) : null, vehOn ? sb().rpc('veh_calendar', { p_from: from, p_to: to }) : null]);
     C.editor = !!cal.editor;
+    if (!reuse) { tkCache.set(ym, { at: Date.now(), r: cal }); weekFrom(cal, from, to); }
     const ev = [];
     (cal.events || []).forEach((e) => ev.push({ k: e.big ? 'big' : 'ev', id: e.id, raw: e, title: e.title,
       starts_at: `${e.starts_on}T${e.start_time || '00:00'}:00+07:00`, ends_at: e.start_time ? `${e.ends_on}T${e.end_time}:00+07:00` : `${addDays(e.ends_on, 1)}T00:00:00+07:00` }));
@@ -80,7 +84,7 @@
         : UI.empty('ไม่มีรายการในวันนี้', 'calendar-days')}
         ${C.editor ? `<button type="button" class="btn primary" data-cal-add="${esc(day)}">${icon('plus')}เพิ่มงานวันนี้</button>` : ''}</div></div>`;
     }
-    const big = M.ev.filter((e) => e.k === 'big').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+    const big = M.ev.filter((e) => e.k === 'big' && e.raw.starts_on <= T().monthRange(ym)[1] && e.raw.ends_on >= ym + '-01').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const head = `<div class="svc-dh"><div><h2>ปฏิทินโรงเรียน</h2><p class="muted">งานของโรงเรียน การจองห้องประชุม การใช้รถ และวันหยุดในที่เดียว · งานใหญ่จะขึ้นเตือนตอนจองห้อง / ขอใช้รถ (ยังจองได้)</p></div>
       ${C.editor ? `<div class="actions"><button type="button" class="btn primary" data-cal-add="${esc(day || (ym === td.slice(0, 7) ? td : ym + '-01'))}">${icon('plus')}เพิ่มงาน</button><button type="button" class="btn green" data-cal-import>${icon('file-spreadsheet')}นำเข้าจาก Excel</button></div>` : ''}</div>`;
     T().setPage('ปฏิทินโรงเรียน', `${head}
@@ -103,7 +107,7 @@
       const e = M.ev.find((x) => x.id === b.dataset.calDel && x.raw); if (!e) return;
       const ok = await UI.confirm(`ลบ "${e.title}" ออกจากปฏิทิน?`, { title: 'ลบงานในปฏิทิน', ok: 'ลบ', tone: 'danger',
         run: async () => { await rpc('tk_event_delete', { p_id: e.id }); } });
-      if (ok) { UI.toast('ลบแล้ว', 'success'); cache.delete(ym); C.bigCache.clear(); page(q); }
+      if (ok) { UI.toast('ลบแล้ว', 'success'); dropAll(); page(q); }
     }));
     const imp = root.querySelector('[data-cal-import]'); if (imp) imp.addEventListener('click', () => importDialog(ym));
     if (day) { const d = document.getElementById('cal-day'); if (d && window.matchMedia('(max-width: 820px)').matches) d.scrollIntoView({ block: 'start' }); }
@@ -127,7 +131,7 @@
         if (timedOn && (!g('start_time') || !g('end_time'))) { UI.toast('ใส่เวลาเริ่มและเวลาสิ้นสุด หรือไม่ติ๊กกำหนดเวลา', 'error'); return false; }
         await rpc('tk_event_save', { p: { id: x ? x.id : '', title: g('title'), starts_on: g('starts_on'), ends_on: g('ends_on') || g('starts_on'),
           start_time: timedOn ? g('start_time') : '', end_time: timedOn ? g('end_time') : '', place: g('place'), big: !!data.big, note: g('note') } });
-        cache.delete(ym); C.bigCache.clear(); setTimeout(() => T().render(), 0);
+        dropAll(); setTimeout(() => T().render(), 0);
       } });
     const t = d.form.querySelector('[name=timed]');
     t.addEventListener('change', () => d.form.querySelectorAll('.cal-t').forEach((el) => { el.hidden = !t.checked; }));
@@ -168,7 +172,7 @@
       onSubmit: async () => {
         if (!rows || !rows.length) { UI.toast('เลือกไฟล์ที่มีข้อมูลก่อน', 'error'); return false; }
         const r = await rpc('tk_event_import', { p: rows });
-        UI.toast(`เพิ่ม ${r.added} งาน${r.skipped ? ` · ข้ามที่ซ้ำ ${r.skipped}` : ''}`, 'success'); cache.clear(); C.bigCache.clear(); setTimeout(() => T().render(), 0);
+        UI.toast(`เพิ่ม ${r.added} งาน${r.skipped ? ` · ข้ามที่ซ้ำ ${r.skipped}` : ''}`, 'success'); dropAll(); setTimeout(() => T().render(), 0);
       } });
     const f0 = d.form;
     f0.querySelector('#cal-tpl').addEventListener('click', () => UI.download('แม่แบบปฏิทินโรงเรียน.csv', '\ufeffชื่องาน,วันเริ่ม,วันสิ้นสุด,เวลาเริ่ม,เวลาสิ้นสุด,สถานที่,งานใหญ่,หมายเหตุ\nตัวอย่าง: ประชุมผู้ปกครอง,2027-05-15,2027-05-15,08:30,12:00,หอประชุมอินทนิลฮอล,ใช่,\n'));
@@ -223,9 +227,17 @@
   /* home card "ปฏิทิน 7 วันข้างหน้า" (owner, 29 Dec 2026): school events + holidays of today … +6; one tk_cal call, kept 60 s,
      asked only when the card scrolls into view (repair.js lazyHome). Room bookings / vehicle trips have their own home cards. */
   C.week = null;
+  // the week card from any tk_cal answer that covers today … +6
+  function weekFrom(r, from, to) {
+    const td = ymdBkk(new Date()), end = addDays(td, 6);
+    if (from > td || to < end) return;
+    C.week = { day: td, at: Date.now(), ev: (r.events || []).filter((e) => e.starts_on <= end && e.ends_on >= td), hol: (r.holidays || []).filter((h) => h.day >= td && h.day <= end) };
+  }
   C.weekStale = (td) => !C.week || C.week.day !== td || Date.now() - C.week.at > 60000;
+  // one call covers this month and the week ahead: the calendar page of this month then needs no tk_cal call of its own (≤ 60 s)
   C.loadWeek = async (td) => {
-    try { const r = await rpc('tk_cal', { p_from: td, p_to: addDays(td, 6) }); C.week = { day: td, at: Date.now(), ev: r.events || [], hol: r.holidays || [] }; }
+    const ym = td.slice(0, 7), [ms, me] = T().monthRange(ym), end = addDays(td, 6), to = end > me ? end : me;
+    try { const r = await rpc('tk_cal', { p_from: ms, p_to: to }); C.editor = !!r.editor; tkCache.set(ym, { at: Date.now(), r }); weekFrom(r, ms, to); }
     catch (e) { C.week = { day: td, at: Date.now(), err: e.message, ev: [], hol: [] }; }
   };
   const WD = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];

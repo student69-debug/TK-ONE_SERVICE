@@ -27,7 +27,8 @@
   M.bellLines = () => (M.ok() ? [
     ...(M.me.mine ? [{ href: '#/mail', ic: 'package-open', mod: 'พัสดุ', st: 'รอรับ', text: `มีพัสดุรอคุณรับ ${M.me.mine} ชิ้น · กดรับของแล้วเมื่อได้รับ` }] : []),
     ...(M.logger() && M.me.claims ? [{ href: '#/mail?box=unknown', ic: 'package-search', mod: 'พัสดุ', st: 'รอยืนยัน', text: `ครูแจ้งเป็นเจ้าของพัสดุ ${M.me.claims} ชิ้น · ตรวจแล้วกดยืนยัน` }] : [])] : []);
-  M.onNotice = () => { M.lists = {}; M.loadMe().then(() => { if (T().nav) T().nav(); if (/^#\/mail/.test(location.hash)) T().render(); }); };
+  // a parcel notice: new counts; the list page redraws, never the logging form or an open dialog / field being typed in
+  M.onNotice = () => { M.lists = {}; M.loadMe().then(() => { if (T().nav) T().nav(); if (/^#\/mail(\?|$)/.test(location.hash) && !document.querySelector('#dialog-root .scrim') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) T().render(); }); };
 
   /* photos: signed links (60 min, reused 50) */
   const urls = new Map();

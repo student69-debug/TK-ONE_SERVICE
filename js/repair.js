@@ -305,8 +305,10 @@
     const a = (href, ic, label, on) => `<a href="#/${href}" class="${on ? 'active' : ''}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`;
     const S = window.Sec && Sec.loaded ? Sec : null;
     if (S && S.isGuardDevice()) {
-      $('#nav').innerHTML = a('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', true) + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน', is('sec/sos'));
-      const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ค้นหาทะเบียน</span></a><button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`;
+      const ml = window.Mail && Mail.ok() && Mail.logger();   // the gate tablet also logs parcels (พัสดุถึงโรงเรียน)
+      $('#nav').innerHTML = a('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', /^sec\/gate/.test(route) || route === 'sec' || route === '') + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน', is('sec/sos'))
+        + (ml ? a('mail/new', 'package-plus', 'ลงรายการพัสดุ', is('mail/new')) + a('mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (Mail.me.claims ? ` (${Mail.me.claims})` : ''), /^mail(\?|$)/.test(route)) : '');
+      const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ค้นหาทะเบียน</span></a>${ml ? `<a href="#/mail/new">${icon('package-plus')}<span>ลงพัสดุ</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`;
       return;
     }
     const cur = groupOf();
@@ -1613,7 +1615,7 @@
     if (window.Fives) Fives.left(path);   // reports not sent yet: remind when leaving the inspection page
     // a service switched off: every page of it is closed for users (a link from an old notice lands here too)
     // a guard tablet stays on the security pages
-    if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path)) { location.replace('#/sec/gate'); return; }
+    if (window.Sec && Sec.loaded && Sec.isGuardDevice() && !/^sec\//.test(path) && !(/^mail(\/|$)/.test(path) && window.Mail && Mail.ok())) { location.replace('#/sec/gate'); return; }   // parcels: guards log them (29 Dec 2026)
     const offKey = /^(r\/|edit\/|new$|mine$|approve$|work$|all$|board$)/.test(path) ? 'repair' : /^svc(\/|$)/.test(path) ? 'svc' : /^veh(\/|$)/.test(path) ? 'veh'
       : /^sec\/(my|all|pass)/.test(path) ? 'sec' : /^5s(\/|$)/.test(path) ? 'fives' : /^news(\/|$)/.test(path) ? 'news' : /^sb(\/|$)/.test(path) ? 'saraban' : /^nt(\/|$)/.test(path) ? 'nutrition' : /^cal(\/|$)/.test(path) ? 'cal' : /^mail(\/|$)/.test(path) ? 'mail'
       : path === 'report' ? (q.get('t') || 'repair') : '';
@@ -1874,7 +1876,7 @@
         window.Sec && Sec.loaded ? Sec.loadList(!/^#\/sec/.test(location.hash)).catch(() => { /* same for security */ }) : null,
         window.News && Store.tk && Store.tk.news !== undefined ? News.loadUnread() : null, // unread announcements for the menu number
         window.Sb && Store.tk && Store.tk.saraban !== undefined ? Sb.loadMe() : null,
-        window.Mail && Store.tk && Store.tk.mail !== undefined && !hid('mail') ? Mail.loadMe() : null, // พัสดุ: counts for the menu / bell // สารบรรณ: requests waiting on the central clerk (menu / bell number)
+        window.Mail && Store.tk && Store.tk.mail !== undefined && !hid('mail') ? Mail.loadMe() : null, // พัสดุ: counts for the menu / bell
         Store.loadNotices().catch(() => null)]);
       $('#gate').hidden = true; document.querySelector('.shell').hidden = false;
       // the narrow sidebar is gone with the top menu button (owner, 20 Dec 2026)
@@ -1930,7 +1932,8 @@
     const svcFlags = (s) => JSON.stringify(s ? Object.keys(TKS).map((k) => s[k] !== false) : null);
     if (!Store.isAdmin() && tkChanged && svcFlags(Store.tk) !== svcFlags(JSON.parse(tkBefore || 'null')) && !$('#dialog-root').innerHTML) return location.reload();
     if (Store.student) { checkNotices(); return; }
-    if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin|sb\/(new|edit))/)) return;
+    // a form being filled is never redrawn (svc/new and mail/new added 29 Dec 2026: a redraw emptied the form)
+    if ($('#dialog-root').innerHTML || location.hash.match(/^#\/(new|edit|veh\/new|veh\/edit|veh\/admin|svc\/(new|edit)|sb\/(new|edit)|mail\/new)/)) return;
     const sig = () => JSON.stringify([Store.list.map((x) => [x.id, x.status, x.updated_at]), Store.items.map((i) => [i.id, i.qty, i.updated_at]),
       window.Veh && Veh.loaded ? Veh.list.map((x) => [x.id, x.status, x.updated_at]) : 0]);
     const before = sig();
@@ -1947,7 +1950,7 @@
     // the moves / report tabs and the รายงานข้อมูล pages read their own data: leave them alone
     // security pages: redraw when their lists changed, but never the guard's search or a page with a form being filled
     const secMoved = secSig() !== secBefore && !/^#\/sec\/(gate|sos|admin|pass)/.test(location.hash) && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
-    if ((tkChanged || sig() !== before || secMoved) && !/tab=(moves|report)|^#\/(report|log|5s)/.test(location.hash)) render();
+    if ((tkChanged || sig() !== before || secMoved) && !/tab=(moves|report)|^#\/(report|log|5s|cal|mail)/.test(location.hash)) render();   // ปฏิทิน / พัสดุ read their own data
   }, 60000);
   sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_OUT') location.reload(); });
   // shared with js/svc.js (จองห้องประชุม)
