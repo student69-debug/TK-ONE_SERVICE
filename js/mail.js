@@ -219,5 +219,23 @@
     });
   }
 
+  /* home card "พัสดุรอรับของฉัน" (29 Dec 2026): shown only when tk_mail_me says I have parcels waiting (no request otherwise);
+     the list itself (tk_mail_list mine) is asked when the card first comes on screen (repair.js lazyHome), kept 60 s or until the count changes. */
+  M.homeShown = () => !!(M.ok() && M.staff() && M.me.mine > 0);
+  M.homeStale = () => M.homeShown() && (!M.homeL || Date.now() - M.homeL.at > 60000 || M.homeL.n !== M.me.mine);
+  M.loadHome = async () => {
+    const n = M.me ? M.me.mine : 0;
+    try { const l = await list('mine', true); M.homeL = { at: Date.now(), n, list: l.filter((x) => x.status === 'waiting') }; }
+    catch (e) { M.homeL = { at: Date.now(), n, err: e.message, list: [] }; }
+  };
+  M.homeCard = () => {
+    if (!M.homeShown()) return '';
+    const H = M.homeL;
+    const body = !H ? '<p class="muted">กำลังโหลด…</p>' : H.err ? `<p class="muted">${esc(H.err)}</p>`
+      : H.list.length ? H.list.slice(0, 5).map((x) => { const k = KIND[x.kind] || KIND.other;
+        return `<a class="hm-row" href="#/mail?box=mine"><span class="grow"><b>${icon(k[1], 'i16')} ${esc(k[0])} · ${esc(CARRIER[x.carrier] || x.carrier)}</b><small>รับไว้ที่${esc(PLACE[x.place] || x.place)} · ${esc(when(x.created_at))}${x.note ? ' · ' + esc(x.note) : ''}</small></span><span class="badge b-warning">รอรับ</span></a>`; }).join('')
+      : UI.empty('ไม่มีพัสดุรอรับ', 'package-open');
+    return `<div class="card" id="hm-mail"><div class="card-head"><h3>${icon('package-open')} พัสดุรอรับของฉัน (${Number(M.me.mine) || 0})</h3><a class="small" href="#/mail?box=mine">ดูทั้งหมด →</a></div><div class="card-body">${body}</div></div>`;
+  };
   M.route = (sub, q) => (sub === 'new' ? newPage() : page(q));
 })();
