@@ -24,6 +24,8 @@
   const fiscalStart = () => { const t = today(), y = +t.slice(0, 4), m = +t.slice(5, 7); return `${m >= 10 ? y : y - 1}-10-01`; };
   const num = (v, d = 0) => Number(v || 0).toLocaleString('th-TH', { minimumFractionDigits: d, maximumFractionDigits: d });
   const csvCell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  // driver allowance (owner, 30 Dec 2026: "คิดเหมือนกัน 240 บาทต่อวัน"): same rate for Sat / Sun and public holidays
+  const DRV_RATE = 240;
   const csv = (rows) => rows.map((r) => r.map(csvCell).join(',')).join('\n');
 
   async function call(fn, args, fresh) {
@@ -176,10 +178,11 @@
       const yrs = [...new Set([from.slice(0, 4), to.slice(0, 4)])];
       return `<div class="svc-sts rp-sts">${card('blue', 'car-front', 'เที่ยวรถ', num(s.trips), SCOPE.veh === 'used' ? 'ที่อนุญาตแล้ว / คืนรถแล้ว' : 'ทุกสถานะ')}${card('teal', 'calendar-days', 'วันใช้รถรวม', num(s.days), 'นับวันตามปฏิทิน')}
         ${card('orange', 'calendar-x', 'วันหยุด (ส.-อา. + นักขัตฤกษ์)', num(s.off), 'วัน · ใช้คิดเบี้ยเลี้ยง')}${card('purple', 'fuel', 'ค่าน้ำมัน', num(s.fuel, 2), 'บาท (ที่บันทึกตอนคืนรถ)')}</div>
-      <div class="card"><div class="card-head"><h3>${icon('hand-coins')} เบี้ยเลี้ยงวันหยุด (ต่อพนักงานขับรถ)</h3></div><div class="card-body">
-        <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>พนักงานขับรถ</th><th class="n">เสาร์-อาทิตย์</th><th class="n">นักขัตฤกษ์</th><th class="n">รวม (วัน)</th><th>วันที่</th></tr></thead><tbody>
-        ${(s.drivers || []).map((o) => `<tr><td>${esc(o.drv)}</td><td class="n">${num(o.we)}</td><td class="n">${num(o.ho)}</td><td class="n"><b>${num(o.we + o.ho)}</b></td><td class="small">${esc((o.dates || []).map(dateTh).join(', '))}</td></tr>`).join('')
-          || '<tr><td colspan="5" class="muted">ไม่มีการใช้รถในวันหยุดช่วงนี้</td></tr>'}</tbody></table></div>
+      <div class="card"><div class="card-head"><h3>${icon('hand-coins')} ค่าตอบแทนพนักงานขับรถวันหยุด</h3>${(s.drivers || []).length ? `<button type="button" class="btn green" id="drv-csv">${icon('download', 'i16')}CSV</button>` : ''}</div><div class="card-body">
+        <div class="tbl-wrap"><table class="tbl" data-no-page><thead><tr><th>พนักงานขับรถ</th><th class="n">เสาร์-อาทิตย์</th><th class="n">นักขัตฤกษ์</th><th class="n">รวม (วัน)</th><th class="n">ค่าตอบแทน (บาท)</th><th>วันที่</th></tr></thead><tbody>
+        ${(s.drivers || []).map((o) => `<tr><td>${esc(o.drv)}</td><td class="n">${num(o.we)}</td><td class="n">${num(o.ho)}</td><td class="n"><b>${num(o.we + o.ho)}</b></td><td class="n"><b>${num((o.we + o.ho) * DRV_RATE)}</b></td><td class="small">${esc((o.dates || []).map(dateTh).join(', '))}</td></tr>`).join('')
+          || '<tr><td colspan="6" class="muted">ไม่มีการใช้รถในวันหยุดช่วงนี้</td></tr>'}</tbody>${(s.drivers || []).length ? (() => { const D = s.drivers.reduce((a, o) => [a[0] + o.we, a[1] + o.ho], [0, 0]); return `<tfoot><tr><th>รวม</th><th class="n">${num(D[0])}</th><th class="n">${num(D[1])}</th><th class="n">${num(D[0] + D[1])}</th><th class="n">${num((D[0] + D[1]) * DRV_RATE)}</th><td></td></tr></tfoot>`; })() : ''}</table></div>
+        <p class="muted small">อัตรา ${num(DRV_RATE)} บาทต่อวัน เท่ากันทั้งวันเสาร์-อาทิตย์และวันหยุดนักขัตฤกษ์ · นับวันที่พนักงานขับรถมีเที่ยวรถ (วันละครั้ง)</p>
         <p class="muted small">วันหยุดนักขัตฤกษ์ที่ใช้คำนวณ: ${num((s.holidays || []).length)} วัน · แก้ไขได้ด้านล่าง · ส.-อา. คิดให้อัตโนมัติ</p></div></div>
       <div class="card" id="hol-card"><div class="card-head"><h3>${icon('calendar-heart')} วันหยุดนักขัตฤกษ์</h3></div><div class="card-body">
         <p class="help">หนึ่งบรรทัดต่อหนึ่งวัน: <b>ปปปป-ดด-วว ชื่อวันหยุด</b> (ปี ค.ศ.) เช่น 2026-12-10 วันรัฐธรรมนูญ · วันหยุดตามจันทรคติ (มาฆบูชา วิสาขบูชา อาสาฬหบูชา เข้าพรรษา) และวันหยุดชดเชย ต้องเพิ่มเองตามประกาศ</p>
@@ -237,6 +240,7 @@
     call('tk_report_sum', { ...ctx.args(), p_scope: t === 'repair' ? 'all' : SCOPE[t] }).then((s) => {
       const el = $('#sum-box', box); if (!el || !document.body.contains(el)) return;
       el.innerHTML = sumHtml(t, s || {}, from, to); UI.refreshIcons(); bindHolidays(box, () => { R.cache = {}; redraw(); });
+      const dc = $('#drv-csv', box); if (dc) dc.addEventListener('click', () => UI.download(`allowance-${today()}.csv`, csv([['พนักงานขับรถ', 'เสาร์-อาทิตย์', 'นักขัตฤกษ์', 'รวม (วัน)', 'ค่าตอบแทน (บาท)', 'วันที่'], ...((s && s.drivers) || []).map((o) => [o.drv, o.we, o.ho, o.we + o.ho, (o.we + o.ho) * DRV_RATE, (o.dates || []).join(' ')])])));
       if (t === 'veh') { const hc = $('#hol-card', el); if (hc) box.appendChild(hc); }   // holiday editor sits at the bottom
     }, (e) => { const el = $('#sum-box', box); if (el) el.innerHTML = `<div class="card"><div class="card-body">${failed(e)}</div></div>`; });
     drawPivot(ctx); drawList(ctx);
