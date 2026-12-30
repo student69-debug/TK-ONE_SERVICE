@@ -38,22 +38,30 @@
     setPage(PAGES[''], boxed(`<p class="muted">กำลังโหลด…</p>`));
     const week = isDay(q.get('week')) ? q.get('week') : '';
     let b; try { b = await board(week); } catch (e) { return setPage(PAGES[''], boxed(`<p class="notice warn">${esc(e.message)}</p>`)); }
-    const cur = (Store.ntMe && Store.ntMe.week) || b.week, isCur = b.week === cur, f = q.get('f') || '';
-    const shops = b.shops || [], done = shops.filter((s) => s.last), bad = done.filter((s) => s.last.level === 'improve');
+    const cur = (Store.ntMe && Store.ntMe.week) || b.week, isCur = b.week === cur, f = q.get('f') || '', z = q.get('z');
+    // one link builder keeps the week, the status filter and the zone together
+    const go = (o) => { const p = new URLSearchParams(); const v = { week, f, z, ...o }; ['week', 'f', 'z'].forEach((k) => { if (v[k]) p.set(k, v[k]); }); const t = p.toString(); return '#/nt' + (t ? '?' + t : ''); };
+    const all = b.shops || [], zKey = (s) => (s.zone || '').trim() || '-', zName = (k) => (k === '-' ? 'ไม่ระบุที่ตั้ง' : k);
+    const shops = z ? all.filter((s) => zKey(s) === z) : all, done = shops.filter((s) => s.last), bad = done.filter((s) => s.last.level === 'improve');
     const open = shops.reduce((n, s) => n + (Number(s.open_reports) || 0), 0);
     const wq = week ? `week=${week}&` : '', ro = viewOnly();
     const cards = `<div class="svc-sts">
-      ${st('blue', 'clipboard-check', 'ตรวจแล้ว', `${done.length}/${shops.length}`, isCur ? 'ร้านในสัปดาห์นี้' : 'ร้านในสัปดาห์นั้น', `#/nt?${wq}f=done`)}
-      ${st('orange', 'store', 'ยังไม่ตรวจ', shops.length - done.length, 'ร้าน', `#/nt?${wq}f=todo`)}
-      ${st('purple', 'triangle-alert', 'ต้องปรับปรุง', bad.length, 'คะแนนต่ำกว่า 75%', `#/nt?${wq}f=improve`)}
+      ${st('blue', 'clipboard-check', 'ตรวจแล้ว', `${done.length}/${shops.length}`, isCur ? 'ร้านในสัปดาห์นี้' : 'ร้านในสัปดาห์นั้น', esc(go({ f: 'done' })))}
+      ${st('orange', 'store', 'ยังไม่ตรวจ', shops.length - done.length, 'ร้าน', esc(go({ f: 'todo' })))}
+      ${st('purple', 'triangle-alert', 'ต้องปรับปรุง', bad.length, 'คะแนนต่ำกว่า 75%', esc(go({ f: 'improve' })))}
       ${ro ? '' : st('green', 'message-square-warning', 'เรื่องที่นักเรียนแจ้ง', open, 'ยังไม่ปิดเรื่อง', '#/nt/reports')}</div>`;
-    const picker = `<div class="nt-week card"><a class="btn ghost" href="#/nt?week=${addDays(b.week, -7)}${f ? '&f=' + encodeURIComponent(f) : ''}" aria-label="สัปดาห์ก่อน">${icon('chevron-left')}</a>
+    const picker = `<div class="nt-week card"><a class="btn ghost" href="${esc(go({ week: addDays(b.week, -7) }))}" aria-label="สัปดาห์ก่อน">${icon('chevron-left')}</a>
       <b>สัปดาห์ ${esc(thDay(b.week))} – ${esc(thDay(addDays(b.week, 4)))}${isCur ? ' (สัปดาห์นี้)' : ''}</b>
-      ${isCur ? '<span class="nt-week-sp"></span>' : `<a class="btn ghost" href="#/nt?week=${addDays(b.week, 7) >= cur ? '' : addDays(b.week, 7)}${f ? '&f=' + encodeURIComponent(f) : ''}" aria-label="สัปดาห์ถัดไป">${icon('chevron-right')}</a>`}
-      ${f ? `<a class="btn ghost" href="#/nt${week ? '?week=' + week : ''}">${icon('x')} ล้างตัวกรอง</a>` : ''}</div>`;
+      ${isCur ? '<span class="nt-week-sp"></span>' : `<a class="btn ghost" href="${esc(go({ week: addDays(b.week, 7) >= cur ? '' : addDays(b.week, 7) }))}" aria-label="สัปดาห์ถัดไป">${icon('chevron-right')}</a>`}
+      ${f || z ? `<a class="btn ghost" href="${esc(go({ f: '', z: '' }))}">${icon('x')} ล้างตัวกรอง</a>` : ''}</div>`;
+    const zones = [...new Set(all.map(zKey))];   // in the shops' own order (sort, name)
+    const zoneBar = zones.length > 1 ? `<div class="chips nt-zones" role="group" aria-label="โซน"><a class="chip ${z ? '' : 'on'}" href="${esc(go({ z: '' }))}">ทุกโซน (${all.length})</a>${zones.map((k) => `<a class="chip ${z === k ? 'on' : ''}" href="${esc(go({ z: k }))}">${esc(zName(k))} (${all.filter((s) => zKey(s) === k).length})</a>`).join('')}</div>` : '';
     const list = shops.filter((s) => (f === 'done' ? s.last : f === 'todo' ? !s.last : f === 'improve' ? s.last && s.last.level === 'improve' : true));
-    const grid = list.length ? `<div class="nt-shops">${list.map((s) => shopCard(s, isCur && !ro, ro)).join('')}</div>` : boxed(UI.empty(shops.length ? 'ไม่มีร้านตามตัวกรองนี้' : ro ? 'ยังไม่มีร้านในระบบ · ทีมงานโภชนาการกำลังเตรียมข้อมูล' : 'ยังไม่มีร้าน · หัวหน้างานเพิ่มร้านได้ที่ ตั้งค่างานโภชนาการ', 'store'));
-    setPage(PAGES[''], (ro ? `<p class="notice info">${icon('eye', 'i16')} ดูได้อย่างเดียว · ผลการตรวจล่าสุดของแต่ละร้านในสัปดาห์ ตรวจโดยทีมงานโภชนาการและอนามัย</p>` : '') + cards + picker + grid);
+    const cardsOf = (l) => `<div class="nt-shops">${l.map((s) => shopCard(s, isCur && !ro, ro)).join('')}</div>`;
+    // several zones and no zone chosen: one heading per zone (zones with no shop left after the filter are skipped)
+    const body = zones.length > 1 && !z ? zones.map((k) => { const l = list.filter((s) => zKey(s) === k); return l.length ? `<section class="nt-zone"><h3>${icon('building', 'i16')} ${esc(zName(k))} <span class="muted">${l.length} ร้าน</span></h3>${cardsOf(l)}</section>` : ''; }).join('') : cardsOf(list);
+    const grid = list.length ? body : boxed(UI.empty(shops.length ? 'ไม่มีร้านตามตัวกรองนี้' : ro ? 'ยังไม่มีร้านในระบบ · ทีมงานโภชนาการกำลังเตรียมข้อมูล' : 'ยังไม่มีร้าน · หัวหน้างานเพิ่มร้านได้ที่ ตั้งค่างานโภชนาการ', 'store'));
+    setPage(PAGES[''], (ro ? `<p class="notice info">${icon('eye', 'i16')} ดูได้อย่างเดียว · ผลการตรวจล่าสุดของแต่ละร้านในสัปดาห์ ตรวจโดยทีมงานโภชนาการและอนามัย</p>` : '') + cards + picker + zoneBar + grid);
   }
   function shopCard(s, isCur, ro) {
     const L = s.last, lv = L ? LV[L.level] || LV.good : null, fails = (L && L.fails) || [];

@@ -98,3 +98,9 @@ html[data-theme="dark"] .nt-rep-a{background:rgba(255,255,255,.06)}
 .nt-mine{padding:10px 0;border-top:1px solid var(--ink-200,#e5e7eb);display:flex;flex-direction:column;gap:4px}.nt-mine:first-of-type{border-top:0}
 .nt-mine p{margin:0}
 html[data-theme="dark"] .nt-anon{background:rgba(255,255,255,.06)}
+/* zones (30 Dec 2026): chips under the week picker, one heading per zone */
+.nt-zones{margin:-4px 0 14px}
+.nt-zone{margin-bottom:18px}
+.nt-zone h3{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px;font-size:16px}
+.nt-zone h3 .muted{font-weight:400;font-size:13px}
+@media (max-width:640px){.nt-zones .chip{height:44px}}
