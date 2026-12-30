@@ -29,7 +29,7 @@
   M.menu = () => [['mail?box=rounds', 'image', 'รอบพัสดุ'], ...(M.staff() ? [['mail?box=mine', 'package-open', 'พัสดุของฉัน' + (M.me.mine ? ` (${M.me.mine})` : '')]] : []),
     ['mail?box=unknown', 'package-search', 'พัสดุไม่ทราบผู้รับ' + (M.me && M.me.unknown ? ` (${M.me.unknown})` : '')],
     ['mail?box=expect', 'triangle-alert', 'พัสดุสำคัญ' + (exN() ? ` (${exN()})` : '')],
-    ...(M.logger() ? [['mail/new', 'package-plus', 'แจ้งพัสดุเข้า'], ['mail/one', 'package', 'ลงทีละชิ้น'], ['mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (M.me.waiting ? ` (${M.me.waiting})` : '')]] : [])];
+    ...(M.logger() ? [['mail/new', 'truck', 'แจ้งพัสดุเข้า'], ['mail/one', 'package', 'ลงทีละชิ้น'], ['mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (M.me.waiting ? ` (${M.me.waiting})` : '')]] : [])];
   // bell lines: my parcels waiting + (loggers) owners who said "นี่ของฉัน"
   M.bellLines = () => (M.ok() ? [
     ...(M.me.my_arrived ? [{ href: '#/mail?box=expect', ic: 'triangle-alert', mod: 'พัสดุ', st: 'มาถึงแล้ว', text: `พัสดุสำคัญที่คุณแจ้งไว้มาถึงแล้ว ${M.me.my_arrived} รายการ` }] : []),
@@ -367,7 +367,7 @@
       : H.list.length ? H.list.slice(0, 5).map((x) => { const k = KIND[x.kind] || KIND.other;
         return `<a class="hm-row" href="#/mail?box=mine"><span class="grow"><b>${icon(k[1], 'i16')} ${esc(k[0])} · ${esc(CARRIER[x.carrier] || x.carrier)}</b><small>รับไว้ที่${esc(PLACE[x.place] || x.place)} · ${esc(when(x.created_at))}${x.note ? ' · ' + esc(x.note) : ''}</small></span><span class="badge b-warning">รอรับ</span></a>`; }).join('')
       : UI.empty('ไม่มีพัสดุรอรับ', 'package-open');
-    return `<div class="card" id="hm-mail"><div class="card-head"><h3>${icon('package-open')} พัสดุรอรับของฉัน (${Number(M.me.mine) || 0})</h3><a class="small" href="#/mail?box=mine">ดูทั้งหมด →</a></div><div class="card-body">${body}</div></div>`;
+    return `<div class="card" id="hm-mail"><div class="card-head"><h3>${icon('truck')} พัสดุรอรับของฉัน (${Number(M.me.mine) || 0})</h3><a class="small" href="#/mail?box=mine">ดูทั้งหมด →</a></div><div class="card-body">${body}</div></div>`;
   };
   M.route = (sub, q) => (sub === 'new' ? roundPage() : sub === 'one' ? newPage() : page(q));
 })();

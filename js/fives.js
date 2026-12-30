@@ -542,11 +542,11 @@
   /* ---- shell ---- */
   function menu() {
     const it = (h, ic, l, ok = true) => (ok ? [[h, ic, l]] : []);
-    if (!M || !M.on) return it('5s', 'sparkles', 'ผลการตรวจ');
+    if (!M || !M.on) return it('5s', 'tk-5s', 'ผลการตรวจ');
     // owner, 25 Dec 2026: a student who is not (or no longer) on the team and may not see results gets no 5ส. menu at all
     if (!M.staff && !M.admin && !sees()) return [];
     const h = M.admin || myGroups(true).length > 0;
-    return [...it('5s', 'sparkles', 'ผลการตรวจ'), ...it('5s/check', 'clipboard-check', 'ตรวจ', myGroups().length > 0), ...it('5s/confirm', 'check-check', todo && todo.pending ? `ยืนยันผล (${todo.pending})` : 'ยืนยันผล', h),
+    return [...it('5s', 'tk-5s', 'ผลการตรวจ'), ...it('5s/check', 'clipboard-check', 'ตรวจ', myGroups().length > 0), ...it('5s/confirm', 'check-check', todo && todo.pending ? `ยืนยันผล (${todo.pending})` : 'ยืนยันผล', h),
       ...it('5s/me', 'user-round', 'สรุปของฉัน', M.staff), ...it('5s/report', 'file-spreadsheet', 'รายงาน', h || M.executive), ...it('5s/team', 'users', 'ทีมงาน', M.admin), ...it('5s/setup', 'settings-2', 'ตั้งค่า 5ส.', M.admin)];
   }
   // owner, 25 Dec 2026: "เมื่อครูเพิ่มนักเรียนที่เป็น 5ส. ก็ให้เพิ่มอัตโนมัติ … ออกจากทีมงานก็ให้เมนูหายไป" — called when a fives-team notice arrives

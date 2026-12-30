@@ -682,3 +682,10 @@ html[data-theme="dark"] .hm-apps-more{background:var(--surface-2,#132428);color:
 .pr-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 html[data-theme="dark"] .pr-pic{background:#163036}
 @media (max-width:640px){.pr-acts .btn{min-height:44px}}
+/* กิจกรรม 5ส. logo as an icon (30 Dec 2026): same box as a Lucide icon */
+img.ic-img{width:18px;height:18px;flex:none;object-fit:contain;border-radius:999px;vertical-align:middle}
+img.ic-img.i16{width:16px;height:16px}
+.nav a img.ic-img{width:22px;height:22px}
+.hm-app-ic img.ic-img{width:40px;height:40px}
+.tk-sw-ic img.ic-img,.stat-ic img.ic-img{width:22px;height:22px}
+@media (max-width:640px){.hm-app-ic img.ic-img{width:34px;height:34px}}
