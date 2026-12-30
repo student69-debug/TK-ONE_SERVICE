@@ -1,5 +1,5 @@
 /* ปฏิทินโรงเรียน (Unified Calendar, owner, 29 Dec 2026: "ตกลงทั้งสองแบบ ใช้ทาง ก").
-   One month grid with school events (red = งานใหญ่, purple = งานทั่วไป), room bookings (blue), vehicle trips (green) and holidays (grey).
+   One month grid with school events (red = กิจกรรมของโรงเรียน (was งานใหญ่), purple = กิจกรรมบริหารทั่วไป (was งานทั่วไป); renamed 30 Dec 2026), room bookings (blue), vehicle trips (green) and holidays (grey).
    Only the "ผู้จัดทำปฏิทินโรงเรียน" role (repair_roles 'calendar') and TK admins add / edit / delete / import events — the database decides (tk_event_*).
    A big event only WARNS in the room / vehicle booking forms (owner: "ให้แค่ระบบเตือน แต่ยังจองได้"): Cal.scan() after every page draw.
    Switch: tk_status().cal (undefined = not installed → nothing shows). Route: #/cal?m=YYYY-MM&d=YYYY-MM-DD */
@@ -14,7 +14,7 @@
   const thDay = (ymd) => new Date(ymd + 'T00:00:00+07:00').toLocaleDateString('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const C = window.Cal = { editor: false };
   // kinds of chips: [key, label, colour class]
-  const KINDS = [['big', 'งานใหญ่ของโรงเรียน', 'ck-big'], ['ev', 'งานทั่วไป', 'ck-ev'], ['room', 'จองห้องประชุม', 'ck-room'], ['veh', 'ใช้รถโรงเรียน', 'ck-veh'], ['hol', 'วันหยุด', 'ck-hol']];
+  const KINDS = [['big', 'กิจกรรมของโรงเรียน', 'ck-big'], ['ev', 'กิจกรรมบริหารทั่วไป', 'ck-ev'], ['room', 'จองห้องประชุม', 'ck-room'], ['veh', 'ใช้รถโรงเรียน', 'ck-veh'], ['hol', 'วันหยุด', 'ck-hol']];
 
   C.on = () => { const s = T().Store.tk; return !!(s && s.cal !== undefined) && !T().hid('cal'); };
   const shown = () => { try { const v = JSON.parse(localStorage.getItem('tk-cal-show')); if (Array.isArray(v)) return new Set(v); } catch (e) { /* default */ } return new Set(KINDS.map((k) => k[0])); };
@@ -85,7 +85,7 @@
         ${C.editor ? `<button type="button" class="btn primary" data-cal-add="${esc(day)}">${icon('plus')}เพิ่มงานวันนี้</button>` : ''}</div></div>`;
     }
     const big = M.ev.filter((e) => e.k === 'big' && e.raw.starts_on <= T().monthRange(ym)[1] && e.raw.ends_on >= ym + '-01').sort((a, b) => a.starts_at.localeCompare(b.starts_at));
-    const head = `<div class="svc-dh"><div><h2>ปฏิทินโรงเรียน</h2><p class="muted">งานของโรงเรียน การจองห้องประชุม การใช้รถ และวันหยุดในที่เดียว · งานใหญ่จะขึ้นเตือนตอนจองห้อง / ขอใช้รถ (ยังจองได้)</p></div>
+    const head = `<div class="svc-dh"><div><h2>ปฏิทินโรงเรียน</h2><p class="muted">งานของโรงเรียน การจองห้องประชุม การใช้รถ และวันหยุดในที่เดียว · กิจกรรมของโรงเรียนจะขึ้นเตือนตอนจองห้อง / ขอใช้รถ (ยังจองได้)</p></div>
       ${C.editor ? `<div class="actions"><button type="button" class="btn primary" data-cal-add="${esc(day || (ym === td.slice(0, 7) ? td : ym + '-01'))}">${icon('plus')}เพิ่มงาน</button><button type="button" class="btn green" data-cal-import>${icon('file-spreadsheet')}นำเข้าจาก Excel</button></div>` : ''}</div>`;
     T().setPage('ปฏิทินโรงเรียน', `${head}
       <div class="card"><div class="card-body">
@@ -96,9 +96,9 @@
         ${grid}
         <p class="muted small" style="margin-top:8px">กดวันที่เพื่อดูรายการทั้งหมดของวันนั้น</p></div></div>
       ${dayHtml}
-      <div class="card"><div class="card-head"><h3>${icon('star')} งานใหญ่ของโรงเรียนเดือนนี้</h3></div><div class="card-body">
+      <div class="card"><div class="card-head"><h3>${icon('star')} กิจกรรมของโรงเรียนเดือนนี้</h3></div><div class="card-body">
         ${big.length ? big.map((e) => `<a class="hm-row" href="${hrefM(ym, e.raw.starts_on < ym + '-01' ? ym + '-01' : e.raw.starts_on)}"><span class="hm-time">${esc(thShort(e.raw.starts_on))}${e.raw.ends_on !== e.raw.starts_on ? '–' + esc(thShort(e.raw.ends_on)) : ''}</span><span class="grow"><b>${esc(e.title)}</b>${e.raw.place ? `<small>${esc(e.raw.place)}</small>` : ''}</span></a>`).join('')
-          : UI.empty('ไม่มีงานใหญ่ในเดือนนี้', 'star')}</div></div>`);
+          : UI.empty('ไม่มีกิจกรรมของโรงเรียนในเดือนนี้', 'star')}</div></div>`);
     const root = document.getElementById('content');
     root.querySelectorAll('[data-ck]').forEach((b) => b.addEventListener('change', () => { const s = shown(); if (b.checked) s.add(b.dataset.ck); else s.delete(b.dataset.ck); saveShown(s); page(q); }));
     root.querySelectorAll('[data-cal-add]').forEach((b) => b.addEventListener('click', () => editDialog(null, b.dataset.calAdd, ym)));
@@ -124,7 +124,7 @@
         <div class="field cal-t" ${timed ? '' : 'hidden'}><label>เวลาเริ่ม</label><input class="input" type="time" name="start_time" step="300" value="${esc(v.start_time || '')}"></div>
         <div class="field cal-t" ${timed ? '' : 'hidden'}><label>เวลาสิ้นสุด</label><input class="input" type="time" name="end_time" step="300" value="${esc(v.end_time || '')}"></div>
         <div class="field full"><label>สถานที่</label><input class="input" name="place" maxlength="200" value="${esc(v.place || '')}"></div>
-        <div class="field full"><label class="chip-check"><input type="checkbox" name="big" ${v.big ? 'checked' : ''}> ${icon('star', 'i16')}งานใหญ่ของโรงเรียน (เตือนเมื่อมีคนจองห้อง / ขอใช้รถวันเดียวกัน)</label></div>
+        <div class="field full"><label class="chip-check"><input type="checkbox" name="big" ${v.big ? 'checked' : ''}> ${icon('star', 'i16')}กิจกรรมของโรงเรียน (เตือนเมื่อมีคนจองห้อง / ขอใช้รถวันเดียวกัน)</label></div>
         <div class="field full"><label>หมายเหตุ</label><textarea class="input" name="note" rows="2" maxlength="1000">${esc(v.note || '')}</textarea></div></div>`,
       onSubmit: async (data, form) => {
         const g = (n) => String(data[n] || '').trim(), timedOn = !!data.timed;
@@ -139,7 +139,7 @@
 
   /* Excel: one row per event. Header row = the first row that has "ชื่องาน"; dates as Excel dates, 2027-01-10 or 10/1/2570 (พ.ศ. ok) */
   const COLS = [['title', /ชื่องาน|งาน|กิจกรรม|title/i], ['starts_on', /วันเริ่ม|วันที่เริ่ม|วันที่|start/i], ['ends_on', /วันสิ้นสุด|ถึงวันที่|end/i],
-    ['start_time', /เวลาเริ่ม/], ['end_time', /เวลาสิ้นสุด|ถึงเวลา/], ['place', /สถานที่|place/i], ['big', /งานใหญ่|big/i], ['note', /หมายเหตุ|note/i]];
+    ['start_time', /เวลาเริ่ม/], ['end_time', /เวลาสิ้นสุด|ถึงเวลา/], ['place', /สถานที่|place/i], ['big', /กิจกรรมของโรงเรียน|งานใหญ่|big/i], ['note', /หมายเหตุ|note/i]];
   function toYmd(v) {
     const s = String(v == null ? '' : v).trim(); if (!s) return '';
     if (/^\d{5}(\.\d+)?$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(Number(s)) * 864e5); return d.toISOString().slice(0, 10); }
@@ -152,7 +152,7 @@
     if (/^0?\.\d+$/.test(s)) { const mins = Math.round(Number(s) * 1440); return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`; }
     const m = s.match(/^(\d{1,2})[:.](\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : s;
   }
-  const yes = (v) => /^(1|true|ใช่|y|yes|✓|x|งานใหญ่)$/i.test(String(v == null ? '' : v).trim());
+  const yes = (v) => /^(1|true|ใช่|y|yes|✓|x|งานใหญ่|กิจกรรมของโรงเรียน)$/i.test(String(v == null ? '' : v).trim());
   C.parseRows = (rows) => {
     const hi = rows.findIndex((r) => r.some((c) => /ชื่องาน/.test(String(c)))); if (hi < 0) throw new Error('ไม่พบหัวตาราง "ชื่องาน" ใน 10 แถวแรก · ใช้ไฟล์แม่แบบ');
     const h = rows[hi].map((c) => String(c).trim()), idx = {};
@@ -165,7 +165,7 @@
   };
   function importDialog(ym) {
     let rows = null;
-    const d = UI.dialog({ title: 'นำเข้าปฏิทินจาก Excel', submitLabel: 'นำเข้า', body: `<p class="muted">หนึ่งแถว = หนึ่งงาน · คอลัมน์ ชื่องาน, วันเริ่ม, วันสิ้นสุด, เวลาเริ่ม, เวลาสิ้นสุด, สถานที่, งานใหญ่ (ใส่ ใช่), หมายเหตุ ·
+    const d = UI.dialog({ title: 'นำเข้าปฏิทินจาก Excel', submitLabel: 'นำเข้า', body: `<p class="muted">หนึ่งแถว = หนึ่งงาน · คอลัมน์ ชื่องาน, วันเริ่ม, วันสิ้นสุด, เวลาเริ่ม, เวลาสิ้นสุด, สถานที่, กิจกรรมของโรงเรียน (ใส่ ใช่), หมายเหตุ ·
         ถ้ามีแถวผิดแม้แถวเดียว จะไม่บันทึกเลย · งานชื่อเดิมวันเริ่มเดิมที่มีอยู่แล้วจะข้าม (ไม่ซ้ำ)</p>
         <p><button type="button" class="btn secondary sm" id="cal-tpl">${icon('download', 'i16')}ดาวน์โหลดไฟล์แม่แบบ</button></p>
         <div class="field"><label>เลือกไฟล์ (.xlsx หรือ .csv)</label><input class="input" type="file" id="cal-file" accept=".xlsx,.xls,.csv"></div><div id="cal-prev"></div>`,
@@ -175,13 +175,13 @@
         UI.toast(`เพิ่ม ${r.added} งาน${r.skipped ? ` · ข้ามที่ซ้ำ ${r.skipped}` : ''}`, 'success'); dropAll(); setTimeout(() => T().render(), 0);
       } });
     const f0 = d.form;
-    f0.querySelector('#cal-tpl').addEventListener('click', () => UI.download('แม่แบบปฏิทินโรงเรียน.csv', '\ufeffชื่องาน,วันเริ่ม,วันสิ้นสุด,เวลาเริ่ม,เวลาสิ้นสุด,สถานที่,งานใหญ่,หมายเหตุ\nตัวอย่าง: ประชุมผู้ปกครอง,2027-05-15,2027-05-15,08:30,12:00,หอประชุมอินทนิลฮอล,ใช่,\n'));
+    f0.querySelector('#cal-tpl').addEventListener('click', () => UI.download('แม่แบบปฏิทินโรงเรียน.csv', '\ufeffชื่องาน,วันเริ่ม,วันสิ้นสุด,เวลาเริ่ม,เวลาสิ้นสุด,สถานที่,กิจกรรมของโรงเรียน,หมายเหตุ\nตัวอย่าง: ประชุมผู้ปกครอง,2027-05-15,2027-05-15,08:30,12:00,หอประชุมอินทนิลฮอล,ใช่,\n'));
     f0.querySelector('#cal-file').addEventListener('change', async (ev) => {
       const file = ev.target.files[0], p = f0.querySelector('#cal-prev'); rows = null; if (!file) { p.innerHTML = ''; return; }
       try {
         rows = C.parseRows(await UI.readSheet(file, true)).filter((r) => !/^ตัวอย่าง/.test(r.title));
         const bigN = rows.filter((r) => r.big).length;
-        p.innerHTML = rows.length ? `<div class="notice">${rows.length} งาน (งานใหญ่ ${bigN}) · ตัวอย่าง: ${rows.slice(0, 3).map((r) => esc(`${r.starts_on} ${r.title}`)).join(' · ')}</div>` : '<div class="notice warn">ไม่พบแถวข้อมูล</div>';
+        p.innerHTML = rows.length ? `<div class="notice">${rows.length} งาน (กิจกรรมของโรงเรียน ${bigN}) · ตัวอย่าง: ${rows.slice(0, 3).map((r) => esc(`${r.starts_on} ${r.title}`)).join(' · ')}</div>` : '<div class="notice warn">ไม่พบแถวข้อมูล</div>';
         if (rows.length > 500) { p.innerHTML = '<div class="notice warn">นำเข้าได้ครั้งละไม่เกิน 500 งาน แบ่งไฟล์ก่อน</div>'; rows = null; }
       } catch (err) { p.innerHTML = `<div class="notice warn">${esc(err.message)}</div>`; }
     });
@@ -215,7 +215,7 @@
         const list = await bigOn(a, b > addDays(a, 60) ? addDays(a, 60) : b);
         if (my !== seq) return;
         box.hidden = !list.length;
-        box.innerHTML = list.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<span><b>วันนี้มีงานใหญ่ของโรงเรียน:</b> ${list.map((e) => `${esc(e.title)} (${esc(thShort(e.starts_on))}${e.ends_on !== e.starts_on ? '–' + esc(thShort(e.ends_on)) : ''}${e.start_time ? ' ' + esc(e.start_time) + '–' + esc(e.end_time) : ''}${e.place ? ' · ' + esc(e.place) : ''})`).join(', ')}
+        box.innerHTML = list.length ? `<div class="notice warn">${icon('triangle-alert', 'i16')}<span><b>วันนี้มีกิจกรรมของโรงเรียน:</b> ${list.map((e) => `${esc(e.title)} (${esc(thShort(e.starts_on))}${e.ends_on !== e.starts_on ? '–' + esc(thShort(e.ends_on)) : ''}${e.start_time ? ' ' + esc(e.start_time) + '–' + esc(e.end_time) : ''}${e.place ? ' · ' + esc(e.place) : ''})`).join(', ')}
           · ยังจองได้ แต่ควรตรวจสอบก่อน · <a href="#/cal?m=${esc(a.slice(0, 7))}&d=${esc(a)}">ดูปฏิทินโรงเรียน</a></span></div>` : '';
         UI.refreshIcons();
       } catch (e) { box.hidden = true; }   // the warning is a help, never a block
@@ -257,7 +257,7 @@
         if (!items.length) continue;
         const wd = WD[new Date(d + 'T12:00:00+07:00').getUTCDay()];
         days.push(`<a class="cw-day" href="#/cal?m=${d.slice(0, 7)}&d=${d}"><span class="cw-date${i === 0 ? ' today' : ''}"><small>${i === 0 ? 'วันนี้' : i === 1 ? 'พรุ่งนี้' : wd}</small><b>${Number(d.slice(8))}</b></span>
-          <span class="cw-list">${items.map((x) => `<span class="cw-it"><i class="ck-bar ${clsOf(x.k)}"></i><span><b>${esc(x.t)}</b>${x.k === 'big' ? ' <span class="badge b-danger">งานใหญ่</span>' : ''}<small>${esc(x.s)}</small></span></span>`).join('')}</span></a>`);
+          <span class="cw-list">${items.map((x) => `<span class="cw-it"><i class="ck-bar ${clsOf(x.k)}"></i><span><b>${esc(x.t)}</b>${x.k === 'big' ? ' <span class="badge b-danger">กิจกรรมของโรงเรียน</span>' : ''}<small>${esc(x.s)}</small></span></span>`).join('')}</span></a>`);
       }
       body = days.length ? days.join('') : UI.empty('ไม่มีงานของโรงเรียนใน 7 วันข้างหน้า', 'calendar-days');
     }

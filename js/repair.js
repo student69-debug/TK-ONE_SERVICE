@@ -212,7 +212,7 @@
           ...it('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', !hid('sec')), ...it('sec/all', 'list-checks', 'รถทั้งหมด', !hid('sec') && S.canAll()), ...it('sec/visitors', 'user-round-check', 'ผู้มาติดต่อ', !hid('sec') && S.canVisitors()),
           ...it('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน'), ...it('sec/incidents', 'history', 'เหตุและการซ้อม'), ...it('sec/admin', 'settings-2', 'ตั้งค่างานรักษาความปลอดภัย', S.canHead())] }] : []),
       // พัสดุถึงโรงเรียน (js/mail.js, owner 29 Dec 2026): loggers log parcels, teachers press รับของแล้ว
-      ...(window.Mail && Mail.ok() ? [{ id: 'mail', ic: 'package-open', label: 'พัสดุถึงโรงเรียน' + (Mail.waitN() ? ` (${Mail.waitN()})` : '') + offL('mail'), home: 'mail', re: /^mail(\/|$|\?)/, items: Mail.menu() }] : []),
+      ...(window.Mail && Mail.ok() ? [{ id: 'mail', ic: 'package-open', label: 'รับฝากพัสดุ' + (Mail.waitN() ? ` (${Mail.waitN()})` : '') + offL('mail'), home: 'mail', re: /^mail(\/|$|\?)/, items: Mail.menu() }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'sparkles', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'sparkles', 'ผลการตรวจ') }] : []),
       // งานโภชนาการและอนามัย (js/nutrition.js, owner 27 Dec 2026): switch tk_status().nutrition; team members and TK ONE admins (nt_me decides)
       ...(ntOn() && Store.ntMe && Store.ntMe.staff ? [{ id: 'nutrition', ic: 'utensils', label: 'งานโภชนาการและอนามัย' + (Store.ntMe.open_reports ? ` (${Store.ntMe.open_reports})` : '') + offL('nutrition'), home: 'nt', re: /^nt(\/|$|\?)/, items: ntMenu() }] : []),
@@ -313,7 +313,7 @@
     if (S && S.isGuardDevice()) {
       const ml = window.Mail && Mail.ok() && Mail.logger();   // the gate tablet also logs parcels (พัสดุถึงโรงเรียน)
       $('#nav').innerHTML = a('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', /^sec\/gate/.test(route) || route === 'sec' || route === '') + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน', is('sec/sos'))
-        + (ml ? a('mail/new', 'package-plus', 'ลงรายการพัสดุ', is('mail/new')) + a('mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (Mail.me.claims ? ` (${Mail.me.claims})` : ''), /^mail(\?|$)/.test(route)) : '');
+        + (ml ? a('mail/new', 'package-plus', 'แจ้งพัสดุเข้า', is('mail/new')) + a('mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (Mail.me.claims ? ` (${Mail.me.claims})` : ''), /^mail(\?|$)/.test(route)) : '');
       const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ค้นหาทะเบียน</span></a>${ml ? `<a href="#/mail/new">${icon('package-plus')}<span>ลงพัสดุ</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`;
       return;
     }
@@ -361,7 +361,7 @@
     nav(); themeBtn(); bell(); UI.refreshIcons(); UI.paginate($('#content')); UI.hydratePhotos($('#content'));
     const hb = document.querySelector('.topbar .home-btn'); if (hb) hb.classList.toggle('on', route === '' || route.startsWith('?')); // house lit only on หน้าแรก (owner, 20 Dec 2026)
     if (window.Push) Push.fillAll($('#content'));
-    if (window.Cal) Cal.scan($('#content'));   // งานใหญ่ของโรงเรียน: a warning in the room / vehicle forms (still bookable)
+    if (window.Cal) Cal.scan($('#content'));   // กิจกรรมของโรงเรียน: a warning in the room / vehicle forms (still bookable)
     document.querySelector('.shell').classList.remove('nav-open');
   }
   const card = (label, n, href, tone, ic) => `<a class="stat card ${route === href ? 'on' : ''}" href="#/${href}"><div class="stat-ic ${tone}">${icon(ic)}</div><div><div class="stat-label">${esc(label)}</div><div class="stat-val">${n}</div></div></a>`;
@@ -597,7 +597,7 @@
       secVeh && app('a4', 'scan-line', 'ค้นหาป้ายทะเบียน', '#/sec/gate'),
       secVeh && Sec.canVisitors() && app('a8', 'user-round-check', 'ผู้มาติดต่อ', '#/sec/visitors'), // owner, 27 Dec 2026: before กิจกรรม 5ส.
       window.Cal && Cal.on() && app('a5', 'calendar-days', 'ปฏิทินโรงเรียน', '#/cal'),
-      window.Mail && Mail.ok() && (Mail.logger() ? app('a8', 'package-plus', 'ลงรายการพัสดุ', '#/mail/new', Mail.me.claims) : app('a8', 'package-open', 'พัสดุของฉัน', '#/mail', Mail.me.mine)),
+      window.Mail && Mail.ok() && (Mail.logger() ? app('a8', 'package-plus', 'แจ้งพัสดุเข้า', '#/mail/new', Mail.me.claims) : app('a8', 'package-open', 'พัสดุของฉัน', '#/mail', Mail.me.mine)),
       fivesOn() && app('a2', 'sparkles', 'กิจกรรม 5ส.', '#/5s'),
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
       window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
@@ -1416,7 +1416,7 @@
   /* ---- จัดการระบบ (owner, 10 Dec 2026): close each service's new requests apart, and a maintenance mode that keeps everyone but
      TK ONE admins out while the site is being changed. State in private.tk_switch via tk_status() / tk_set_status(); private.tk_gate refuses
      new requests in the database (admins may still test). ---- */
-  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], cal: ['ปฏิทินโรงเรียน', 'calendar-days'], mail: ['พัสดุถึงโรงเรียน', 'package-open'] };
+  const TKS = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['จองห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], sec: ['รถเข้าออกโรงเรียน (งานรักษาความปลอดภัย)', 'shield'], fives: ['กิจกรรม 5ส.', 'sparkles'], news: ['ประกาศ / ข่าวสาร', 'megaphone'], saraban: ['งานสารบรรณ', 'file-text'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], cal: ['ปฏิทินโรงเรียน', 'calendar-days'], mail: ['รับฝากพัสดุ', 'package-open'] };
   Store.tk = null;
   Store.loadTk = async () => { const { data, error } = await Store.sb.rpc('tk_status'); if (!error && data) Store.tk = data; return Store.tk; };
   const tkClosed = (k) => !!(Store.tk && (Store.tk.maintenance || Store.tk[k] === false));
@@ -1436,7 +1436,7 @@
       <p class="muted">${s.note ? esc(s.note) : 'ผู้ดูแลกำลังปรับปรุงและทดสอบระบบ กรุณาลองใหม่ภายหลัง'}</p><a class="btn primary" href="#/">${icon('house')}กลับหน้าแรก</a></div></div>`);
   }
   /* ---- ประวัติการใช้งาน (owner, 16 Dec 2026, item 4): what users and heads did in every service, TK ONE admins only; the database decides (tk_audit) ---- */
-  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], cal: ['ปฏิทินโรงเรียน', 'calendar-days'], mail: ['พัสดุถึงโรงเรียน', 'package-open'], sys: ['ระบบ', 'settings'] };
+  const LOG_SVC = { repair: ['แจ้งซ่อม', 'wrench'], svc: ['ห้องประชุม', 'calendar-check'], veh: ['ขอใช้รถ', 'car-front'], inv: ['คลังพัสดุ', 'package'], fives: ['กิจกรรม 5ส.', 'sparkles'], nutrition: ['งานโภชนาการและอนามัย', 'utensils'], cal: ['ปฏิทินโรงเรียน', 'calendar-days'], mail: ['รับฝากพัสดุ', 'package-open'], sys: ['ระบบ', 'settings'] };
   const INV_ACT = { inv_in: 'รับพัสดุเข้า', inv_out: 'เบิกพัสดุ', inv_return: 'คืนพัสดุ', inv_adjust: 'ปรับยอดพัสดุ' };
   const MORE_ACT = { admin_equipment: 'ตั้งค่าอุปกรณ์', admin_roles: 'ตั้งค่าสิทธิ์', admin_room: 'ตั้งค่าห้อง', admin_rules: 'ตั้งค่าเงื่อนไข', layout_set: 'แนบผังการจัด', gate_pass: 'ผ่านด่านตรวจ', override: 'อนุมัติแบบยกเว้น' };
   const bkkDay = (d) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });

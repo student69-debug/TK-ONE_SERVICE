@@ -152,24 +152,30 @@
     const years = [...new Set(S.list.map((x) => x.year).filter(Boolean))].sort((a, b) => b - a);
     const cy = new Date().getFullYear() + 543; if (!years.includes(cy)) years.unshift(cy);
     const f = { reg: q.get('reg') || 'memo', year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
+    // month range (owner, 30 Dec 2026: "ค้นหาเป็นช่วงเดือน"): m = from, m2 = to (m alone = one month, as before)
+    f.month2 = /^(1[0-2]|[1-9])$/.test(q.get('m2') || '') && f.month && +q.get('m2') >= +f.month ? q.get('m2') : '';
+    const mName = (m) => new Date(2020, m - 1, 1).toLocaleDateString('th-TH', { month: 'long' });
+    const mOpts = (sel, none) => `<option value="">${none}</option>` + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === sel ? 'selected' : ''}>${mName(i + 1)}</option>`).join('');
+    const mText = f.month ? (f.month2 && f.month2 !== f.month ? ` เดือน${mName(f.month)}–${mName(f.month2)}` : ` เดือน${mName(f.month)}`) : '';
     el.innerHTML = `<div class="card"><div class="card-body srb-filters">
       <div class="chips" role="tablist">${Object.keys(REG).map((k) => `<button type="button" class="chip ${k === f.reg ? 'on' : ''}" data-reg="${k}">${esc(REG[k])}</button>`).join('')}</div>
       <div class="srb-frow"><label class="field"><span>ปี</span><select class="select" data-f="year">${years.map((y) => `<option ${y === f.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
-        <label class="field"><span>เดือน</span><select class="select" data-f="m"><option value="">ทั้งปี</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === f.month ? 'selected' : ''}>${new Date(2020, i, 1).toLocaleDateString('th-TH', { month: 'long' })}</option>`).join('')}</select></label>
+        <label class="field"><span>ตั้งแต่เดือน</span><select class="select" data-f="m">${mOpts(f.month, 'ทั้งปี')}</select></label>
+        <label class="field"><span>ถึงเดือน</span><select class="select" data-f="m2" ${f.month ? '' : 'disabled'}>${mOpts(f.month2 || f.month, 'เดือนเดียว')}</select></label>
         <label class="field"><span>ฝ่าย</span><select class="select" data-f="dept"><option value="">ทุกฝ่าย</option>${Object.keys(DEPT).map((k) => `<option value="${k}" ${k === f.dept ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('')}</select></label>
         <label class="field"><span>สถานะ</span><select class="select" data-f="st"><option value="">มีเลขทั้งหมด</option><option value="cancelled" ${f.st === 'cancelled' ? 'selected' : ''}>เฉพาะที่ยกเลิก</option></select></label></div>
       <div class="srb-frow"><input class="input srb-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / จาก / ถึง" aria-label="ค้นหา">
         <button type="button" class="btn green" data-csv>${icon('download')}ดาวน์โหลด (Excel / CSV)</button><button type="button" class="btn secondary" data-print>${icon('printer')}พิมพ์ทะเบียน</button></div>
       </div></div><div class="card"><div class="card-body srb-box"></div></div>`;
-    const go = (patch) => { const p = new URLSearchParams({ reg: f.reg, year: f.year, ...(f.dept ? { dept: f.dept } : {}), ...(f.month ? { m: f.month } : {}), ...(f.st ? { st: f.st } : {}), ...patch });
+    const go = (patch) => { const p = new URLSearchParams({ reg: f.reg, year: f.year, ...(f.dept ? { dept: f.dept } : {}), ...(f.month ? { m: f.month } : {}), ...(f.month && f.month2 ? { m2: f.month2 } : {}), ...(f.st ? { st: f.st } : {}), ...patch });
       for (const [k, v] of [...p]) if (!v) p.delete(k); location.hash = href('reg?' + p.toString()); };
     el.querySelectorAll('[data-reg]').forEach((b) => b.addEventListener('click', () => go({ reg: b.dataset.reg })));
-    el.querySelectorAll('[data-f]').forEach((s) => s.addEventListener('change', () => go({ [s.dataset.f]: s.value })));
+    el.querySelectorAll('[data-f]').forEach((s) => s.addEventListener('change', () => go(s.dataset.f === 'm' ? { m: s.value, m2: s.value && f.month2 && +f.month2 >= +s.value ? f.month2 : '' } : { [s.dataset.f]: s.value })));
     const rows = () => {
       const s = (el.querySelector('.srb-q').value || '').trim().toLowerCase();
       return S.list.filter((x) => x.reg === f.reg && x.year === f.year && x.doc_no && (f.st === 'cancelled' ? x.status === 'cancelled' : true)
         && (!f.dept || x.dept === f.dept || routesOf(x.id).some((r) => r.dept === f.dept))
-        && (!f.month || new Date(x.numbered_at || x.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(5, 7) === String(f.month).padStart(2, '0'))
+        && (!f.month || ((mm) => mm >= +f.month && mm <= +(f.month2 || f.month))(+new Date(x.numbered_at || x.created_at).toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' }).slice(5, 7)))
         && (!s || [x.doc_no, x.subject, x.from_text, x.to_text, x.requester_name].join(' ').toLowerCase().includes(s)))
         .sort((a, b) => (a.seq - b.seq) || (a.sub - b.sub));
     };
@@ -186,9 +192,9 @@
     el.querySelector('[data-csv]').addEventListener('click', () => {
       const qq = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
       const r = rows(), all = [cols.map((c) => c[0]).concat(['สถานะ'])].concat(r.map((x) => cols.map((c) => c[1](x)).concat([(ST[x.status] || [''])[0]])));
-      UI.download(`ทะเบียน${REG[f.reg]}_${f.year}${f.month ? '_' + f.month : ''}.csv`, all.map((a) => a.map(qq).join(',')).join('\r\n'));
+      UI.download(`ทะเบียน${REG[f.reg]}_${f.year}${f.month ? '_' + f.month + (f.month2 && f.month2 !== f.month ? '-' + f.month2 : '') : ''}.csv`, all.map((a) => a.map(qq).join(',')).join('\r\n'));
     });
-    el.querySelector('[data-print]').addEventListener('click', () => printSheet(`ทะเบียน${REG[f.reg]} ปี ${f.year}${f.month ? ' เดือน' + new Date(2020, f.month - 1, 1).toLocaleDateString('th-TH', { month: 'long' }) : ''}`, cols, rows()));
+    el.querySelector('[data-print]').addEventListener('click', () => printSheet(`ทะเบียน${REG[f.reg]} ปี ${f.year}${mText}`, cols, rows()));
   }
   function regCols(reg) {
     // the central clerk's sheet columns (27 Dec 2026); การปฏิบัติ = the department (incoming: the departments it was sent to)

@@ -1,4 +1,4 @@
-/* พัสดุถึงโรงเรียน (Mailroom, owner, 29 Dec 2026: "ทำเป็นหน้าบันทึกง่าย ๆ ให้ป้อมยามหรือธุรการลงรายการแล้วให้ครูเจ้าตัวมากดยืนยันรับของได้ ช่วยลดข้อความขยะในไลน์กลุ่ม").
+/* รับฝากพัสดุ (was พัสดุถึงโรงเรียน, renamed 30 Dec 2026) (Mailroom, owner, 29 Dec 2026: "ทำเป็นหน้าบันทึกง่าย ๆ ให้ป้อมยามหรือธุรการลงรายการแล้วให้ครูเจ้าตัวมากดยืนยันรับของได้ ช่วยลดข้อความขยะในไลน์กลุ่ม").
    Loggers (guards / security heads / central clerk / TK admins) log a parcel with a photo; the teacher gets a bell + push and presses "รับของแล้ว".
    Unknown recipient = way ก: every staff member sees the board and presses "นี่ของฉัน"; a logger confirms. The database decides every right (tk_mail_*).
    Switch: tk_status().mail (undefined = not installed). Routes: #/mail?box=mine|unknown|all, #/mail/new. Photos: private bucket tk-mail, <parcel id>/p-<t>.jpg */
@@ -22,7 +22,7 @@
   M.waitN = () => (M.me ? (M.me.mine || 0) + (M.logger() ? M.me.claims || 0 : 0) : 0);
   M.menu = () => [...(M.staff() ? [['mail', 'package-open', 'พัสดุของฉัน' + (M.me.mine ? ` (${M.me.mine})` : '')]] : []),
     ['mail?box=unknown', 'package-search', 'พัสดุไม่ทราบผู้รับ' + (M.me && M.me.unknown ? ` (${M.me.unknown})` : '')],
-    ...(M.logger() ? [['mail/new', 'package-plus', 'ลงรายการพัสดุ'], ['mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (M.me.waiting ? ` (${M.me.waiting})` : '')]] : [])];
+    ...(M.logger() ? [['mail/new', 'package-plus', 'แจ้งพัสดุเข้า'], ['mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (M.me.waiting ? ` (${M.me.waiting})` : '')]] : [])];
   // bell lines: my parcels waiting + (loggers) owners who said "นี่ของฉัน"
   M.bellLines = () => (M.ok() ? [
     ...(M.me.mine ? [{ href: '#/mail', ic: 'package-open', mod: 'พัสดุ', st: 'รอรับ', text: `มีพัสดุรอคุณรับ ${M.me.mine} ชิ้น · กดรับของแล้วเมื่อได้รับ` }] : []),
@@ -81,7 +81,7 @@
 
   async function page(q) {
     const box = ['mine', 'unknown', 'all'].includes(q.get('box')) ? q.get('box') : (M.staff() ? 'mine' : M.logger() ? 'all' : 'unknown');
-    const at = location.hash, TITLE = 'พัสดุถึงโรงเรียน';
+    const at = location.hash, TITLE = 'รับฝากพัสดุ';
     if (!M.lists[box]) T().setPage(TITLE, '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
     let l;
     try { l = await list(box); } catch (e) { if (location.hash === at) T().setPage(TITLE, `<div class="notice warn">${esc(e.message)}</div>`); return; }
@@ -100,7 +100,7 @@
         ${st('blue', 'ลงรายการเดือนนี้', month.length, '#/mail?box=all')}${st('green', 'เวลารับเฉลี่ย', avgH === null ? '–' : avgH < 24 ? avgH.toFixed(1) + ' ชม.' : (avgH / 24).toFixed(1) + ' วัน', '#/mail?box=all&f=done')}</div>`;
     }
     const head = `<div class="svc-dh"><div><h2>${TITLE}</h2><p class="muted">${box === 'unknown' ? 'พัสดุที่ไม่ทราบผู้รับ · ถ้าเป็นของคุณ กด "นี่ของฉัน" แล้วเจ้าหน้าที่จะยืนยัน' : box === 'mine' ? 'พัสดุที่ส่งถึงคุณ · รับได้ที่ป้อมยาม / ห้องธุรการ แล้วกด "รับของแล้ว"' : 'พัสดุทั้งหมด 60 วันล่าสุด และที่ยังรอรับ'}</p></div>
-      ${M.logger() ? `<div class="actions"><a class="btn primary" href="#/mail/new">${icon('package-plus')}ลงรายการพัสดุ</a></div>` : ''}</div>`;
+      ${M.logger() ? `<div class="actions"><a class="btn primary" href="#/mail/new">${icon('package-plus')}แจ้งพัสดุเข้า</a></div>` : ''}</div>`;
     const tabsH = `<div class="tabs">${tabs.map(([k, label]) => `<button type="button" class="tab ${k === box ? 'active' : ''}" data-href="#/mail?box=${k}">${esc(label)}</button>`).join('')}</div>`;
     const fil = box === 'all' ? `<div class="chips" style="margin:10px 0">${[['', 'ทั้งหมด'], ['waiting', 'รอรับ'], ['done', 'ปิดแล้ว']].map(([k, label]) => `<a class="chip ${f === k ? 'on' : ''}" href="#/mail?box=all${k ? '&f=' + k : ''}">${esc(label)}</a>`).join('')}</div>` : '';
     T().setPage(TITLE, `${head}${sum}${tabsH}${fil}<div class="card"><div class="card-body ml-list">${shownL.length ? shownL.slice(0, 300).map((x) => item(x, box)).join('')
@@ -160,7 +160,7 @@
   /* logging form (loggers): photo, recipient or the name on the box, carrier, kind, place; the form clears for the next parcel */
   let last = { carrier: 'thaipost', place: '' };
   function newPage() {
-    const TITLE = 'ลงรายการพัสดุ';
+    const TITLE = 'แจ้งพัสดุเข้า';
     if (!M.logger()) return T().setPage(TITLE, `<div class="card"><div class="card-body">${UI.empty('เฉพาะเจ้าหน้าที่ป้อมยาม / ธุรการ', 'lock')}</div></div>`);
     const place = last.place || (T().Store.has && T().Store.has('clerk') ? 'office' : 'guard');
     const radios = (name, map, cur) => `<div class="chips">${Object.entries(map).map(([k, v]) => `<label class="chip"><input type="radio" name="${name}" value="${k}" ${k === cur ? 'checked' : ''}> ${esc(Array.isArray(v) ? v[0] : v)}</label>`).join('')}</div>`;
