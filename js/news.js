@@ -18,7 +18,7 @@
   // who may post is decided by the database (private.tk_news_poster: TK admin, approver, deputy director, work heads; owner 25 Dec 2026)
   N.can = false;
   N.canPost = () => N.can;
-  N.menu = () => [['news', 'megaphone', 'ประกาศทั้งหมด'], ...(N.canPost() ? [['news/manage', 'pencil-line', 'จัดการประกาศ']] : [])];
+  N.menu = () => [['news', 'megaphone', 'ประกาศทั้งหมด'], ...(window.Pr ? [Pr.menuItem()] : []), ...(N.canPost() ? [['news/manage', 'pencil-line', 'จัดการประกาศ']] : [])];
   // the menu number comes from the list itself (owner, 27 Dec 2026): one tk_news_feed call gives the list + can_post; tk_news_me only as a fallback
   N.loadUnread = async () => {
     if (N.list && Date.now() - N.at < 60000) return N.unread;
@@ -327,5 +327,5 @@
       ${!N.list ? '<p class="muted">กำลังโหลด…</p>' : L.length ? L.map((x) => `<a class="hm-row" href="#/news?id=${esc(x.id)}">${thumb(x, 'nw-hthumb')}<span class="grow"><b>${x.is_read ? '' : '<span class="nw-dot"></span>'}${esc(x.title)}</b><small>${esc(when(x.published_at))}</small></span>${x.category === 'urgent' ? '<span class="badge b-danger">ด่วน</span>' : x.kind === 'survey' ? '<span class="badge b-info">แบบสำรวจ</span>' : ''}</a>`).join('') : UI.empty('ยังไม่มีประกาศ', 'megaphone')}</div></div>`;
   };
 
-  N.route = (sub, q) => (sub === 'manage' ? managePage() : listPage(q));
+  N.route = (sub, q) => (sub === 'manage' ? managePage() : sub === 'pr' && window.Pr ? Pr.page(q) : listPage(q));
 })();

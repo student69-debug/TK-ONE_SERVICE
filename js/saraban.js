@@ -39,7 +39,9 @@
   const regName = (x) => (x.reg === 'out' && x.circular ? 'หนังสือเวียน' : REG[x.reg] || x.reg);
   const myDepts = (roles) => (S.me.depts || []).filter((d) => !roles || roles.includes(d.role)).map((d) => d.dept);
   const isClerk = () => !!S.me.clerk;
-  const canReg = () => isClerk() || !!S.me.exec || myDepts(['dept_clerk']).length > 0;
+  const canReg = () => isClerk() || !!S.me.exec || myDepts(['dept_clerk', 'dept_head', 'dept_deputy']).length > 0;
+  // every teacher searches numbered, non-secret คำสั่ง / ประกาศ (owner, 30 Dec 2026; the database decides what each person reads)
+  const PUBLIC_REG = ['order', 'ann'];
   const canSettings = () => !!(S.me.main || S.me.admin);
   const routesOf = (id) => S.routes.filter((r) => r.entry_id === id);
 
@@ -49,7 +51,7 @@
     const m = [['', 'layout-dashboard', 'ภาพรวมสารบรรณ'], ['new', 'file-plus', 'ขอเลขหนังสือ'], ['mine', 'list', 'คำขอของฉัน']];
     if (isClerk()) m.push(['queue', 'inbox', S.me.waiting ? `รออนุมัติ / รอ ผอ. (${S.me.waiting})` : 'รออนุมัติ / รอ ผอ.']);
     if (isClerk() || myDepts().length) m.push(['in', 'mail-open', 'หนังสือเข้า']);
-    if (canReg()) m.push(['reg', 'book-open', 'ทะเบียนหนังสือ']);
+    m.push(canReg() ? ['reg', 'book-open', 'ทะเบียนหนังสือ'] : ['reg', 'search', 'ค้นหาคำสั่ง / ประกาศ']);
     if (canSettings()) m.push(['settings', 'settings-2', 'ตั้งค่าสารบรรณ']);
     return m;
   };
@@ -57,7 +59,7 @@
   S.menu = () => { const root = base().replace(/^#\//, ''); return rel().map(([p, ic, l]) => [p ? root + '/' + p : root, ic, l]); };
   S.loadMe = async () => { try { S.me = (await rpc('sb_me')) || { waiting: 0 }; S.ready = true; } catch (e) { S.ready = false; } return S.me; };
   S.onNotice = () => { S.at = 0; S.loadMe().then(() => { if (H().nav) H().nav(); }); };
-  S.title = (path) => ({ '': 'งานสารบรรณ', new: 'ขอเลขหนังสือ', mine: 'คำขอของฉัน', queue: 'รออนุมัติ / รอ ผอ. สั่งการ', in: 'หนังสือเข้า', reg: 'ทะเบียนหนังสือ',
+  S.title = (path) => ({ '': 'งานสารบรรณ', new: 'ขอเลขหนังสือ', mine: 'คำขอของฉัน', queue: 'รออนุมัติ / รอ ผอ. สั่งการ', in: 'หนังสือเข้า', reg: canReg() ? 'ทะเบียนหนังสือ' : 'ค้นหาคำสั่ง / ประกาศ',
     settings: 'ตั้งค่าสารบรรณ' })[String(path || '').split('/')[0]] || (String(path).startsWith('edit/') ? 'แก้ไขคำขอเลข' : 'งานสารบรรณ');
 
   async function load(force) {
@@ -151,14 +153,16 @@
     await load(true);
     const years = [...new Set(S.list.map((x) => x.year).filter(Boolean))].sort((a, b) => b - a);
     const cy = new Date().getFullYear() + 543; if (!years.includes(cy)) years.unshift(cy);
-    const f = { reg: q.get('reg') || 'memo', year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
+    const full = canReg(), regs = full ? Object.keys(REG) : PUBLIC_REG;
+    const f = { reg: regs.includes(q.get('reg')) ? q.get('reg') : regs[0], year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
     // month range (owner, 30 Dec 2026: "ค้นหาเป็นช่วงเดือน"): m = from, m2 = to (m alone = one month, as before)
     f.month2 = /^(1[0-2]|[1-9])$/.test(q.get('m2') || '') && f.month && +q.get('m2') >= +f.month ? q.get('m2') : '';
     const mName = (m) => new Date(2020, m - 1, 1).toLocaleDateString('th-TH', { month: 'long' });
     const mOpts = (sel, none) => `<option value="">${none}</option>` + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === sel ? 'selected' : ''}>${mName(i + 1)}</option>`).join('');
     const mText = f.month ? (f.month2 && f.month2 !== f.month ? ` เดือน${mName(f.month)}–${mName(f.month2)}` : ` เดือน${mName(f.month)}`) : '';
     el.innerHTML = `<div class="card"><div class="card-body srb-filters">
-      <div class="chips" role="tablist">${Object.keys(REG).map((k) => `<button type="button" class="chip ${k === f.reg ? 'on' : ''}" data-reg="${k}">${esc(REG[k])}</button>`).join('')}</div>
+      <div class="chips" role="tablist">${regs.map((k) => `<button type="button" class="chip ${k === f.reg ? 'on' : ''}" data-reg="${k}">${esc(REG[k])}</button>`).join('')}</div>
+      ${full ? '' : '<p class="muted small">แสดงคำสั่งและประกาศที่ออกเลขแล้วและไม่ใช่เรื่องลับ · กด ดู เพื่อเปิดไฟล์</p>'}
       <div class="srb-frow"><label class="field"><span>ปี</span><select class="select" data-f="year">${years.map((y) => `<option ${y === f.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
         <label class="field"><span>ตั้งแต่เดือน</span><select class="select" data-f="m">${mOpts(f.month, 'ทั้งปี')}</select></label>
         <label class="field"><span>ถึงเดือน</span><select class="select" data-f="m2" ${f.month ? '' : 'disabled'}>${mOpts(f.month2 || f.month, 'เดือนเดียว')}</select></label>
@@ -513,7 +517,7 @@
       else if (path === 'new') await formPage(page, null, q);
       else if (path.startsWith('edit/')) await formPage(page, path.slice(5), q);
       else if (['mine', 'queue', 'in'].includes(path)) await listPage(page, path);
-      else if (path === 'reg') { if (canReg()) await regPage(page, q); else page.innerHTML = UI.empty('ทะเบียนรวมเปิดได้เฉพาะธุรการและผู้บริหาร', 'lock'); }
+      else if (path === 'reg') await regPage(page, q);
       else if (path === 'settings') await settingsPage(page);
       else await overview(page);
     } catch (e) { page.innerHTML = `<div class="notice warn">โหลดไม่สำเร็จ: ${esc(e.message || e)}</div>`; }

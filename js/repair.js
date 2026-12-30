@@ -23,7 +23,7 @@
     has(r) { return this.isAdmin() || this.roles.has(r); },
     // หัวหน้าอาคาร/งาน (bhead) only signs จัดซื้อ-จ้าง: not staff of the repair / store pages
     // news / clerk / director (ประกาศ, สารบรรณ) are not repair staff either
-    staff() { return [...this.roles].some((r) => !['bhead', 'news', 'clerk', 'director'].includes(r)); },
+    staff() { return [...this.roles].some((r) => !['bhead', 'news', 'clerk', 'director', 'pr_head', 'pr_team'].includes(r)); },
     keeper() { return this.has('storekeeper') || this.has('admin'); },
     /* คลังพัสดุ (phase 2): items are small (≤ 3,000 rows), moves are read per item / job / month only */
     async loadItems() {
@@ -313,7 +313,7 @@
     if (S && S.isGuardDevice()) {
       const ml = window.Mail && Mail.ok() && Mail.logger();   // the gate tablet also logs parcels (พัสดุถึงโรงเรียน)
       $('#nav').innerHTML = a('sec/gate', 'scan-line', 'ค้นหาป้ายทะเบียน', /^sec\/gate/.test(route) || route === 'sec' || route === '') + a('sec/sos', 'siren', 'แจ้งเหตุฉุกเฉิน', is('sec/sos'))
-        + (ml ? a('mail/new', 'package-plus', 'แจ้งพัสดุเข้า', is('mail/new')) + a('mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (Mail.me.claims ? ` (${Mail.me.claims})` : ''), /^mail(\?|$)/.test(route)) : '');
+        + (ml ? a('mail/new', 'package-plus', 'แจ้งพัสดุเข้า', is('mail/new')) + a('mail?box=expect', 'triangle-alert', 'พัสดุสำคัญ' + (Mail.me.expect ? ` (${Mail.me.expect})` : ''), /^mail\?box=expect/.test(route)) + a('mail?box=all', 'boxes', 'พัสดุทั้งหมด' + (Mail.me.claims ? ` (${Mail.me.claims})` : ''), /^mail\?box=all/.test(route)) : '');
       const bn0 = $('#bnav'); if (bn0) bn0.innerHTML = `<a href="#/sec/gate">${icon('scan-line')}<span>ค้นหาทะเบียน</span></a>${ml ? `<a href="#/mail/new">${icon('package-plus')}<span>ลงพัสดุ</span></a>` : ''}<button type="button" data-action="bell"><span class="bn-ic">${icon('bell')}<em class="bn-n"></em></span><span>แจ้งเตือน</span></button>`;
       return;
     }
@@ -1340,7 +1340,7 @@
       sb.from('repair_roles').select('user_id,role')]);
     if (error) return UI.toast(error.message, 'error');
     const has = (u, r) => (rr || []).some((x) => x.user_id === u && x.role === r);
-    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['calendar', 'ผู้จัดทำปฏิทินโรงเรียน'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
+    const R = [['approver', 'ผู้อนุมัติ'], ['technician', 'ช่าง'], ['storekeeper', 'เจ้าหน้าที่พัสดุ'], ['bhead', 'หัวหน้าอาคาร/งาน'], ['clerk', 'ธุรการกลาง (สารบรรณ)'], ['director', 'ผู้อำนวยการ (สารบรรณ)'], ['pr_head', 'หัวหน้างานประชาสัมพันธ์'], ['pr_team', 'ทีมงานประชาสัมพันธ์'], ['calendar', 'ผู้จัดทำปฏิทินโรงเรียน'], ['admin', 'ผู้ดูแลระบบแจ้งซ่อม']];
     setPage('ผู้ใช้และสิทธิ์', `<div class="card"><div class="card-body"><div class="notice info">${icon('info', 'i16')} บัญชีเดียวกับ Student Life · ทุกคนแจ้งซ่อมได้ · ติ๊กบทบาทเพิ่มแล้วกดบันทึกในแถวนั้น · ผู้ดูแลระบบแจ้งซ่อมแยกจากผู้ดูแล Student Life และทำได้ทุกบทบาท · ต้องมีผู้ดูแลอย่างน้อย 1 คน</div>
       <div class="toolbar"><div class="field grow"><label>ค้นหา</label><input class="input" id="rf" placeholder="ชื่อ / อีเมล"></div></div>
       <div class="tbl-wrap"><table class="tbl" id="rt"><thead><tr><th>ชื่อ</th>${R.map(([, l]) => `<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
@@ -1403,6 +1403,7 @@
       if (window.Fb && fresh.some((x) => x.tag === 'tk-fb')) Fb.data = null;   // #/fb reads the list again
       // a new announcement: refresh the unread number in the menu
       if (window.News && fresh.some((x) => x.tag === 'news')) News.onNotice();
+      if (window.Pr && fresh.some((x) => /^news-pr/.test(x.tag || ''))) Pr.onNotice();
       if (window.Sb && fresh.some((x) => x.tag === 'saraban')) Sb.onNotice();
       if (window.Mail && fresh.some((x) => /^mail-/.test(x.tag || ''))) Mail.onNotice();   // parcel counts only when a parcel notice arrives
       // งานโภชนาการ: team changed / a new student report / an answer → the menu numbers and the open page
@@ -1606,7 +1607,7 @@
   }
 
   function mePage() {
-    const RL = { approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', news: 'ผู้ลงประกาศ', clerk: 'ธุรการกลาง (สารบรรณ)', director: 'ผู้อำนวยการ (สารบรรณ)', calendar: 'ผู้จัดทำปฏิทินโรงเรียน', admin: 'ผู้ดูแลระบบ TK ONE' };
+    const RL = { pr_head: 'หัวหน้างานประชาสัมพันธ์', pr_team: 'ทีมงานประชาสัมพันธ์', approver: 'ผู้อนุมัติงานซ่อม', technician: 'ช่าง', storekeeper: 'เจ้าหน้าที่พัสดุ', bhead: 'หัวหน้าอาคาร/งาน', news: 'ผู้ลงประกาศ', clerk: 'ธุรการกลาง (สารบรรณ)', director: 'ผู้อำนวยการ (สารบรรณ)', calendar: 'ผู้จัดทำปฏิทินโรงเรียน', admin: 'ผู้ดูแลระบบ TK ONE' };
     const VR = { head: 'หัวหน้าหน่วยงาน', officer: 'เจ้าหน้าที่ยานพาหนะ', deputy: 'รองผู้อำนวยการ', director: 'ผู้อำนวยการ', admin: 'ผู้ดูแล' };
     const SR = { staff: 'เจ้าหน้าที่ฝ่าย', lead: 'หัวหน้าฝ่าย', approver: 'ผู้อนุมัติ', override: 'อนุมัติข้ามเงื่อนไข' };
     const roles = [...new Set([...Store.roles].map((r) => RL[r] || r)

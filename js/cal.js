@@ -20,7 +20,7 @@
   const shown = () => { try { const v = JSON.parse(localStorage.getItem('tk-cal-show')); if (Array.isArray(v)) return new Set(v); } catch (e) { /* default */ } return new Set(KINDS.map((k) => k[0])); };
   const saveShown = (s) => { try { localStorage.setItem('tk-cal-show', JSON.stringify([...s])); } catch (e) { /* private mode */ } };
 
-  // one month of everything: tk_cal (events + holidays + editor flag) and the room / vehicle calendars at the same time (3 calls)
+  // one month of everything: tk_cal_month = tk_cal (events + holidays + editor flag) + room + vehicle calendars in one call
   const cache = new Map(), tkCache = new Map();   // tkCache: tk_cal answers per month (shared with the home week card)
   // after a change the month, the week card and the booking-form warnings read again
   const dropAll = () => { cache.clear(); tkCache.clear(); C.week = null; C.bigCache.clear(); };
@@ -30,8 +30,19 @@
     const [from, to] = T().monthRange(ym);
     const svcOn = window.Svc && Svc.loaded && !T().hid('svc'), vehOn = window.Veh && Veh.loaded && !T().hid('veh');
     const tc = tkCache.get(ym), reuse = tc && Date.now() - tc.at < 60000;
-    const [cal, room, veh] = await Promise.all([reuse ? tc.r : rpc('tk_cal', { p_from: from, p_to: to }),
-      svcOn ? sb().rpc('svc_calendar', { p_from: from, p_to: to }) : null, vehOn ? sb().rpc('veh_calendar', { p_from: from, p_to: to }) : null]);
+    // one call for events + rooms + vehicles (tk_cal_month, 30 Dec 2026: "ทำข้อปฏิทิน ห้อง รถ คำขอเดียวเลย"); each part keeps its own
+    // database checks, a part the person may not use comes back null. Falls back to the three old calls if the function is missing.
+    let cal, room = null, veh = null;
+    const one = await sb().rpc('tk_cal_month', { p_from: from, p_to: to, p_rooms: !!svcOn, p_veh: !!vehOn });
+    if (!one.error && one.data && one.data.cal) {
+      cal = reuse ? tc.r : one.data.cal;
+      if (svcOn) room = { data: one.data.rooms || [], error: one.data.rooms ? null : 'off' };
+      if (vehOn) veh = { data: one.data.veh || [], error: one.data.veh ? null : 'off' };
+    } else {
+      if (one.error && !/tk_cal_month|function|schema cache/i.test(one.error.message || '')) throw new Error(one.error.message);
+      [cal, room, veh] = await Promise.all([reuse ? tc.r : rpc('tk_cal', { p_from: from, p_to: to }),
+        svcOn ? sb().rpc('svc_calendar', { p_from: from, p_to: to }) : null, vehOn ? sb().rpc('veh_calendar', { p_from: from, p_to: to }) : null]);
+    }
     C.editor = !!cal.editor;
     if (!reuse) { tkCache.set(ym, { at: Date.now(), r: cal }); weekFrom(cal, from, to); }
     const ev = [];
