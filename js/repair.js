@@ -223,8 +223,14 @@
         items: Store.reportOk ? [...it('report?t=repair', 'clipboard-list', 'งานแจ้งซ่อม · งบประมาณ', !hid('repair')), ...it('report?t=veh', 'car', 'การใช้รถ · เบี้ยเลี้ยง', !hid('veh')), ...it('report?t=svc', 'calendar-range', 'ห้องประชุม · แผนบำรุงรักษา', !hid('svc'))] : [] },
       { id: 'sys', ic: 'settings', label: 'ระบบ', home: 'sys', re: /^(sys|roles|log)(\/|$|\?)/, always: true,
         items: Store.isAdmin() ? [...it('sys', 'sliders-horizontal', 'จัดการระบบ'), ...it('roles', 'users', 'ผู้ใช้และสิทธิ์'), ...it('log', 'history', 'ประวัติการใช้งาน')] : [] },
-    ].filter((g) => g.items.length && (g.always || !hid(g.id)));
+    ].filter((g) => g.items.length && (g.always || !hid(g.id)))
+      .sort((x, y) => NAV_ORDER.indexOf(x.id) - NAV_ORDER.indexOf(y.id));
   }
+  // sidebar sections (owner, 30 Dec 2026: "จัด sidebar ให้เป็นหมวด"): a small heading before each section; a section with no group shown has no heading
+  const NAV_SEC = [['', ['inbox']], ['ข่าวสารและปฏิทิน', ['news', 'cal']], ['ขอใช้บริการ', ['repair', 'svc', 'veh']], ['งานธุรการ', ['sbg', 'mail', 'store']],
+    ['ความปลอดภัยและสิ่งแวดล้อม', ['secg', 'fives', 'nutrition']], ['สำหรับผู้ดูแล', ['rep', 'sys']]];
+  const NAV_ORDER = NAV_SEC.flatMap(([, ids]) => ids);
+  const navSec = (id) => (NAV_SEC.find(([, ids]) => ids.includes(id)) || [''])[0];
   const groupOf = () => groups().find((g) => g.re.test(route));
   /* กิจกรรม 5ส. (js/fives.js, owner, 20 Dec 2026): loaded only when one of its pages opens; its switch is tk_status().fives (undefined = not installed, so nothing shows) */
   const fivesOn = () => !!(Store.tk && Store.tk.fives !== undefined) && !hid('fives');
@@ -325,7 +331,7 @@
     // TK Life (owner, 17 Dec 2026): the first item goes back to the department picker; this site's own หน้าแรก right under it
     $('#nav').innerHTML = `<a class="nav-hub" href="../TK-Life/" title="กลับไปหน้าเลือกฝ่าย (TK Life)">${icon('arrow-left')}<span>กลับไปหน้าเลือกฝ่าย</span></a>`
       + a('', 'layout-grid', 'หน้าแรก', route === '' || route.startsWith('?'))
-      + groups().map((g) => a(g.home || g.items[0][0], g.ic, g.label, cur && cur.id === g.id)).join('');
+      + (() => { let last = ''; return groups().map((g) => { const sc = navSec(g.id), h = sc && sc !== last ? `<div class="nav-label">${esc(sc)}</div>` : ''; last = sc; return h + a(g.home || g.items[0][0], g.ic, g.label, cur && cur.id === g.id); }).join(''); })();
     // phones: floating pill bar; the full menu stays behind "เมนู"
     const bn = $('#bnav');
     if (bn) {
@@ -508,6 +514,7 @@
       els.forEach((el) => io.observe(el)); (homeIO = homeIO || []).push(io);
     });
   }
+  let appsOpen = false;
   function home() {
     if (homeIO) { homeIO.forEach((io) => io.disconnect()); homeIO = null; } homeLazy = [];
     if (Store.dash === undefined && !hid('repair')) lazyHome('dash', '#hm-cr', () => Store.loadDash().then(() => { if (isHome()) home(); }));
@@ -568,6 +575,10 @@
       ...(secOn ? [['s5', `<div class="cr-main"><span class="cr-kicker">${icon('shield', 'i16')}งานรักษาความปลอดภัย</span><h2>${secLive ? `${secLive.drill ? 'ซ้อม: ' : ''}${esc((Sec.INC[secLive.kind] || [''])[0])} · ${esc(secLive.place || '')}` : 'รถเข้าออก · แจ้งย้ายรถ · แผนเผชิญเหตุ'}</h2><p>${secLive ? 'กำลังมีเหตุ กดเพื่อรายงานตัว / ดูศูนย์สั่งการ' : 'ค้นหารถครูด้วยป้ายทะเบียน แจ้งเจ้าของรถให้ย้ายรถ หรือแจ้งเหตุฉุกเฉิน'}</p></div>
         ${secVeh ? `<div class="cr-nums">${num(Sec.myCarCount(), 'รถของฉัน')}${num(secMoves.filter((m) => ['open', 'coming'].includes(m.status)).length, 'แจ้งย้ายรถที่ยังไม่ปิด')}</div>` : ''}
         <div class="cr-acts"><a class="btn" href="${secLive ? `#/sec/i/${esc(secLive.id)}` : '#/sec/sos'}">${icon('siren')}${secLive ? 'ศูนย์สั่งการ' : 'แจ้งเหตุฉุกเฉิน'}</a>${secVeh ? `<a class="btn out" href="#/sec/move">${icon('car')}แจ้งย้ายรถ</a><a class="btn out" href="#/sec/gate">${icon('scan-line')}ค้นหาป้ายทะเบียน</a>` : ''}</div>`]] : []),
+      // งานสารบรรณ in the hero (owner, 30 Dec 2026): request a number / the clerk's queue
+      ...(window.Sb && Sb.on() ? [['s6', `<div class="cr-main"><span class="cr-kicker">${icon('file-text', 'i16')}งานสารบรรณ</span><h2>${Sb.me.clerk ? (Sb.me.waiting ? `มีเรื่องรอคุณ ${esc(Sb.me.waiting)} เรื่อง` : 'ไม่มีคำขอเลขที่รอคุณ') : 'ขอเลขหนังสือออนไลน์'}</h2><p>แนบหนังสือที่ทำเสร็จแล้ว ธุรการกลางตรวจและออกเลขให้ ไม่ต้องเดินไปขอเลข</p></div>
+        <div class="cr-nums">${num(Sb.me.waiting || 0, Sb.me.clerk ? 'รอคุณดำเนินการ' : 'ส่งกลับให้แก้')}</div>
+        <div class="cr-acts"><a class="btn" href="#/sb/new">${icon('file-plus')}ขอเลขหนังสือ</a><a class="btn out" href="#/sb/mine">${icon('list')}คำขอของฉัน</a>${Sb.me.clerk ? `<a class="btn out" href="#/sb/queue">${icon('inbox')}รออนุมัติ</a>` : ''}</div>`]] : []),
     ];
     // top of the home page like the owner's phone picture (11 Dec 2026): greeting · new-notice card · "แอปของฉัน" icon grid
     const hr = +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: 'numeric', hour12: false }).format(now);
@@ -591,7 +602,11 @@
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
       window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
       ntOn() && Store.ntMe && Store.ntMe.staff && app('a1', 'utensils', 'ตรวจร้านอาหาร', '#/nt', Store.ntMe.open_reports),
-    ].filter(Boolean).join('');
+    ].filter(Boolean);
+    // แอปของฉัน (owner, 30 Dec 2026): 8 apps, the rest folded behind one button (remembered for this page session); the button shows the hidden apps' numbers
+    const APPS_N = 8, hiddenApps = apps.slice(APPS_N), hiddenN = hiddenApps.reduce((t, h) => t + (+(/<em>(\d+)\+?<\/em>/.exec(h) || [0, 0])[1]), 0);
+    const appsHtml = apps.map((h, i) => (i < APPS_N ? h : h.replace('class="hm-app ', 'class="hm-app hm-more '))).join('');
+    const appsMore = hiddenApps.length ? `<button type="button" class="hm-apps-more" data-action="apps-more" aria-expanded="${appsOpen}">${icon(appsOpen ? 'chevron-up' : 'chevron-down', 'i16')}<span>${appsOpen ? 'ย่อแอป' : `ดูแอปทั้งหมด (+${hiddenApps.length})`}</span>${!appsOpen && hiddenN ? `<em>${hiddenN > 99 ? '99+' : hiddenN}</em>` : ''}</button>` : '';
     // home cards: my vehicle requests + move-car (owner, 20 Dec 2026: "เพิ่ม card การขอใช้รถ, แบบแจ้งซ่อม … แจ้งการย้ายรถ")
     const myVeh = vehOn ? Veh.list.filter((x) => x.requester_id === me()).slice(0, 5) : [];
     const vehCard = !hid('veh') ? `<div class="card"><div class="card-head"><h3>${icon('car-front')} คำขอใช้รถของฉัน</h3><a class="small" href="#/veh/mine">ทั้งหมด →</a></div><div class="card-body">${!vehOn ? '<p class="muted">กำลังโหลด…</p>'
@@ -605,7 +620,7 @@
       vehCard, moveCard].join('');
     setPage('TK ONE SERVICES', `<section class="hm-hi"><p>${esc(hello)}</p><h2>${esc(Store.profile.name || Store.profile.email || '')}</h2><p class="muted">${esc(hi)}</p></section>
       <button type="button" class="hm-notif" data-action="bell"><span><b>แจ้งเตือนใหม่ <span class="hm-notif-n">0</span> รายการ</b><small>กดเพื่อดูรายการใหม่</small></span><span class="hm-notif-ic">${icon('bell')}</span></button>
-      <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps">${apps}</div>
+      <h3 class="hm-sec">แอปของฉัน</h3><div class="hm-apps${appsOpen ? ' open' : ''}">${appsHtml}</div>${appsMore}
       ${window.Push ? Push.slot() : ''}
       ${slides.length > 1 ? carousel('hm-cr', slides.slice(1)) : ''}
       <div class="card hm-wait"><div class="card-head"><h3>${icon('bell-ring')} รอคุณดำเนินการ${waits.length ? ` <span class="badge b-danger">${waits.length}</span>` : ''}</h3>${window.Inbox ? '<a class="small" href="#/inbox?t=wait">เปิดกล่องงาน →</a>' : ''}</div><div class="card-body">
@@ -1900,6 +1915,7 @@
       const sh = document.querySelector('.shell');
       sh.classList.toggle('nav-open');
     }
+    if (t && t.dataset.action === 'apps-more') { appsOpen = !appsOpen; home(); return; }
     // night mode (owner, 20 Dec 2026): remembered on this device (js/theme-init.js applies it before the page paints)
     if (t && t.dataset.action === 'theme') { setTheme(document.documentElement.getAttribute('data-theme') !== 'dark'); return; }
     if (t && t.dataset.action === 'bell') {

@@ -652,3 +652,13 @@ a.ib-row:hover,.ib-wl:hover{background:var(--navy-50,#f4f6ff)}
 .cw-date.today{background:var(--navy-700,#0F4C57)}.cw-date.today small,.cw-date.today b{color:#fff}
 .cw-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .cw-it{display:flex;gap:8px;min-width:0}.cw-it>span{min-width:0;overflow-wrap:anywhere}.cw-it small{display:block;color:var(--ink-600,#555);font-size:12px}
+
+/* sidebar section headings (owner, 30 Dec 2026) */
+.nav .nav-label{color:var(--ink-400);font:600 12.5px var(--font-display);letter-spacing:.02em;padding:16px 14px 4px;text-transform:none}
+.nav .nav-label:first-of-type{padding-top:10px}
+/* แอปของฉัน: 8 shown, the rest behind one button (owner, 30 Dec 2026) */
+.hm-apps:not(.open) .hm-more{display:none}
+.hm-apps-more{display:flex;align-items:center;justify-content:center;gap:6px;margin:-6px auto 18px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--navy-800);font:500 14px var(--font-display);cursor:pointer;box-shadow:var(--shadow-1)}
+.hm-apps-more:hover{background:var(--navy-50)}
+.hm-apps-more em{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#DC2626;color:#fff;font:700 11px/20px var(--font-display);font-style:normal}
+html[data-theme="dark"] .hm-apps-more{background:var(--surface-2,#132428);color:var(--ink-700)}
