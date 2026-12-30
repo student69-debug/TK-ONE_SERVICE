@@ -20,7 +20,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v_room text; v_when text; v_day text; v_title text;
 begin
   if new.status = 'approved' and old.status is distinct from 'approved' then v_title := 'ขอเปิดอาคารนอกเวลา';
-  elsif new.status = 'cancelled' and old.status = 'approved' then v_title := 'ยกเลิกการเปิดอาคารนอกเวลา';
+  elsif new.status = 'cancelled' and old.status in ('approved', 'in_preparation', 'ready') then v_title := 'ยกเลิกการเปิดอาคารนอกเวลา';
   else return null; end if;
   if not private.svc_after_hours(new) then return null; end if;
   v_room := coalesce((select r.name from public.svc_rooms r where r.id = new.room_id), new.place_text, '');

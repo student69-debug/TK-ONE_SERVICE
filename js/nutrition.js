@@ -21,9 +21,11 @@
   }
   // one nt_board call per week shown; dropped after a save or an nt-* notice
   const boards = new Map();
+  // ordinary teachers (owner 30 Dec 2026: "ครูทั่วไปสามารถดูภาพรวมได้") read nt_overview: no inspector name, no student reports, no photos
+  const viewOnly = () => !(Store.ntMe && Store.ntMe.staff);
   async function board(week) {
-    const k = week || '';
-    if (!boards.has(k)) boards.set(k, rpc('nt_board', { p_week: week || null }).catch((e) => { boards.delete(k); throw e; }));
+    const ro = viewOnly(), k = (ro ? 'v:' : '') + (week || '');
+    if (!boards.has(k)) boards.set(k, rpc(ro ? 'nt_overview' : 'nt_board', { p_week: week || null }).catch((e) => { boards.delete(k); throw e; }));
     return boards.get(k);
   }
 
@@ -39,26 +41,26 @@
     const cur = (Store.ntMe && Store.ntMe.week) || b.week, isCur = b.week === cur, f = q.get('f') || '';
     const shops = b.shops || [], done = shops.filter((s) => s.last), bad = done.filter((s) => s.last.level === 'improve');
     const open = shops.reduce((n, s) => n + (Number(s.open_reports) || 0), 0);
-    const wq = week ? `week=${week}&` : '';
+    const wq = week ? `week=${week}&` : '', ro = viewOnly();
     const cards = `<div class="svc-sts">
       ${st('blue', 'clipboard-check', 'ตรวจแล้ว', `${done.length}/${shops.length}`, isCur ? 'ร้านในสัปดาห์นี้' : 'ร้านในสัปดาห์นั้น', `#/nt?${wq}f=done`)}
       ${st('orange', 'store', 'ยังไม่ตรวจ', shops.length - done.length, 'ร้าน', `#/nt?${wq}f=todo`)}
       ${st('purple', 'triangle-alert', 'ต้องปรับปรุง', bad.length, 'คะแนนต่ำกว่า 75%', `#/nt?${wq}f=improve`)}
-      ${st('green', 'message-square-warning', 'เรื่องที่นักเรียนแจ้ง', open, 'ยังไม่ปิดเรื่อง', '#/nt/reports')}</div>`;
+      ${ro ? '' : st('green', 'message-square-warning', 'เรื่องที่นักเรียนแจ้ง', open, 'ยังไม่ปิดเรื่อง', '#/nt/reports')}</div>`;
     const picker = `<div class="nt-week card"><a class="btn ghost" href="#/nt?week=${addDays(b.week, -7)}${f ? '&f=' + encodeURIComponent(f) : ''}" aria-label="สัปดาห์ก่อน">${icon('chevron-left')}</a>
       <b>สัปดาห์ ${esc(thDay(b.week))} – ${esc(thDay(addDays(b.week, 4)))}${isCur ? ' (สัปดาห์นี้)' : ''}</b>
       ${isCur ? '<span class="nt-week-sp"></span>' : `<a class="btn ghost" href="#/nt?week=${addDays(b.week, 7) >= cur ? '' : addDays(b.week, 7)}${f ? '&f=' + encodeURIComponent(f) : ''}" aria-label="สัปดาห์ถัดไป">${icon('chevron-right')}</a>`}
       ${f ? `<a class="btn ghost" href="#/nt${week ? '?week=' + week : ''}">${icon('x')} ล้างตัวกรอง</a>` : ''}</div>`;
     const list = shops.filter((s) => (f === 'done' ? s.last : f === 'todo' ? !s.last : f === 'improve' ? s.last && s.last.level === 'improve' : true));
-    const grid = list.length ? `<div class="nt-shops">${list.map((s) => shopCard(s, isCur)).join('')}</div>` : boxed(UI.empty(shops.length ? 'ไม่มีร้านตามตัวกรองนี้' : 'ยังไม่มีร้าน · หัวหน้างานเพิ่มร้านได้ที่ ตั้งค่างานโภชนาการ', 'store'));
-    setPage(PAGES[''], cards + picker + grid);
+    const grid = list.length ? `<div class="nt-shops">${list.map((s) => shopCard(s, isCur && !ro, ro)).join('')}</div>` : boxed(UI.empty(shops.length ? 'ไม่มีร้านตามตัวกรองนี้' : 'ยังไม่มีร้าน · หัวหน้างานเพิ่มร้านได้ที่ ตั้งค่างานโภชนาการ', 'store'));
+    setPage(PAGES[''], (ro ? `<p class="notice info">${icon('eye', 'i16')} ดูได้อย่างเดียว · ผลการตรวจล่าสุดของแต่ละร้านในสัปดาห์ ตรวจโดยทีมงานโภชนาการและอนามัย</p>` : '') + cards + picker + grid);
   }
-  function shopCard(s, isCur) {
+  function shopCard(s, isCur, ro) {
     const L = s.last, lv = L ? LV[L.level] || LV.good : null, fails = (L && L.fails) || [];
     return `<article class="nt-shop card ${L ? 'nt-' + esc(L.level) : 'nt-none'}">
-      <div class="nt-shop-h"><span class="nt-shop-n"><a href="#/nt/shop/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a><small class="muted">${esc(KIND[s.kind] || '')}${s.zone ? ' · ' + esc(s.zone) : ''}</small></span>
+      <div class="nt-shop-h"><span class="nt-shop-n">${ro ? `<b>${esc(s.name)}</b>` : `<a href="#/nt/shop/${encodeURIComponent(s.id)}"><b>${esc(s.name)}</b></a>`}<small class="muted">${esc(KIND[s.kind] || '')}${s.zone ? ' · ' + esc(s.zone) : ''}</small></span>
         ${L ? `<span class="nt-score"><strong>${esc(L.score)}%</strong><span class="badge ${lv[1]}">${lv[0]}</span></span>` : '<span class="badge b-warning">ยังไม่ตรวจสัปดาห์นี้</span>'}</div>
-      ${L ? `<p class="muted small">ตรวจ ${esc(UI.fmtDate(L.at, true))} · ${esc(L.by_name || '')}</p>` : ''}
+      ${L ? `<p class="muted small">ตรวจ ${esc(UI.fmtDate(L.at, true))}${L.by_name ? ' · ' + esc(L.by_name) : ''}</p>` : ''}
       ${fails.length ? `<div class="nt-fails"><span class="small">ต้องแก้ ${fails.length} ข้อ</span><ul>${fails.slice(0, 3).map((t) => `<li>${esc(t)}</li>`).join('')}${fails.length > 3 ? `<li class="muted">อีก ${fails.length - 3} ข้อ</li>` : ''}</ul></div>` : ''}
       <div class="nt-shop-f">${Number(s.open_reports) ? `<span class="badge b-danger">${icon('message-square-warning', 'i16')} นักเรียนแจ้ง ${esc(s.open_reports)} เรื่อง</span>` : '<span></span>'}
         ${isCur ? `<a class="btn ${L ? 'ghost' : 'primary'}" href="#/nt/check?shop=${encodeURIComponent(s.id)}">${icon('clipboard-check')} ${L ? 'ตรวจอีกครั้ง' : 'ตรวจร้าน'}</a>` : ''}</div>
@@ -276,7 +278,11 @@
       html = `<div class="card"><div class="card-body"><div class="nt-sh"><span class="muted">หัวหน้างานเพิ่มผู้ตรวจได้ · ตั้งหัวหน้างานได้เฉพาะผู้ดูแลระบบ</span><button type="button" class="btn primary" id="nt-team-add">${icon('user-plus')} เพิ่มทีมงาน</button></div>
         ${(d.team || []).length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>ชื่อ</th><th>บทบาท</th><th></th></tr></thead><tbody>${(d.team || []).map((t) => `<tr><td>${esc(t.name)}</td><td>${t.role === 'head' ? 'หัวหน้างาน' : 'ผู้ตรวจ'}</td><td>${t.role !== 'head' || me.admin ? `<button type="button" class="icon-btn" data-nt-team-del="${esc(t.user_id)}" aria-label="นำ ${esc(t.name)} ออกจากทีม">${icon('user-minus')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : UI.empty('ยังไม่มีทีมงาน · ตอนนี้ผู้ดูแลระบบทำหน้าที่แทน', 'users')}</div></div>`;
     }
-    setPage(PAGES.settings, tabs + html);
+    const C = d.config, SW = [['students_report', 'เปิดให้นักเรียนแจ้งปัญหาร้านอาหาร', 'ปิดแล้วนักเรียนไม่เห็นปุ่ม "แจ้งปัญหาร้านอาหาร" (เรื่องที่แจ้งไว้แล้วยังอยู่)', 'message-square-warning'], ['teachers_view', 'ให้ครูทั่วไปดูภาพรวมร้านอาหาร', 'ครูทุกคนเห็นคะแนน ระดับ และข้อที่ไม่ผ่านของแต่ละร้าน (ไม่เห็นชื่อผู้ตรวจ เรื่องที่นักเรียนแจ้ง และรูป)', 'eye']];
+    const sws = C ? `<div class="card"><div class="card-body tk-sws">${SW.map(([k, l, h, ic]) => `<div class="tk-sw"><span class="tk-sw-ic">${icon(ic)}</span><div class="grow"><b>${l}</b><small>${h}</small></div><label class="switch"><input type="checkbox" data-nt-sw="${k}" ${C[k] ? 'checked' : ''} aria-label="${l}"><span></span></label></div>`).join('')}
+      <p class="muted small">ทีมงาน (หัวหน้างาน / ผู้ตรวจ) ตรวจร้าน ดูเรื่องที่นักเรียนแจ้ง และรายงานได้ตามเดิม · เปิด / ปิดงานโภชนาการทั้งระบบอยู่ที่หน้า "จัดการระบบ"${C.by_name ? ` · แก้ล่าสุดโดย ${esc(C.by_name)}` : ''}</p></div></div>` : '';
+    setPage(PAGES.settings, sws + tabs + html);
+    $$('[data-nt-sw]').forEach((c) => c.addEventListener('change', async () => { c.disabled = true; try { await rpc('nt_config_save', { p: { [c.dataset.ntSw]: c.checked } }); UI.toast('บันทึกแล้ว', 'success'); Store.loadNtMe().catch(() => null); } catch (e) { UI.toast(e.message, 'error'); } again(); }));
     const shopOf = (id) => (d.shops || []).find((s) => s.id === id), itemOf = (id) => (d.items || []).find((i) => i.id === id);
     $$('[data-nt-shop]').forEach((b2) => b2.addEventListener('click', () => {
       const s = shopOf(b2.dataset.ntShop) || { kind: 'food', sort: (d.shops || []).length + 1 };
@@ -390,8 +396,9 @@
     const page = String(sub || '').replace(/^\//, '').split(/[/?]/)[0];
     const me = Store.ntMe;
     q = q instanceof URLSearchParams ? q : new URLSearchParams(q || '');
-    if (!me || !me.staff) return setPage(TITLE, boxed(UI.empty('เฉพาะทีมงานโภชนาการและอนามัย', 'lock')));
+    if (!me || !(me.staff || me.viewer)) return setPage(TITLE, boxed(UI.empty('เฉพาะทีมงานโภชนาการและอนามัย', 'lock')));
     if (!(page in PAGES)) { location.replace('#/nt'); return; }
+    if (!me.staff && page !== '') { location.replace('#/nt'); return; }   // viewers: overview only (the database refuses the rest anyway)
     if (page === 'reports' && lastPage !== 'reports') reps = null;   // a fresh list each time the page is entered
     lastPage = page;
     if (page === '') return overview(q);

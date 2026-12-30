@@ -2,7 +2,7 @@
    The database decides every right (RLS + repair_save / repair_action); buttons here are only for looks. */
 (function () {
   // กิจกรรม 5ส. uses the school's own 5ส logo (owner, 30 Dec 2026: "เปลี่ยนไอคอน กิจกรรม 5ส ให้เหมือนรูปที่แนบ"): icon name 'tk-5s' = a picture, every other name = Lucide
-  if (!UI.icon.tk5s) { const base = UI.icon; UI.icon = (n, c = '') => (n === 'tk-5s' ? `<img class="ic-img ${c}" src="img/icon-5s.png?v=20261230e" alt="" aria-hidden="true">` : base(n, c)); UI.icon.tk5s = true; }
+  if (!UI.icon.tk5s) { const base = UI.icon; UI.icon = (n, c = '') => (n === 'tk-5s' ? `<img class="ic-img ${c}" src="img/icon-5s.webp?v=20261230f" alt="" aria-hidden="true">` : base(n, c)); UI.icon.tk5s = true; }
   const { esc, icon, fmtDate } = UI;
 
   /* ---- sign-in: the same storage as Student Life, so a person signed in there is signed in here (same github.io origin) ---- */
@@ -217,7 +217,9 @@
       ...(window.Mail && Mail.ok() ? [{ id: 'mail', ic: 'truck', label: 'รับฝากพัสดุ' + (Mail.waitN() ? ` (${Mail.waitN()})` : '') + offL('mail'), home: 'mail', re: /^mail(\/|$|\?)/, items: Mail.menu() }] : []),
       ...(fivesOn() ? [{ id: 'fives', ic: 'tk-5s', label: 'กิจกรรม 5ส.' + offL('fives'), home: '5s', re: /^5s(\/|$|\?)/, items: window.Fives ? Fives.menu() : it('5s', 'tk-5s', 'ผลการตรวจ') }] : []),
       // งานโภชนาการและอนามัย (js/nutrition.js, owner 27 Dec 2026): switch tk_status().nutrition; team members and TK ONE admins (nt_me decides)
-      ...(ntOn() && Store.ntMe && Store.ntMe.staff ? [{ id: 'nutrition', ic: 'utensils', label: 'งานโภชนาการและอนามัย' + (Store.ntMe.open_reports ? ` (${Store.ntMe.open_reports})` : '') + offL('nutrition'), home: 'nt', re: /^nt(\/|$|\?)/, items: ntMenu() }] : []),
+      ...(ntOn() && Store.ntMe && Store.ntMe.staff ? [{ id: 'nutrition', ic: 'utensils', label: 'งานโภชนาการและอนามัย' + (Store.ntMe.open_reports ? ` (${Store.ntMe.open_reports})` : '') + offL('nutrition'), home: 'nt', re: /^nt(\/|$|\?)/, items: ntMenu() }]
+        // ordinary teachers (owner 30 Dec 2026): the overview only, while the head's "ให้ครูทั่วไปดูภาพรวม" switch is on (nt_me.viewer)
+        : ntOn() && Store.ntMe && Store.ntMe.viewer ? [{ id: 'nutrition', ic: 'utensils', label: 'งานโภชนาการและอนามัย', home: 'nt', re: /^nt(\/|$|\?)/, items: [['nt', 'layout-dashboard', 'ภาพรวมร้านอาหาร']] }] : []),
       // งานสารบรรณ (js/sb.js, owner 25 Dec 2026; below 5ส. since 27 Dec 2026): switch tk_status().saraban; the number = memos waiting on me
       ...(window.Sb && Sb.on() ? [{ id: 'sbg', ic: 'file-text', label: 'งานสารบรรณ' + (Sb.me.waiting ? ` (${Sb.me.waiting})` : '') + offL('saraban'), home: 'sb', re: /^sb(\/|$|\?)/, always: true, items: Sb.menu() }] : []),
       { id: 'store', ic: 'package', label: 'คลังพัสดุ', home: 'inv', re: /^inv/, always: true, items: it('inv', 'boxes', 'รายการพัสดุ', Store.staff()) },
@@ -296,7 +298,7 @@
       const at0 = location.hash;
       return loadNt().then(() => { if (location.hash === at0) render(); }, (e) => { if (location.hash === at0) setPage('แจ้งปัญหาร้านอาหาร', `<div class="notice warn">${esc(e.message)} · ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้อีกครั้ง</div>`); });
     }
-    if (!(Store.ntMe && Store.ntMe.staff)) return setPage('งานโภชนาการและอนามัย', `<div class="card"><div class="card-body">${UI.empty('เฉพาะทีมงานโภชนาการและอนามัย', 'lock')}</div></div>`);
+    if (!(Store.ntMe && (Store.ntMe.staff || Store.ntMe.viewer))) return setPage('งานโภชนาการและอนามัย', `<div class="card"><div class="card-body">${UI.empty('เฉพาะทีมงานโภชนาการและอนามัย', 'lock')}</div></div>`);
     if (window.Nutrition) return Nutrition.route(sub, q);
     const at = location.hash;
     setPage('งานโภชนาการและอนามัย', '<div class="card"><div class="card-body muted">กำลังโหลด…</div></div>');
@@ -603,7 +605,7 @@
       fivesOn() && app('a2', 'tk-5s', 'กิจกรรม 5ส.', '#/5s'),
       window.News && News.on() && app('a3', 'megaphone', 'ประกาศ / ข่าวสาร', '#/news', News.unread),
       window.Sb && Sb.on() && app('a4', 'file-text', 'งานสารบรรณ', '#/sb', Sb.me.waiting),
-      ntOn() && Store.ntMe && Store.ntMe.staff && app('a1', 'utensils', 'ตรวจร้านอาหาร', '#/nt', Store.ntMe.open_reports),
+      ntOn() && Store.ntMe && (Store.ntMe.staff ? app('a1', 'utensils', 'ตรวจร้านอาหาร', '#/nt', Store.ntMe.open_reports) : Store.ntMe.viewer && app('a1', 'utensils', 'ผลตรวจร้านอาหาร', '#/nt')),
     ].filter(Boolean);
     // แอปของฉัน (owner, 30 Dec 2026): 8 apps, the rest folded behind one button (remembered for this page session); the button shows the hidden apps' numbers
     const APPS_N = 8, hiddenApps = apps.slice(APPS_N), hiddenN = hiddenApps.reduce((t, h) => t + (+(/<em>(\d+)\+?<\/em>/.exec(h) || [0, 0])[1]), 0);
@@ -1860,7 +1862,7 @@
       const guardDev = !!(p && p.role === 'security' && window.Sec && Sec.loaded && Sec.myRoles.includes('guard'));
       if (p && p.role === 'intern') { Store.profile = null; return signInScreen('บัญชีนักศึกษาฝึกประสบการณ์ใช้ได้เฉพาะเว็บ TK HR (student69-debug.github.io/TK-HR)'); }
       // student accounts (role parent) get กิจกรรม 5ส. and nothing else, and only while it is switched on
-      Store.roles = new Set(); Store.stuFives = !!(Store.tk && Store.tk.fives === true); Store.stuNt = !!(Store.tk && Store.tk.nutrition === true);
+      Store.roles = new Set(); Store.stuFives = !!(Store.tk && Store.tk.fives === true); Store.stuNt = !!(Store.tk && Store.tk.nutrition === true && Store.tk.nt_students !== false);
       Store.student = !!(p && p.role === 'parent' && (Store.stuFives || Store.stuNt));
       if (p && p.role === 'parent' && !Store.student) { Store.profile = null; return studentScreen('ยังไม่เปิดให้นักเรียนใช้งาน (ผู้ดูแลระบบยังไม่เปิดกิจกรรม 5ส. หรืองานโภชนาการ)'); }
       try { const after = sessionStorage.getItem('tk-after'); sessionStorage.removeItem('tk-after'); if (after && /^(#\/?)?$/.test(location.hash)) history.replaceState(null, '', after); } catch (e) { /* */ }
