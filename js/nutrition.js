@@ -52,7 +52,7 @@
       ${isCur ? '<span class="nt-week-sp"></span>' : `<a class="btn ghost" href="#/nt?week=${addDays(b.week, 7) >= cur ? '' : addDays(b.week, 7)}${f ? '&f=' + encodeURIComponent(f) : ''}" aria-label="สัปดาห์ถัดไป">${icon('chevron-right')}</a>`}
       ${f ? `<a class="btn ghost" href="#/nt${week ? '?week=' + week : ''}">${icon('x')} ล้างตัวกรอง</a>` : ''}</div>`;
     const list = shops.filter((s) => (f === 'done' ? s.last : f === 'todo' ? !s.last : f === 'improve' ? s.last && s.last.level === 'improve' : true));
-    const grid = list.length ? `<div class="nt-shops">${list.map((s) => shopCard(s, isCur && !ro, ro)).join('')}</div>` : boxed(UI.empty(shops.length ? 'ไม่มีร้านตามตัวกรองนี้' : 'ยังไม่มีร้าน · หัวหน้างานเพิ่มร้านได้ที่ ตั้งค่างานโภชนาการ', 'store'));
+    const grid = list.length ? `<div class="nt-shops">${list.map((s) => shopCard(s, isCur && !ro, ro)).join('')}</div>` : boxed(UI.empty(shops.length ? 'ไม่มีร้านตามตัวกรองนี้' : ro ? 'ยังไม่มีร้านในระบบ · ทีมงานโภชนาการกำลังเตรียมข้อมูล' : 'ยังไม่มีร้าน · หัวหน้างานเพิ่มร้านได้ที่ ตั้งค่างานโภชนาการ', 'store'));
     setPage(PAGES[''], (ro ? `<p class="notice info">${icon('eye', 'i16')} ดูได้อย่างเดียว · ผลการตรวจล่าสุดของแต่ละร้านในสัปดาห์ ตรวจโดยทีมงานโภชนาการและอนามัย</p>` : '') + cards + picker + grid);
   }
   function shopCard(s, isCur, ro) {
