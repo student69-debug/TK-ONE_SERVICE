@@ -44,10 +44,19 @@
   const PUBLIC_REG = ['order', 'ann'];
   const canSettings = () => !!(S.me.main || S.me.admin);
   const routesOf = (id) => S.routes.filter((r) => r.entry_id === id);
+  // each department site lists only its own department's entries (owner, 1 Jan 2027: "ไม่ต้องแสดงข้ามฝ่าย … มีแต่ทั่วไปเห็นหมด");
+  // TK ONE (site onestop = ฝ่ายบริหารทั่วไป) lists every department. An incoming letter routed to this department counts as its own.
+  // Only the lists are narrowed (a page, not a right): opening ?id= still works, and the database decides who may read what.
+  const allDepts = () => H().site === 'onestop' || !H().dept;
+  const here = (L) => (allDepts() ? L : L.filter((x) => x.dept === H().dept || (x.reg === 'in' && routesOf(x.id).some((r) => r.dept === H().dept))));
 
+  // an ordinary teacher sees only ขอเลขหนังสือ + คำขอของฉัน (owner, 1 Jan 2027: "ภาพรวมสารบรรณ ครูทั่วไปห้ามเห็น มีแต่ครูธุรการของแต่ละกลุ่มงาน");
+  // the overview, incoming letters and the register are for the central clerks, department clerks / heads / deputies, executives and admins.
+  const desk = () => isClerk() || !!S.me.exec || myDepts().length > 0 || canSettings();
   S.init = (host) => { S.host = host; };
   S.on = () => S.ready && !!(S.me.on || S.me.admin || S.me.main) && !(H().hidden && H().hidden());
   const rel = () => {
+    if (!desk()) return [['new', 'file-plus', 'ขอเลขหนังสือ'], ['mine', 'list', 'คำขอของฉัน']];
     const m = [['', 'layout-dashboard', 'ภาพรวมสารบรรณ'], ['new', 'file-plus', 'ขอเลขหนังสือ'], ['mine', 'list', 'คำขอของฉัน']];
     if (isClerk()) m.push(['queue', 'inbox', S.me.waiting ? `รออนุมัติ / รอ ผอ. (${S.me.waiting})` : 'รออนุมัติ / รอ ผอ.']);
     if (isClerk() || myDepts().length) m.push(['in', 'mail-open', 'หนังสือเข้า']);
@@ -86,7 +95,7 @@
       </tbody></table></div>`;
   }
   const card = (label, n, to, tone, ic) => `<a class="srb-stat card ${tone}" href="${esc(href(to))}"><span class="srb-stat-ic">${icon(ic)}</span><span><span class="srb-stat-l">${esc(label)}</span><b>${n}</b></span></a>`;
-  const deptOptions = (cur, blank) => (blank ? '<option value="">— ไม่ระบุ —</option>' : '') + Object.keys(DEPT).map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('');
+  const deptOptions = (cur, blank, only) => (blank ? '<option value="">— ไม่ระบุ —</option>' : '') + (only || Object.keys(DEPT)).map((k) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('');
   const urgOptions = (cur) => Object.keys(URG).map((k) => `<option value="${k}" ${k === (cur || 'normal') ? 'selected' : ''}>${esc(URG[k])}</option>`).join('');
   const fileName = (p) => String(p).split('/').slice(1).join('/').replace(/^\d{10,}-/, '');
   function filesHtml(paths, label) {
@@ -115,7 +124,7 @@
   /* ---------- pages ---------- */
   async function overview(el) {
     await load();
-    const L = S.list, me = uid();
+    const L = here(S.list), me = uid();
     const mine = L.filter((x) => x.requester_id === me), back = mine.filter((x) => x.status === 'returned');
     const pend = L.filter((x) => x.status === 'pending'), wdir = L.filter((x) => x.status === 'wait_dir');
     const depts = myDepts(), inc = L.filter((x) => x.reg === 'in' && routesOf(x.id).some((r) => depts.includes(r.dept)));
@@ -133,7 +142,7 @@
 
   async function listPage(el, kind) {
     await load(true);
-    const me = uid(), L = S.list, depts = myDepts();
+    const me = uid(), L = here(S.list), depts = myDepts();
     let list, act = null, empty;
     if (kind === 'mine') { list = L.filter((x) => x.requester_id === me); empty = 'ยังไม่มีคำขอ'; act = (x) => x.status === 'returned' || x.status === 'draft'; }
     else if (kind === 'queue') { list = L.filter((x) => x.status === 'pending' || x.status === 'wait_dir').reverse(); empty = 'ไม่มีรายการที่รอ'; act = () => true; }
@@ -154,7 +163,8 @@
     const years = [...new Set(S.list.map((x) => x.year).filter(Boolean))].sort((a, b) => b - a);
     const cy = new Date().getFullYear() + 543; if (!years.includes(cy)) years.unshift(cy);
     const full = canReg(), regs = full ? Object.keys(REG) : PUBLIC_REG;
-    const f = { reg: regs.includes(q.get('reg')) ? q.get('reg') : regs[0], year: +(q.get('year') || cy), dept: q.get('dept') || '', month: q.get('m') || '', st: q.get('st') || '' };
+    const lock = full && !allDepts();  // department site: own department only (public คำสั่ง / ประกาศ search stays school-wide)
+    const f = { reg: regs.includes(q.get('reg')) ? q.get('reg') : regs[0], year: +(q.get('year') || cy), dept: lock ? H().dept : (q.get('dept') || ''), month: q.get('m') || '', st: q.get('st') || '' };
     // month range (owner, 30 Dec 2026: "ค้นหาเป็นช่วงเดือน"): m = from, m2 = to (m alone = one month, as before)
     f.month2 = /^(1[0-2]|[1-9])$/.test(q.get('m2') || '') && f.month && +q.get('m2') >= +f.month ? q.get('m2') : '';
     const mName = (m) => new Date(2020, m - 1, 1).toLocaleDateString('th-TH', { month: 'long' });
@@ -166,7 +176,7 @@
       <div class="srb-frow"><label class="field"><span>ปี</span><select class="select" data-f="year">${years.map((y) => `<option ${y === f.year ? 'selected' : ''}>${y}</option>`).join('')}</select></label>
         <label class="field"><span>ตั้งแต่เดือน</span><select class="select" data-f="m">${mOpts(f.month, 'ทั้งปี')}</select></label>
         <label class="field"><span>ถึงเดือน</span><select class="select" data-f="m2" ${f.month ? '' : 'disabled'}>${mOpts(f.month2 || f.month, 'เดือนเดียว')}</select></label>
-        <label class="field"><span>ฝ่าย</span><select class="select" data-f="dept"><option value="">ทุกฝ่าย</option>${Object.keys(DEPT).map((k) => `<option value="${k}" ${k === f.dept ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('')}</select></label>
+        <label class="field"><span>ฝ่าย</span><select class="select" data-f="dept" ${lock ? 'disabled' : ''}>${lock ? '' : '<option value="">ทุกฝ่าย</option>'}${(lock ? [H().dept] : Object.keys(DEPT)).map((k) => `<option value="${k}" ${k === f.dept ? 'selected' : ''}>${esc(DEPT[k])}</option>`).join('')}</select></label>
         <label class="field"><span>สถานะ</span><select class="select" data-f="st"><option value="">มีเลขทั้งหมด</option><option value="cancelled" ${f.st === 'cancelled' ? 'selected' : ''}>เฉพาะที่ยกเลิก</option></select></label></div>
       <div class="srb-frow"><input class="input srb-q" type="search" maxlength="60" placeholder="ค้นหา เลขที่ / เรื่อง / จาก / ถึง" aria-label="ค้นหา">
         <button type="button" class="btn green" data-csv>${icon('download')}ดาวน์โหลด (Excel / CSV)</button><button type="button" class="btn secondary" data-print>${icon('printer')}พิมพ์ทะเบียน</button></div>
@@ -278,7 +288,7 @@
         <div class="field full"><label>ทะเบียน</label><div class="chips">${regs.map((k) => `<button type="button" class="chip ${k === reg ? 'on' : ''}" data-reg="${k}">${esc(regLabel(k))}</button>`).join('')}</div>
           <span class="help">${direct ? 'ธุรการกลางลงเลขเอง ระบบออกเลขถัดไปให้ทันที (หรือกำหนดเลขเอง)' : reg === 'in' ? 'หนังสือที่ฝ่ายได้รับมาเอง (เช่น ทางอีเมล) ส่งให้ธุรการกลางลงรับและออกเลขรับ' : 'ทำเอกสารให้เสร็จก่อน แล้วแนบไฟล์ ธุรการกลางตรวจและออกเลขให้'}</span></div>
         <div class="form-grid">
-          ${reg === 'in' && direct ? '' : `<div class="field"><label>ฝ่าย <span class="req">*</span></label><select class="select" name="dept" ${direct ? '' : 'required'}>${deptOptions((x && x.dept) || H().dept, !!direct)}</select></div>`}
+          ${reg === 'in' && direct ? '' : `<div class="field"><label>ฝ่าย <span class="req">*</span></label><select class="select" name="dept" ${direct ? '' : 'required'}>${deptOptions((x && x.dept) || H().dept, !!direct, !direct && !allDepts() ? [...new Set([H().dept, x && x.dept].filter(Boolean))] : null)}</select></div>`}
           ${fieldsFor(reg, x, !!direct)}
           ${direct ? `<div class="field"><label>ผู้ขอ / เจ้าของเรื่อง</label><input class="input" name="requester_name" maxlength="200" placeholder="เว้นว่าง = ชื่อคุณ"></div>
             <div class="field"><label>กำหนดเลขเอง (ถ้าต้องการ)</label><div class="srb-num"><input class="input" name="seq" type="number" min="1" max="999999" inputmode="numeric" placeholder="ว่าง = เลขถัดไป"><span>/</span><input class="input" name="sub" type="number" min="0" max="99" inputmode="numeric" placeholder="แทรก"></div></div>` : ''}
@@ -505,6 +515,8 @@
     path = String(path || '').replace(/^\/+/, '');
     q = q || new URLSearchParams();
     el.setAttribute('data-sb-root', '');
+    if (!S.ready) await S.loadMe();
+    if (!desk() && !q.get('id') && !['new', 'mine'].includes(path) && !path.startsWith('edit/')) path = 'mine';  // ordinary teacher: overview / register → คำขอของฉัน
     redrawFn = () => mount(el, path, q);
     const tabs = H().tabs === false ? '' : rel().map(([p, ic, label]) => `<a class="srb-tab ${(p === path || (p === '' && q.get('id'))) && !(p === '' && path) ? 'on' : ''}" href="${esc(href(p))}">${icon(ic, 'i16')}${esc(label)}</a>`).join('');
     el.innerHTML = `${tabs ? `<nav class="srb-tabs" aria-label="งานสารบรรณ">${tabs}</nav>` : ''}<div class="srb-page"><div class="muted">กำลังโหลด…</div></div>`;
